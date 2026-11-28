@@ -52,6 +52,16 @@ LINES = {
     'boss':      'Here comes the boar!',
     'world':     'World one, cleared!',
     'yum':       'Yum!',
+    'worldx':    'World cleared!',
+    'power':     'Power up!',
+    'bonus':     'Bonus fruit!',
+    'rice':      'R! I! C! E! RICE!',
+    'triple':    'Triple throw!',
+    'giant':     'Giant sickle!',
+    'cracker':   'Firecrackers!',
+    'sandals':   'Zoom sandals!',
+    'shield':    'Rice ball shield!',
+    'allclear':  'Every world, cleared! You did it!',
 }
 
 
