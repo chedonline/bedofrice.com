@@ -63,26 +63,28 @@ def legend(c):
     y0 = GY - 30
     items = [(WATER, '', 'Leave it blank', 'water (nothing)'), (RICE, 'R', 'Colour it yellow or write R', 'rice paddy'),
              (PATH, '#', 'Shade it or write #', 'path, bund or bridge'), (white, 'H', 'H', 'house (a wall)'), (white, 'T', 'T', 'tree (a wall)'),
-             (white, 'P', 'P on a path', 'where players start')]
+             (white, 'P', 'P on a path', 'where players start'), (HexColor('#b59a74'), 'M', 'M', 'mud (slow, no rice)')]
     x = 36
     c.setFont('Helvetica-Bold', 11); c.setFillColor(INK); c.drawString(36, y0 + 8, 'Squares')
     for i, (col, ch, how, what) in enumerate(items):
-        cx, cy = x + (i % 3)*240, y0 - 18 - (i//3)*26
+        cx, cy = x + (i % 4)*180, y0 - 18 - (i//4)*24
         c.setFillColor(col); c.setStrokeColor(INK); c.setLineWidth(.8); c.rect(cx, cy, 18, 18, fill=1)
         if ch: c.setFillColor(INK); c.setFont('Helvetica-Bold', 11); c.drawCentredString(cx + 9, cy + 5, ch)
         c.setFillColor(INK); c.setFont('Helvetica-Bold', 9.5); c.drawString(cx + 26, cy + 9, what)
         c.setFont('Helvetica', 8); c.drawString(cx + 26, cy, how)
-    y1 = y0 - 82
-    c.setFont('Helvetica-Bold', 11); c.drawString(36, y1, 'Pests (write the letter on a rice square)')
+    y1 = y0 - 72
+    c.setFont('Helvetica-Bold', 11); c.drawString(36, y1, 'Pests (write the letter on a rice square; a CAPITAL letter is a big boss one)')
     pests = [('w', 'weevil', 'wanders, runs from you'), ('m', 'mouse', 'darts, steals sheaves'),
-             ('s', 'sparrow', 'flies, lands to eat'), ('b', 'boar', 'charges in a line (boss)')]
+             ('s', 'sparrow', 'flies, lands to eat'), ('b', 'boar', 'charges in a line (boss)'),
+             ('c', 'crab', 'sideways; hit from above/below'), ('f', 'frog', 'hops, even over water'),
+             ('n', 'snail', 'hit from behind; slime'), ('k', 'crow', 'circles, swoops, rests')]
     for i, (ch, name, what) in enumerate(pests):
-        cx = 36 + i*180
-        c.setFillColor(RICE); c.rect(cx, y1 - 26, 18, 18, fill=1)
-        c.setFillColor(INK); c.setFont('Helvetica-Bold', 12); c.drawCentredString(cx + 9, y1 - 21, ch)
-        c.setFont('Helvetica-Bold', 9.5); c.drawString(cx + 26, y1 - 14, name); c.setFont('Helvetica', 8); c.drawString(cx + 26, y1 - 23, what)
+        cx, yy = 36 + (i % 4)*180, y1 - 26 - (i//4)*24
+        c.setFillColor(RICE); c.rect(cx, yy, 18, 18, fill=1)
+        c.setFillColor(INK); c.setFont('Helvetica-Bold', 12); c.drawCentredString(cx + 9, yy + 5, ch)
+        c.setFont('Helvetica-Bold', 9.5); c.drawString(cx + 26, yy + 12, name); c.setFont('Helvetica', 8); c.drawString(cx + 26, yy + 3, what)
     c.setFont('Helvetica-Oblique', 8.5); c.setFillColor(HexColor('#5d4426'))
-    c.drawString(36, 28, 'Tips: you can only walk on rice and paths. A path round the edge helps. Water between fields makes bridges matter. '
+    c.drawString(36, 18, 'Tips: you can only walk on rice and paths. A path round the edge helps. Water between fields makes bridges matter. '
                          'Start small; one new idea per level.')
 
 

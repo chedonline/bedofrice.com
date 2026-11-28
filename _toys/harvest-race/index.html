@@ -411,7 +411,7 @@ function join(input){
 }
 // what each player did this round, for the end-of-round awards
 const newStats = () => ({cut:0, picked:0, gold:0, bonked:0, bonks:0, hops:0, climbs:0, ducks:0, pings:0, helps:0, syncs:0, dist:0,
-  birds:0, penned:0, delivered:0, handoffs:0, perfects:0, planted:0, drove:0, cranks:0, foes:0, fruit:0});
+  birds:0, penned:0, delivered:0, handoffs:0, perfects:0, planted:0, drove:0, cranks:0, foes:0, fruit:0, powers:0, letters:0});
 // co-op: you can drop in while the day is on
 const canJoinNow = () => G.state === 'lobby' || (COOP && (G.state === 'play' || G.state === 'count'));
 function deviceLabel(p){
@@ -852,7 +852,7 @@ function genTry(seed, d, mod = 'plain'){
     if (spots.length) { const [x, y] = pick(spots); box(x, y, x + hw - 1, y + hh - 1, 'H'); }
   }
   for (let t=0, n=ri(0, Math.min(3, d - 1)); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r); g[y][x] = 'T'; } }
-  if (d >= 6) for (let t=0, n=ri(0, 2); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r); box(x, y, x + ri(1, 2), y + 1, 'M'); for (let yy=y; yy<=y + 1 && yy<h; yy++) for (let xx=x; xx<=x + 2 && xx<w; xx++) if (g[yy][xx] !== 'M' && g[yy][xx] !== 'R') {} } }
+  if (d >= 6) for (let t=0, n=ri(0, 2); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r), mw = ri(2, 3); for (let yy=y; yy<Math.min(h, y + 2); yy++) for (let xx=x; xx<Math.min(w, x + mw); xx++) if (g[yy][xx] === 'R') g[yy][xx] = 'M'; } }   // mud patches
   // keep only the biggest connected piece of land
   const seen = Array.from({length:h}, () => Array(w).fill(-1)), comps = [];
   for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (walkT(g[y][x]) && seen[y][x] < 0) {
@@ -1374,12 +1374,12 @@ function updateItems(dt){
     for (const p of G.players) if (dist(p, it) < 28) {
       it.dead = true;
       if (it.power) {
-        const P = POWERS[it.power]; p.power = {kind:it.power, t:P.t, n:P.n || 0};
+        const P = POWERS[it.power]; p.power = {kind:it.power, t:P.t, n:P.n || 0}; p.st.powers++;
         say(it.power, 4, 0); toast(`P${p.slot + 1}: ${P.name}! (${P.desc})`);
         [0, 4, 7, 11, 14].forEach((s, i) => tone(523*2**(s/12), .1, 'square', .045, null, i*.04)); rumble(p, 200, .5, .6);
         G.rings.push({x:p.x, y:p.y, r0:10, r1:80, life:0, max:.5, col:'#ffe066', w:6});
       } else {
-        G.letters.push(it.letter); tone(1046, .1, 'triangle', .1); tone(1568, .14, 'triangle', .08, null, .08);
+        G.letters.push(it.letter); p.st.letters++; tone(1046, .1, 'triangle', .1); tone(1568, .14, 'triangle', .08, null, .08);
         addText(p.x, p.y - 70, it.letter + '!', '#ffe066', 30);
         if (RICE.every(c => G.letters.includes(c))) riceBonus(p);
         try { localStorage.setItem('harvestRiceLetters', G.letters.join('')); } catch(e) {}
@@ -2784,6 +2784,8 @@ const AWARDS = [
   {t:'Buffalo Whisperer', k:'drove', fun:3, d:n => `led the buffalo ${n} m`, fmt:v => Math.round(v/40), min:40},
   {t:'Muscles',        k:'cranks', fun:2.5, d:n => `cranked ${pl(n, 'time')}`, min:4},
   {t:'Pest Control',   k:'foes',   fun:2.5, d:n => `bonked ${pl(n, 'pest')}`},
+  {t:'Power Hungry',   k:'powers', fun:2,   d:n => `grabbed ${pl(n, 'power-up')}`},
+  {t:'Spelling Bee',   k:'letters', fun:2.5, d:n => `found ${pl(n, 'letter')}`},
   {t:'Fruit Bat',      k:'fruit',  fun:2,   d:n => `ate ${pl(n, 'fruit', 'fruits')}`, min:2},
 ];
 function pickAwards(){
@@ -2851,7 +2853,7 @@ function endRound(cleared){
     const key = 'harvestAdvBest_' + L.id;
     try { G.coopBest = +localStorage.getItem(key) || 0; } catch(e) {}
     if (G.team > G.coopBest) { G.coopBest = G.team; G.newBest = true; try { localStorage.setItem(key, G.team); } catch(e) {} } else G.newBest = false;
-    if (G.worldDone) { setTimeout(() => say(L.world === 1 ? 'world' : 'worldx', 6, 0), 1600); confettiRain(160); }
+    if (G.worldDone) { setTimeout(() => say(advIdx === ADV_LEVELS.length - 1 ? 'allclear' : L.world === 1 ? 'world' : 'worldx', 6, 0), 1600); confettiRain(advIdx === ADV_LEVELS.length - 1 ? 300 : 160); }
     for (const p of G.players) rumble(p, 300 + G.starsGot*120, .5, .5);
   } else if (COOP) {
     // sheaves still flying to the basket count, and so does whatever is already in the thresher's hopper
@@ -3060,35 +3062,35 @@ const HATS = [
     hatPath('#e8cf8a', () => ctx.ellipse(0, -32, 25, 6, 0, 0, 7));
     hatPath('#dcbc6c', () => { ctx.moveTo(-15, -33); ctx.quadraticCurveTo(-12, -48, 0, -49); ctx.quadraticCurveTo(12, -48, 15, -33); ctx.closePath(); });
     ctx.fillStyle = '#c4473b'; ctx.fillRect(-14, -37, 28, 3.5); }},
-  {id:'flower', name:'Hibiscus',       cost:3,  draw(){
+  {id:'flower', name:'Hibiscus',       cost:4,  draw(){
     for (let k=0; k<5; k++) { const a = k*Math.PI*2/5 - Math.PI/2; hatPath('#ff8fb1', () => ctx.ellipse(9 + Math.cos(a)*5, -33 + Math.sin(a)*5, 4.5, 3.2, a, 0, 7)); }
     ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(9, -33, 2.6, 0, 7); ctx.fill(); }},
-  {id:'chef',   name:'Chef hat',       cost:5,  draw(){
+  {id:'chef',   name:'Chef hat',       cost:8,  draw(){
     hatPath('#ffffff', () => { ctx.rect(-9, -44, 18, 12); });
     hatPath('#ffffff', () => { ctx.arc(-7, -48, 6, 0, 7); }); hatPath('#ffffff', () => { ctx.arc(7, -48, 6, 0, 7); }); hatPath('#ffffff', () => { ctx.arc(0, -52, 7, 0, 7); });
     ctx.fillStyle = '#ffffff'; ctx.fillRect(-7.5, -46, 15, 6); }},
-  {id:'party',  name:'Party hat',      cost:7,  draw(){
+  {id:'party',  name:'Party hat',      cost:12,  draw(){
     hatPath('#9a85ef', () => { ctx.moveTo(-9, -32); ctx.lineTo(0, -58); ctx.lineTo(9, -32); ctx.closePath(); });
     ctx.strokeStyle = '#fff3a8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-6, -40); ctx.lineTo(5, -44); ctx.moveTo(-3, -48); ctx.lineTo(3, -50); ctx.stroke();
     hatPath('#ff7b6b', () => ctx.arc(0, -59, 3.5, 0, 7)); }},
-  {id:'bucket', name:'Bucket hat',     cost:9,  draw(){
+  {id:'bucket', name:'Bucket hat',     cost:17,  draw(){
     hatPath('#5f9fd8', () => ctx.ellipse(0, -32, 19, 5, 0, 0, 7));
     hatPath('#6fb0e8', () => { ctx.moveTo(-12, -33); ctx.lineTo(-10, -45); ctx.quadraticCurveTo(0, -49, 10, -45); ctx.lineTo(12, -33); ctx.closePath(); }); }},
-  {id:'wreath', name:'Harvest wreath', cost:12, draw(){
+  {id:'wreath', name:'Harvest wreath', cost:23, draw(){
     for (let k=0; k<9; k++) { const a = Math.PI + k*Math.PI/8; ctx.save(); ctx.translate(Math.cos(a)*15, -27 + Math.sin(a)*9); ctx.rotate(a + Math.PI/2);
       ctx.fillStyle = k%2 ? '#f2cf63' : '#e2b43c'; ctx.beginPath(); ctx.ellipse(0, 0, 2.6, 5, 0, 0, 7); ctx.fill(); ctx.restore(); } }},
-  {id:'cooker', name:'Rice cooker lid', cost:15, draw(){
+  {id:'cooker', name:'Rice cooker lid', cost:30, draw(){
     hatPath('#d9dde3', () => { ctx.ellipse(0, -33, 17, 9, 0, Math.PI, 0); ctx.closePath(); });
     hatPath('#7a8290', () => { ctx.rect(-3.5, -46, 7, 5); });
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-7, -38, 4, 2, -.4, 0, 7); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; const s = (G.t*2) % 1;   // a puff of steam
     ctx.globalAlpha = 1 - s; ctx.beginPath(); ctx.moveTo(0, -48 - s*10); ctx.quadraticCurveTo(4, -52 - s*12, 0, -56 - s*14); ctx.stroke(); ctx.globalAlpha = 1; }},
-  {id:'sushi',  name:'Salmon nigiri',  cost:18, draw(){
+  {id:'sushi',  name:'Salmon nigiri',  cost:38, draw(){
     hatPath('#fffaf0', () => ctx.ellipse(0, -37, 13, 6, 0, 0, 7));
     hatPath('#ff8a6b', () => { ctx.ellipse(0, -41, 15, 6, -.08, 0, 7); });
     ctx.strokeStyle = 'rgba(255,240,230,.9)'; ctx.lineWidth = 1.6;
     for (const x of [-8, -2, 4, 10]) { ctx.beginPath(); ctx.moveTo(x - 2, -45); ctx.lineTo(x + 2, -37); ctx.stroke(); } }},
-  {id:'duck',   name:'Duck friend',    cost:21, draw(){
+  {id:'duck',   name:'Duck friend',    cost:47, draw(){
     ctx.save(); ctx.translate(0, -30); ctx.scale(.8, .8);
     ctx.strokeStyle = '#4a3c30'; ctx.lineWidth = 1.8; ctx.fillStyle = '#fbf8f0';
     ctx.beginPath(); ctx.ellipse(0, -8, 11, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
@@ -3096,7 +3098,7 @@ const HATS = [
     ctx.beginPath(); ctx.arc(8, hy, 5.5, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.ellipse(13.5, hy + 1, 3.6, 1.9, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#2a1f1a'; ctx.beginPath(); ctx.arc(10, hy - 1, 1.2, 0, 7); ctx.fill(); ctx.restore(); }},
-  {id:'crown',  name:'Golden crown',   cost:24, draw(){
+  {id:'crown',  name:'Golden crown',   cost:60, draw(){
     hatPath('#ffd84a', () => { ctx.moveTo(-13, -32); ctx.lineTo(-14, -48); ctx.lineTo(-7, -40); ctx.lineTo(0, -52); ctx.lineTo(7, -40); ctx.lineTo(14, -48); ctx.lineTo(13, -32); ctx.closePath(); });
     for (const [x, c] of [[-7, '#ff7b6b'], [0, '#38b7a8'], [7, '#9a85ef']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, -36, 2.3, 0, 7); ctx.fill(); }
     if (Math.sin(G.t*3) > .8) { ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.arc(10, -46, 2, 0, 7); ctx.fill(); } }},
