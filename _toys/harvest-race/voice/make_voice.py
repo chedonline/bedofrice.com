@@ -46,6 +46,12 @@ LINES = {
     'newhat':    'New hat!',
     'milestone': 'What a haul!',
     'daily':     "Today's field!",
+    # adventure
+    'hurry':     'Hurry up!',
+    'clear':     'Level clear!',
+    'boss':      'Here comes the boar!',
+    'world':     'World one, cleared!',
+    'yum':       'Yum!',
 }
 
 
