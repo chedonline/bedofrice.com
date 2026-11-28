@@ -146,7 +146,7 @@ const G = {
   gust:{on:false, x:-300, next:4}, toast:null, padsSeen:[], manual:false, best:0,
   rings:[], team:0, lostDuck:0, lostRain:0, storm:{phase:'none'}, awards:[], maxValue:1, roundPlayers:1,
   starsGot:0, endSfx:new Set(), coopBest:0, ropeSfxT:0,
-  foes:[], fruits:[], flyers:[], tosses:[], confetti:[], flocks:[], flockT:6, lostBirds:0, starNow:0, starFx:null, barPulse:0,
+  foes:[], fruits:[], slime:[], items:[], letters:[], crackers:[], flyers:[], tosses:[], confetti:[], flocks:[], flockT:6, lostBirds:0, starNow:0, starFx:null, barPulse:0,
   fever:0, feverCD:0, feverM:0, feverNote:0, lastDrum:-1, sfxT:0,
 };
 // this day's stations (thresher, barn, cart, pulley, pen, seedling tray) and the spots kept free of rice
@@ -590,7 +590,174 @@ const ADV_LEVELS = [
     '#RRRRRRRRRRRRRRRR#',
     '#RRRRRRRRRRRRRRRR#',
     '########PP########']},
+  // ---- World 2: Riverside. Crabs (hit them from above or below) and frogs (they hop over water) ----
+  {id:'w2-1', name:'Crab walk', map:[
+    '################',
+    '#RRRRRRRRRRRRRR#',
+    '#RRcRRRRRRRRcRR#',
+    '#RRRRRRRRRRRRRR#',
+    '################',
+    '#RRRRRRRRRRRRRR#',
+    '#RRRRRwRRRRRRcR#',
+    '#######PP#######']},
+  {id:'w2-2', name:'Lily pads', map:[
+    '######....######',
+    '#RRRR#....#RfRR#',
+    '#RfRR######RRRR#',
+    '#RRRR#....#RRwR#',
+    '######....######',
+    '...#........#...',
+    '...#........#...',
+    '######....######',
+    '#RRRR#....#RRfR#',
+    '#RRcR######RRRR#',
+    '#####P....P#####']},
+  {id:'w2-3', name:'The ford', map:[
+    '######..##########',
+    '#RRRR#..#RRRRRRRR#',
+    '#RcRR#..#RRRfRRRR#',
+    '#RRRR####RRRRRRmR#',
+    '#RRRR#..#RRRRRRRR#',
+    '#RRfR#..##########',
+    '#RRRR#..#RRRRRRR#.',
+    '#RRRR####RRcRRRR#.',
+    '######..#RRRRRfR#.',
+    '....##..#########.',
+    '....PP............']},
+  {id:'w2-4', name:'Mill race', map:[
+    '##################',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRfRRRRcRRRRRmRR#',
+    '#RRRRRRRRRRRRRRRR#',
+    '##################',
+    '...#..........#...',
+    '...#..........#...',
+    '##################',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRcRRRRfRRRRRsRR#',
+    '#RRRRRRRRRRRRRRRR#',
+    '#######PP#########']},
+  {id:'w2-5', name:'The giant crab', boss:true, map:[
+    '##################',
+    '#RRRRRRR#RRRRRRRR#',
+    '#RRRRRRR#RRRRRRRR#',
+    '#RRcRRRR#RRRRRcRR#',
+    '##################',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRRRRRRRCRRRRRRR#',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRRRRRRRRRRRRRRR#',
+    '########PP########']},
+  // ---- World 3: Village. Snails (hit them from behind; their slime slows you), crows (they swoop), mud ----
+  {id:'w3-1', name:'Snail trail', map:[
+    '################',
+    '#RRRRRRRRRRRRRR#',
+    '#RRnRRMMMRRRRRR#',
+    '#RRRRRMMMRRRnRR#',
+    '#RRRRRRRRRRRRRR#',
+    '#RRRwRRRRRRRRRR#',
+    '#RRRRRRRRMMRRnR#',
+    '#RRRRRRRRMMRRRR#',
+    '#######PP#######']},
+  {id:'w3-2', name:"Crow's field", map:[
+    '##################',
+    '#RRRRRRRTRRRRRRRR#',
+    '#RRkRRRRRRRRRRkRR#',
+    '#RRRRRRRRRRRTRRRR#',
+    '#RRTRRRwRRRRRRRRR#',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRRRRRRRRRRRwRRR#',
+    '#RRRRRTRRRRRRRRRR#',
+    '########PP########']},
+  {id:'w3-3', name:'Two houses', map:[
+    '####################',
+    '#RRRR#HHHH#RRRRRRRR#',
+    '#RRnR#HHHH#RRRRkRRR#',
+    '#RRRR######RRRRRRRR#',
+    '#RRRRRRRRRRRRRRRRRR#',
+    '#RRmRRRRRRRRRRRmRRR#',
+    '#RRRRRRRR#HHHH#RRRR#',
+    '#RRRRkRRR#HHHH#RRnR#',
+    '#RRRRRRRR######RRRR#',
+    '#########PP#########']},
+  {id:'w3-4', name:'Muddy lanes', map:[
+    '####################',
+    '#RRRRRRMMRRRRRRRRRR#',
+    '#RRkRRRMMRRRnRRRRRR#',
+    '#RRRRRRMMRRRRRRRkRR#',
+    '#MMMMMMMMMMMMMMMMMM#',
+    '#RRRRRRMMRRRRRRRRRR#',
+    '#RRnRRRMMRRRmRRRfRR#',
+    '#RRRRRRMMRRRRRRRRRR#',
+    '#########PP#########']},
+  {id:'w3-5', name:'The crow king', boss:true, map:[
+    '##################',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRHHHRRRRRRHHHRR#',
+    '#RRHHHRRRRRRHHHRR#',
+    '#RRRRRRRKRRRRRRRR#',
+    '#RRRRRRRRRRRRRRRR#',
+    '#RRkRRRRRRRRRRkRR#',
+    '#RRRRRRTRRTRRRRRR#',
+    '########PP########']},
+  // ---- World 4: Moonlit paddies. Night: you only see what your lantern lights ----
+  {id:'w4-1', name:'First night', night:true, map:[
+    '##############',
+    '#RRRRRRRRRRRR#',
+    '#RRwRRRRRRfRR#',
+    '#RRRRRRRRRRRR#',
+    '#RRRRRwRRRRRR#',
+    '#RRRRRRRRRRwR#',
+    '######PP######']},
+  {id:'w4-2', name:'Lantern bridges', night:true, map:[
+    '#######....#######',
+    '#RRRRR#....#RRRRR#',
+    '#RcRRR######RRRfR#',
+    '#RRRRR#....#RRRRR#',
+    '###P###....###P###',
+    '...#..........#...',
+    '#######....#######',
+    '#RRRRR#....#RRRRR#',
+    '#RRmRR######RRcRR#',
+    '#RRRRR#....#RRRRR#',
+    '#######....#######']},
+  {id:'w4-3', name:'Owl hollow', night:true, map:[
+    '####################',
+    '#RRRRRRRRTRRRRRRRRR#',
+    '#RRkRRRRRRRRRRRnRRR#',
+    '#RRRRRMMMRRRRRRRRRR#',
+    '#RRnRRMMMRRRRRkRRRR#',
+    '#RRRRRRRRRRRTRRRRRR#',
+    '#RRRRRRRRRRRRRRRmRR#',
+    '#########PP#########']},
+  {id:'w4-4', name:'The maze', night:true, map:[
+    '####################',
+    '#RRR#RRRRRR#RRRRRRR#',
+    '#RcR#RRRwRR#RRRfRRR#',
+    '#RRR#RR#####RRRRRRR#',
+    '#RRRRRR#RRRRRRR#RRR#',
+    '#####RR#RRnRRRR#RcR#',
+    '#RRRRRR#RRRRRRR#RRR#',
+    '#RmRRRRRRRRRRRR#RRR#',
+    '#RRRRRRRRRRRRRRRRkR#',
+    '#########PP#########']},
+  {id:'w4-5', name:'Twin boars', night:true, boss:true, map:[
+    '####################',
+    '#RRRRRRRRRRRRRRRRRR#',
+    '#RRbRRRRRRRRRRRRbRR#',
+    '#RRRR..........RRRR#',
+    '#RRRR..........RRRR#',
+    '#RRRR..........RRkR#',
+    '#RRRRRRRRRRRRRRRRRR#',
+    '#RRRRRRRRRRRRRRRRRR#',
+    '#########PP#########']},
 ];
+// every level knows its world; levels without a par get one from their pests
+ADV_LEVELS.forEach((L, i) => {
+  L.world = Math.floor(i/5) + 1; L.num = i % 5 + 1;
+  if (!L.par) { const pests = (L.map.join('').match(/[wmsbcfnkCFNKB]/g) || []).length; L.par = Math.round(10 + pests*4 + (L.boss ? 12 : 0)); }
+});
+const WORLD_NAMES = ['', 'Home paddy', 'Riverside', 'Village', 'Moonlit paddies'];
 let advIdx = 0, ADV_STARS = {}, ADV_REACH = 0;   // the level you're on, best stars per level, how far you've got
 try { ADV_STARS = JSON.parse(localStorage.getItem('harvestAdvStars') || '{}') || {}; ADV_REACH = +localStorage.getItem('harvestAdvReach') || 0;
       const sv = +localStorage.getItem('harvestAdvLevel') || 0; advIdx = sv === ADV_LEVELS.length ? sv : Math.min(sv, ADV_REACH); } catch(e) {}
@@ -736,7 +903,7 @@ function buildAdv(){
   rows.forEach((row, r) => [...row].forEach((ch, c) => {
     const x = (c0 + c)*TILE + TILE/2, y = (r0 + r)*TILE + TILE/2;
     if (ch === 'P') { spawns.push([x, y]); ch = '#'; }
-    if ('wmsb'.includes(ch)) { foes.push({kind:{w:'weevil', m:'mouse', s:'sparrow', b:'boar'}[ch], x, y}); ch = 'R'; }
+    if (PEST_LETTERS[ch.toLowerCase()] && ch !== 'R' && ch !== 'H' && ch !== 'T' && ch !== 'P' && ch !== 'M') { foes.push({kind:PEST_LETTERS[ch.toLowerCase()], big:ch !== ch.toLowerCase(), x, y}); ch = 'R'; }
     grid[r0 + r][c0 + c] = ch;
   }));
   // the camera: fit the map under the HUD, zoomed in up to 1.8x for small fields
@@ -744,7 +911,7 @@ function buildAdv(){
   MAP = {grid, w, h, c0, r0, spawns, foes, cam:{cx:(c0 + w/2)*TILE, cy:(r0 + h/2)*TILE - 50/z, z}};
 }
 const tileAt = (x, y) => { const c = Math.floor(x/TILE), r = Math.floor(y/TILE); return MAP && r >= 0 && r < 18 && c >= 0 && c < 32 ? MAP.grid[r][c] : '.'; };
-const walkT = t => t === 'R' || t === '#';
+const walkT = t => t === 'R' || t === '#' || t === 'M';
 const walkable = (x, y) => walkT(tileAt(x, y));
 // move something by its velocity, sliding along water and walls
 function moveTile(e, dt, rx = 8, ry = 5){
@@ -778,6 +945,10 @@ function paintAdv(rnd){
         for (let k=0; k<8; k++) { bg.fillStyle = rnd() < .5 ? '#a68f58' : '#c8b47e'; bg.fillRect(x + rnd()*TILE, y + rnd()*TILE, 3, 2); }
         if (rnd() < .5) { bg.fillStyle = '#86a24a'; bg.fillRect(x + rnd()*30, y + rnd()*34, 4, 3); }
       }
+    } else if (t === 'M') {   // mud: walkable, slow, no rice
+      bg.fillStyle = '#6e5634'; bg.fillRect(x - .5, y - .5, TILE + 1, TILE + 1);
+      for (let k=0; k<5; k++) { bg.fillStyle = rnd() < .5 ? 'rgba(40,28,14,.35)' : 'rgba(150,120,80,.3)'; bg.beginPath(); bg.ellipse(x + rnd()*TILE, y + rnd()*TILE, 3 + rnd()*7, 2 + rnd()*3, 0, 0, 7); bg.fill(); }
+      bg.fillStyle = 'rgba(160,200,220,.25)'; bg.beginPath(); bg.ellipse(x + 12 + rnd()*16, y + 12 + rnd()*16, 6, 3, 0, 0, 7); bg.fill();
     } else if (t === 'T') {
       bg.fillStyle = '#86a24a'; bg.fillRect(x, y, TILE, TILE);
     } else if (t === 'H') {
@@ -916,14 +1087,21 @@ const FOE = {
   mouse:  {hp:1, r:13, fruit:['banana'], val:150, sp:200},
   sparrow:{hp:1, r:12, fruit:['plum'], val:150, sp:150},
   boar:   {hp:3, r:26, fruit:['watermelon', 'peach', 'cherry', 'banana', 'plum'], val:200, sp:55},
+  crab:   {hp:1, r:13, fruit:['grapes'], val:200, sp:95},     // walks sideways; claws block a swing from the side
+  frog:   {hp:1, r:12, fruit:['peach'], val:200, sp:0},       // sits, then hops in big arcs (over water too)
+  snail:  {hp:1, r:13, fruit:['melon'], val:250, sp:26},      // slow, shell in front: hit it from behind; leaves slime
+  crow:   {hp:1, r:13, fruit:['watermelon'], val:300, sp:170},// circles high, signals, swoops, then rests on the ground
 };
+const PEST_LETTERS = {w:'weevil', m:'mouse', s:'sparrow', b:'boar', c:'crab', f:'frog', n:'snail', k:'crow'};
+const foeR = f => FOE[f.kind].r*(f.big ? 1.7 : 1);
 function spawnFoes(){
-  G.foes = MAP.foes.map((f, i) => ({kind:f.kind, x:f.x, y:f.y, vx:0, vy:0, hp:FOE[f.kind].hp, state:f.kind === 'sparrow' ? 'land' : 'walk',
+  G.foes = MAP.foes.map((f, i) => ({kind:f.kind, big:f.big, x:f.x, y:f.y, vx:0, vy:0, hp:f.big ? (f.kind === 'crab' ? 4 : 3) : FOE[f.kind].hp,
+    state:f.kind === 'sparrow' ? 'land' : f.kind === 'crow' ? 'circle' : f.kind === 'frog' ? 'sit' : 'walk', dirx:Math.random() < .5 ? -1 : 1,
     t:rand(.5, 1.5), dir:rand(0, 6.28), face:1, z:0, spawnT:.6 + i*.12, walk:0, hitT:0, eatT:0}));
   if (ALV().boss) setTimeout(() => say('boss', 5, 0), 900);
 }
-const foeHot = f => f.spawnT <= 0 && !(f.daze > 0) && !(f.kind === 'boar' && f.state === 'stun') && !(f.kind === 'sparrow' && f.z > 10);
-const foeSoft = (f, src) => f.spawnT <= 0 && (f.kind === 'boar' ? f.state === 'stun' : f.kind === 'sparrow' ? (src === 'boom' || f.z < 10) : true);
+const foeHot = f => f.spawnT <= 0 && !(f.daze > 0) && !(f.kind === 'boar' && f.state === 'stun') && !(f.z > 10) && !(f.kind === 'crow' && f.state === 'rest');
+const foeSoft = (f, src) => f.spawnT <= 0 && (f.kind === 'boar' ? f.state === 'stun' : (f.kind === 'sparrow' || f.kind === 'crow' || f.kind === 'frog') ? (src === 'boom' || f.z < 10) : true);
 function randomWalkSpot(near, rad){
   for (let k=0; k<40; k++) { const x = near.x + rand(-rad, rad), y = near.y + rand(-rad, rad); if (walkable(x, y) && walkable(x + 10, y) && walkable(x - 10, y)) return {x, y}; }
   return {x:near.x, y:near.y};
@@ -935,6 +1113,8 @@ function riceSpot(){
 function updateFoes(dt){
   if (!ADV) return;
   for (const p of G.players) p.hurtCD = Math.max(0, (p.hurtCD || 0) - dt);
+  for (const sl of G.slime) sl.t -= dt;
+  G.slime = G.slime.filter(sl => sl.t > 0);
   if (G.state !== 'play') return;
   const hm0 = G.hurry ? 1.6 : 1;
   for (const f of G.foes) {
@@ -944,7 +1124,7 @@ function updateFoes(dt){
     if (f.spawnT > 0) continue;
     if (f.daze > 0) {   // dazed by a thrown sickle: spinning stars, and walking into it pops it
       f.daze -= dt; f.vx = f.vy = 0; f.z = Math.max(0, f.z - 200*dt);
-      for (const p of G.players) if (p.dizzy <= 0 && dist(p, f) < D.r + 16) { defeatFoe(f, p); break; }
+      for (const p of G.players) if (p.dizzy <= 0 && dist(p, f) < foeR(f) + 16) { popDazed(f, p); break; }
       if (f.daze <= 0) { f.angry = 2.5; addText(f.x, f.y - 36, 'grr!', '#ffd2c8', 15); }
       continue;
     }
@@ -986,6 +1166,45 @@ function updateFoes(dt){
         f.x += dx/(d || 1)*st; f.y += dy/(d || 1)*st; f.vx = dx; f.vy = dy;
         if (d < 4 || f.t <= 0) { f.state = 'land'; f.t = rand(2.4, 3.6); }
       }
+    } else if (f.kind === 'crab') {   // sideways only; now and then it shuffles up or down a row toward you
+      if (f.t <= 0) { f.t = rand(1.4, 2.6); f.shuffle = near && Math.random() < .5 ? Math.sign(near.y - f.y)*.45 : 0; if (Math.random() < .25) f.dirx *= -1; }
+      if (f.t < .45 && f.shuffle) { f.vx = 0; f.vy = f.shuffle*D.sp*hm; } else { f.vx = f.dirx*D.sp*hm*(f.big ? .8 : 1); f.vy = 0; }
+      moveTile(f, dt, f.big ? 18 : 10, 6); if (f.bumped) { f.dirx *= -1; f.shuffle = 0; }
+      f.face = f.dirx;
+    } else if (f.kind === 'frog') {   // sit, then hop up to ~4 squares (it can hop over water)
+      if (f.state === 'sit') {
+        f.vx = f.vy = 0;
+        if (f.t <= 0) {
+          let goal = null;
+          for (let k=0; k<30 && !goal; k++) { const a = rand(0, 6.28), d = rand(70, 170), x = f.x + Math.cos(a)*d, y = f.y + Math.sin(a)*d; if (walkable(x, y) && walkable(x + 10, y) && walkable(x - 10, y)) goal = {x, y}; }
+          if (goal) { f.state = 'hop'; f.hop = {x0:f.x, y0:f.y, x1:goal.x, y1:goal.y, t:0, dur:f.big ? .9 : .65}; f.face = goal.x > f.x ? 1 : -1; tone(500, .1, 'sine', .05, 900); }
+          else f.t = .5;
+        }
+      } else {
+        const h = f.hop; h.t += dt*hm; const u = Math.min(1, h.t/h.dur);
+        f.x = h.x0 + (h.x1 - h.x0)*u; f.y = h.y0 + (h.y1 - h.y0)*u; f.z = Math.sin(Math.PI*u)*(f.big ? 70 : 48);
+        if (u >= 1) { f.state = 'sit'; f.z = 0; f.t = rand(.9, 1.8)/hm; puff(f.x, f.y, 4, '#cfe6f2'); tone(220, .08, 'sine', .06, 140); if (f.big) { G.shake = Math.max(G.shake, 6); for (const p of G.players) if (dist(p, f) < 90) { p.dizzy = Math.max(p.dizzy, .5); } } }
+      }
+    } else if (f.kind === 'snail') {   // creeps toward you, leaving slime that slows you down
+      if (near) { const a = Math.atan2(near.y - f.y, near.x - f.x); f.vx = Math.cos(a)*D.sp*hm*(f.big ? 1.3 : 1); f.vy = Math.sin(a)*D.sp*hm*.7; moveTile(f, dt, 10, 6); }
+      f.slimeT = (f.slimeT || 0) - dt;
+      if (f.slimeT <= 0) { f.slimeT = .22; G.slime.push({x:f.x - f.face*8, y:f.y, t:7, r:f.big ? 20 : 12}); if (G.slime.length > 260) G.slime.shift(); }
+    } else if (f.kind === 'crow') {   // circle high (out of swing reach), pick someone, signal, swoop, rest on the ground
+      if (f.state === 'circle') {
+        f.z = Math.min(70, f.z + 120*dt);
+        const cx = MAP.cam.cx, cy = MAP.cam.cy + 40, ang = G.t*.9 + f.x*.001 + (f.dirx > 0 ? 0 : Math.PI), rad = 160;
+        const tx = cx + Math.cos(ang)*rad*1.4, ty = cy + Math.sin(ang)*rad*.6;
+        f.vx = (tx - f.x)*2; f.vy = (ty - f.y)*2; f.x += f.vx*dt; f.y += f.vy*dt;
+        if (f.t <= 0 && near && f.z >= 60) { f.state = 'aim'; f.t = .9/hm; f.aim = Math.atan2(near.y - f.y, near.x - f.x); tone(900, .2, 'sawtooth', .04, 700); addText(f.x, f.y - f.z - 30, 'caw!', '#fff', 16); }
+      } else if (f.state === 'aim') {
+        f.vx = f.vy = 0; if (f.t <= 0) { f.state = 'swoop'; f.t = f.big ? .9 : .7; }
+      } else if (f.state === 'swoop') {
+        f.vx = Math.cos(f.aim)*420*hm; f.vy = Math.sin(f.aim)*420*hm; f.x += f.vx*dt; f.y += f.vy*dt; f.z = Math.max(0, f.z - 160*dt);
+        cutCircle(f.x, f.y, f.big ? 26 : 16);
+        if (f.t <= 0 || !walkable(f.x, f.y)) { if (!walkable(f.x, f.y)) { f.x -= f.vx*dt*2; f.y -= f.vy*dt*2; } f.state = 'rest'; f.t = f.big ? 2.2 : 1.8; f.z = 0; puff(f.x, f.y, 6, '#e0d2a6'); }
+      } else if (f.state === 'rest') {   // on the ground, catching its breath: your chance
+        f.vx = f.vy = 0; if (f.t <= 0) { f.state = 'circle'; f.t = rand(2.2, 3.4); tone(1200, .08, 'sine', .04, 1500); }
+      }
     } else if (f.kind === 'boar') {
       if (f.state === 'walk') {
         if (near) { const a = Math.atan2(near.y - f.y, near.x - f.x); f.vx = Math.cos(a)*D.sp*hm; f.vy = Math.sin(a)*D.sp*hm; moveTile(f, dt, 18, 8); }
@@ -1007,8 +1226,9 @@ function updateFoes(dt){
     f.walk += Math.hypot(f.vx, f.vy)*dt*.08;
     // touching a pest: knocked back and dizzy for a moment (no lives to lose)
     if (foeHot(f)) for (const p of G.players) {
-      if (p.hurtCD > 0 || p.vault || dist(p, f) > D.r + 12) continue;
-      const a = Math.atan2(p.y - f.y, p.x - f.x), big = f.kind === 'boar' && f.state === 'charge';
+      if (p.hurtCD > 0 || p.vault || dist(p, f) > foeR(f) + 12) continue;
+      if (p.power && p.power.kind === 'shield') { hitFoe(f, p, 'boom'); continue; }   // the shield dazes what it bumps
+      const a = Math.atan2(p.y - f.y, p.x - f.x), big = (f.kind === 'boar' && f.state === 'charge') || f.big;
       p.vx += Math.cos(a)*(big ? 520 : 300); p.vy += Math.sin(a)*(big ? 520 : 300);
       p.dizzy = (big ? 1.3 : .8)*.5**bn('tough'); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++;
       sfxBonk(); say('bonk', 1, 5); rumble(p, 220, .7, .5); G.shake = Math.max(G.shake, big ? 8 : 4);
@@ -1029,16 +1249,34 @@ function updateFoes(dt){
 // a swing, throw or double spin reaching a pest
 function hitFoes(x, y, r, p, src){
   if (!ADV) return;
-  for (const f of G.foes) if (!f.dead && dist(f, {x, y}) < r + FOE[f.kind].r) hitFoe(f, p, src);
+  for (const f of G.foes) if (!f.dead && dist(f, {x, y}) < r + foeR(f)) hitFoe(f, p, src);
+}
+function popDazed(f, p){
+  if (f.hp > 1) {   // a big one loses a heart and wakes up cross
+    f.hp--; f.daze = 0; f.hitT = .5; f.angry = 2; G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, 7);
+    addText(f.x, f.y - 70, `${f.hp} more!`, '#ffe7a0', 24); tone(120, .2, 'square', .08, 70); rumble(p, 160, .6, .4);
+    const a = Math.atan2(p.y - f.y, p.x - f.x); p.vx += Math.cos(a)*300; p.vy += Math.sin(a)*300;
+    return;
+  }
+  defeatFoe(f, p);
+}
+// crabs block a swing from the side, snails from the front
+function foeBlocks(f, p, src){
+  if (src !== 'swing') return null;
+  if (f.kind === 'crab' && Math.abs(p.y - f.y) < Math.abs(p.x - f.x)*.8) return 'claws! hit it from above or below';
+  if (f.kind === 'snail' && ((p.x - f.x)*f.face + 0) > 4) return 'shell! hit it from behind';
+  return null;
 }
 function hitFoe(f, p, src){
   if (f.hitT > 0 || f.spawnT > 0) return;
-  if (f.daze > 0) return defeatFoe(f, p);   // anything that touches a dazed pest pops it
+  if (f.daze > 0) return popDazed(f, p);   // anything that touches a dazed pest pops it
   if (src === 'boom' && f.kind !== 'boar') {
     f.daze = 2.6 + 1.5*bn('bubble'); f.hitT = .2; f.state = f.kind === 'sparrow' ? 'land' : f.state; f.t = 2.6;
     addText(f.x, f.y - 40, 'dazed!', '#ffe7a0', 16); tone(700, .12, 'triangle', .07, 1100); rumble(p, 60, .2, .3);
     return;
   }
+  const blocked = f.daze > 0 ? null : foeBlocks(f, p, src);
+  if (blocked) { f.hitT = .3; tone(1700, .05, 'triangle', .07); tone(1300, .05, 'triangle', .05, null, .05); addText(f.x, f.y - 44, blocked, '#fff', 14); const a = Math.atan2(p.y - f.y, p.x - f.x); p.vx += Math.cos(a)*180; p.vy += Math.sin(a)*180; return; }
   if (!foeSoft(f, src)) { f.hitT = .3; tone(1500, .05, 'triangle', .06); addText(f.x, f.y - 40, f.kind === 'boar' ? 'too tough!' : 'missed!', '#fff', 14); return; }
   f.hp--; f.hitT = .3; f.flash = .15;
   if (f.hp > 0) {
@@ -1053,7 +1291,8 @@ function defeatFoe(f, p){
   f.dead = true; p.st.foes++;
   G.chain = G.t - (G.chainT ?? -9) < 2.5 + bn('lucky') ? G.chain + 1 : 1; G.chainT = G.t;
   const mult = Math.min(G.chain, 5), D = FOE[f.kind];
-  for (const kind of D.fruit) G.fruits.push({x:f.x, y:f.y, z:20, vx:rand(-120, 120), vy:rand(-90, 60), vz:rand(260, 380), kind, val:Math.round(D.val*mult*(ALV().fruitX || 1)*1.25**bn('lucky')/10)*10, size:1 + (mult - 1)*.18, t:0, landed:false});
+  const fruitList = f.big ? [...D.fruit, ...D.fruit, ...D.fruit, 'goldapple'] : D.fruit;
+  for (const kind of fruitList) G.fruits.push({x:f.x, y:f.y, z:20, vx:rand(-120, 120), vy:rand(-90, 60), vz:rand(260, 380), kind, val:Math.round(D.val*mult*(ALV().fruitX || 1)*1.25**bn('lucky')/10)*10, size:1 + (mult - 1)*.18, t:0, landed:false});
   if (f.carry) G.sheaves.push({x:f.x, y:f.y, z:20, vx:rand(-60, 60), vy:rand(-60, 60), vz:200, gold:false, t:0, landed:false, dead:false, eat:0, tier:0});
   for (let k=0; k<16 && G.parts.length < 420; k++)
     G.parts.push({dust:true, x:f.x + rand(-8, 8), y:f.y, z:rand(4, 20), vx:rand(-160, 160), vy:rand(-80, 80), vz:rand(60, 200), life:0, max:rand(.35, .6), c:k%2 ? '#fff' : '#ffe7a0'});
@@ -1063,6 +1302,7 @@ function defeatFoe(f, p){
   rumble(p, 120 + mult*30, .5, .5);
   if (mult > 1) { G.callout = {txt:mult >= 5 ? 'PEST PARTY x5!' : `${mult} in a row!`, t:0, col:p.col.c, lvl:Math.min(5, mult)}; say(['', '', 'double', 'mega', 'ricestorm', 'unstop'][mult], 2, .5); }
   feverAdd(10 + mult*5);
+  if (f.big) { confettiBurst(W/2, H/2, 80); G.shake = 10; addText(f.x, f.y - 80, `BIG ${f.kind.toUpperCase()} DOWN!`, '#ffe7a0', 34); }
   if (f.kind === 'boar') { confettiBurst(W/2, H/2, 80); G.shake = 10; addText(f.x, f.y - 70, 'BOAR DOWN!', '#ffe7a0', 34); }
 }
 const FRUIT_COL = {cherry:'#e2334a', banana:'#f6d24a', plum:'#8a4fc4', watermelon:'#4fb04a', peach:'#ffa07a'};
@@ -1114,8 +1354,9 @@ function drawFruit(fr){
 function drawFoe(f){
   base(); const k = f.spawnT > 0 ? clamp(1 - f.spawnT/.6, 0, 1) : 1;
   if (k <= 0) return;
-  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, FOE[f.kind].r, FOE[f.kind].r*.35, 0, 0, 7); ctx.fill();
-  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(f.face*k, k);
+  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f), foeR(f)*.35, 0, 0, 7); ctx.fill();
+  const SZ = f.big ? 1.7 : 1;
+  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(f.face*k*SZ, k*SZ);
   const angry = G.hurry, flash = (f.flash = Math.max(0, (f.flash || 0) - 1/60)) > 0;
   const wob = Math.sin(f.walk*8)*1.5;
   if (f.kind === 'weevil') {
@@ -1143,6 +1384,48 @@ function drawFoe(f){
     ctx.fillStyle = '#5a3e26'; ctx.beginPath(); ctx.arc(8, -12, 4, 0, 7); ctx.fill();
     ctx.fillStyle = '#f0b44a'; ctx.fillRect(11, -12.5, 4, 2);
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(9, -13, 1.1, 0, 7); ctx.fill();
+  } else if (f.kind === 'crab') {
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    for (const lx of [-8, -4, 4, 8]) { ctx.beginPath(); ctx.moveTo(lx, -5); ctx.lineTo(lx*1.5, 1 + Math.sin(f.walk*10 + lx)*1.5); ctx.stroke(); }
+    ctx.fillStyle = flash ? '#fff' : angry ? '#a8231a' : '#e2603e';
+    ctx.beginPath(); ctx.ellipse(0, -8, 12, 7.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+    for (const cx of [-1, 1]) {   // the claws, held up
+      ctx.beginPath(); ctx.moveTo(cx*10, -10); ctx.lineTo(cx*15, -16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx*16, -19, 4.5, cx > 0 ? -2.4 : -.7, cx > 0 ? 2 : 3.8); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#fff'; for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.arc(ex, -16, 2.6, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = INK; for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.arc(ex, -16, 1.1, 0, 7); ctx.fill(); }
+  } else if (f.kind === 'frog') {
+    const sq = f.state === 'sit' ? 1 + Math.sin(G.t*6)*.05 : .8;
+    ctx.scale(1, sq);
+    ctx.fillStyle = flash ? '#fff' : angry ? '#b8443a' : '#5fae4a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(-6, -3, 6, 3.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, -9, 11, 8, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d6ecb8'; ctx.beginPath(); ctx.ellipse(3, -6, 6, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : angry ? '#b8443a' : '#5fae4a';
+    for (const ex of [0, 7]) { ctx.beginPath(); ctx.arc(ex, -17, 3.6, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = INK; for (const ex of [1, 8]) { ctx.beginPath(); ctx.arc(ex, -17.5, 1.5, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(7, -10, 3, .2, 1.4); ctx.stroke();
+  } else if (f.kind === 'snail') {
+    ctx.fillStyle = flash ? '#fff' : '#e6d2b0'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.quadraticCurveTo(0, -3, 14, -1); ctx.quadraticCurveTo(17, -8, 12, -12); ctx.lineTo(10, -4); ctx.lineTo(-14, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, -12); ctx.lineTo(13, -19); ctx.moveTo(15, -11); ctx.lineTo(18, -17); ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(13, -19, 1.5, 0, 7); ctx.arc(18, -17, 1.5, 0, 7); ctx.fill();
+    // the shell faces forward: that's the hard side
+    ctx.fillStyle = flash ? '#fff' : angry ? '#a8402a' : '#b0743a';
+    ctx.beginPath(); ctx.arc(-2, -11, 10, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#7a4a24'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-2, -11, 6, 0, 5); ctx.stroke(); ctx.beginPath(); ctx.arc(-1, -11, 2.5, 0, 5); ctx.stroke();
+  } else if (f.kind === 'crow') {
+    const w = f.state === 'rest' ? 1 : Math.sin(G.t*(f.state === 'swoop' ? 40 : 12))*9;
+    ctx.fillStyle = flash ? '#fff' : angry ? '#5a1a1a' : '#2b2b36'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-4, -10); ctx.lineTo(-20, -16 - w); ctx.lineTo(-8, -6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(2, -10); ctx.lineTo(-8, -20 - w); ctx.lineTo(6, -6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -8, 11, 7, -.15, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(-17, -4); ctx.lineTo(-10, -4); ctx.fill();
+    ctx.beginPath(); ctx.arc(10, -13, 5.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f0b44a'; ctx.beginPath(); ctx.moveTo(14, -14); ctx.lineTo(21, -12); ctx.lineTo(14, -10); ctx.fill();
+    ctx.fillStyle = f.state === 'aim' ? '#ff5a4a' : '#fff'; ctx.beginPath(); ctx.arc(11, -14, 1.6, 0, 7); ctx.fill();
+    if (f.state === 'rest') { ctx.fillStyle = '#fff'; ctx.font = `700 9px ${FONT}`; ctx.fillText('z', -4, -22 - Math.sin(G.t*4)*2); }
   } else if (f.kind === 'boar') {
     const stun = f.state === 'stun', wind = f.state === 'wind';
     ctx.fillStyle = flash ? '#fff' : angry ? '#8a3a30' : '#6b4a3a'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
@@ -1158,13 +1441,18 @@ function drawFoe(f){
   }
   ctx.restore();
   if (f.daze > 0) {   // dazed: a wobbly bubble and stars; walk into it to pop it
-    base(); const r = FOE[f.kind].r + 9, a = clamp(f.daze/.4, 0, 1), blink = f.daze < .8 && Math.floor(G.t*10) % 2;
+    base(); const r = foeR(f) + 9, a = clamp(f.daze/.4, 0, 1), blink = f.daze < .8 && Math.floor(G.t*10) % 2;
     ctx.globalAlpha = blink ? .35 : .8*a;
     ctx.fillStyle = 'rgba(200,235,255,.25)'; ctx.strokeStyle = 'rgba(235,250,255,.95)'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.ellipse(f.x, f.y - 10, r + Math.sin(G.t*9)*1.5, r - Math.sin(G.t*9)*1.5, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(f.x - r*.4, f.y - 10 - r*.45, 4, 2.5, -.6, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
     for (let k=0; k<3; k++) { const an = G.t*6 + k*2.1; drawStar(f.x + Math.cos(an)*12, f.y - 34 + Math.sin(an)*4, 4.5, '#ffe066', INK); }
+  }
+  if (f.kind === 'crow' && f.state === 'aim') {
+    base(); ctx.setLineDash([6, 8]); ctx.lineDashOffset = -G.t*80; ctx.strokeStyle = 'rgba(40,40,60,.8)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(f.aim)*300, f.y + Math.sin(f.aim)*300); ctx.stroke(); ctx.setLineDash([]);
+    txt('!', f.x, f.y - f.z - 34, 26, '#ff5a4a', 'center', 5, 900);
   }
   if (f.kind === 'boar' && f.state === 'wind') {   // the line it's about to charge along
     base(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t*60; ctx.strokeStyle = 'rgba(255,80,60,.8)'; ctx.lineWidth = 4;
@@ -1218,7 +1506,7 @@ function botAdv(p, a){
 function drawAdvHud(){
   const L = ALV(), t = G.clearTime ?? G.clock, par = L.par;
   const stars = t <= par ? 3 : t <= par*1.6 ? 2 : 1;
-  txt(isEndless() ? `Field ${RUN.n}: ${L.name}` : `Level ${advIdx + 1}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
+  txt(isEndless() ? `Field ${RUN.n}: ${L.name}` : `World ${L.world}-${L.num}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
   const m = Math.floor(t/60), s = Math.floor(t) % 60;
   txt(`${m}:${String(s).padStart(2, '0')}`, W/2 - 70, 60, 26, G.hurry ? '#ffd2c8' : '#fff', 'center', 5, 900);
   for (let i=0; i<3; i++) drawStar(W/2 + 10 + i*26, 60, 10, i < stars ? '#ffd84a' : '#7a6a52', INK);
@@ -1678,6 +1966,7 @@ function updatePlayer(p, dt, canAct){
   if (p.charging) sp *= CHARGE_SLOW;
   if (p.dizzy > 0) sp *= .35;
   sp *= 1 + .12*bn('feet');
+  if (ADV && (tileAt(p.x, p.y) === 'M' || G.slime.some(sl => Math.abs(sl.x - p.x) < sl.r && Math.abs(sl.y - p.y) < sl.r*.7))) sp *= .55;
   // momentum: accelerate hard, slide a little when you let go, skid when you reverse
   const spd0 = Math.hypot(p.vx, p.vy), tvx = p.mx*sp, tvy = p.my*sp;
   let acc;
@@ -2269,7 +2558,7 @@ function resetWorld(){
   G.rings = []; G.team = 0; G.lostDuck = 0; G.lostRain = 0; G.storm = {phase:'none', x:-99, t:0, drip:0};
   G.flyers = []; G.tosses = []; G.flocks = []; G.flockT = 6; G.lostBirds = 0; G.starNow = 0; G.starFx = null;
   G.fever = G.feverCD = G.feverM = 0;
-  G.foes = []; G.fruits = []; G.hurry = false; G.clearT = undefined; G.clearTime = undefined; G.chain = 0;
+  G.foes = []; G.fruits = []; G.slime = []; G.items = []; G.crackers = []; G.bonusT = 12; G.bonusN = 0; G.hurry = false; G.clearT = undefined; G.clearTime = undefined; G.chain = 0;
   const nd = dayDucks();
   G.ducks = Array.from({length:nd}, (_, i) => newDuck(i, nd));
   placePlayers();
@@ -2403,13 +2692,13 @@ function endRound(cleared){
     G.newStars = G.starsGot > (ADV_STARS[L.id] || 0);
     if (G.newStars) ADV_STARS[L.id] = G.starsGot;
     ADV_REACH = Math.max(ADV_REACH, Math.min(ADV_LEVELS.length - 1, advIdx + 1));
-    G.worldDone = advIdx === ADV_LEVELS.length - 1;
+    G.worldDone = advIdx % 5 === 4;
     try { localStorage.setItem('harvestAdvStars', JSON.stringify(ADV_STARS)); localStorage.setItem('harvestAdvReach', ADV_REACH); } catch(e) {}
     G.newHats = HATS.filter(h => h.cost > before && h.cost <= totalStars());
     const key = 'harvestAdvBest_' + L.id;
     try { G.coopBest = +localStorage.getItem(key) || 0; } catch(e) {}
     if (G.team > G.coopBest) { G.coopBest = G.team; G.newBest = true; try { localStorage.setItem(key, G.team); } catch(e) {} } else G.newBest = false;
-    if (G.worldDone) { setTimeout(() => say('world', 6, 0), 1600); confettiRain(160); }
+    if (G.worldDone) { setTimeout(() => say(L.world === 1 ? 'world' : 'worldx', 6, 0), 1600); confettiRain(160); }
     for (const p of G.players) rumble(p, 300 + G.starsGot*120, .5, .5);
   } else if (COOP) {
     // sheaves still flying to the basket count, and so does whatever is already in the thresher's hopper
@@ -3131,7 +3420,7 @@ function drawHUD(){
     else if (COOP) { txt(clock, W/2, 30, 30, col, 'center', 6, 900); drawCoopBar(); }
     else { txt(clock, W/2, 36, 34, col, 'center', 6, 900); txt('until sunset', W/2, 64, 14, '#fff', 'center', 4, 700); }
   } else {
-    txt(isEndless() ? `practice: field ${RUN.n}, ${ALV().name.toLowerCase()}` : ADV ? `practice: level ${advIdx + 1}, ${ALV().name.toLowerCase()}` : COOP ? `practice: day ${dayIdx + 1}, ${DAY.name.toLowerCase()}` : `practice: ${LV.name.toLowerCase()}`, W/2, 40, 22, '#fff', 'center', 5, 800);
+    txt(isEndless() ? `practice: field ${RUN.n}, ${ALV().name.toLowerCase()}` : ADV ? `practice: ${ALV().world}-${ALV().num}, ${ALV().name.toLowerCase()}` : COOP ? `practice: day ${dayIdx + 1}, ${DAY.name.toLowerCase()}` : `practice: ${LV.name.toLowerCase()}`, W/2, 40, 22, '#fff', 'center', 5, 800);
   }
 }
 function panel(x, y, w, h){ base(); ctx.fillStyle = 'rgba(40,26,16,.8)'; rr(ctx, x, y, w, h, 24); ctx.fill(); }
@@ -3150,7 +3439,7 @@ function drawLobby(){
     txt(`Endless fields: a new random field each time, harder as you go. Best run: ${RUN_BEST} fields`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
   } else if (ADV) {
     const got = ADV_STARS[ALV().id] || 0;
-    txt(`Adventure, world 1: bonk every pest, grab the fruit.   Best ${'★'.repeat(got)}${'☆'.repeat(3 - got)}   ★ ${advStars()} / ${ADV_LEVELS.length*3}`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
+    txt(`World ${ALV().world}: ${WORLD_NAMES[ALV().world]}. Bonk every pest, grab the fruit.   Best ${'★'.repeat(got)}${'☆'.repeat(3 - got)}   ★ ${advStars()} / ${ADV_LEVELS.length*3}`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
   } else if (COOP) {
     const got = DAY_STARS[DAY.id] || 0;
     txt(`Co-op, day ${dayIdx + 1} of ${DAYS.length}: one basket for everyone.   Best ${'★'.repeat(got)}${'☆'.repeat(3 - got)}   Total ★ ${totalStars()} / ${DAYS.length*3}`,
@@ -3173,7 +3462,7 @@ function drawLobby(){
   }
   // field + mode pickers
   const fy = y + LOBBY.pick;
-  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Endless fields (best ${RUN_BEST})` : `Level ${advIdx + 1}: ${ALV().name}`) : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
+  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Endless fields (best ${RUN_BEST})` : `${ALV().world}-${ALV().num}: ${ALV().name}`) : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
   pill(W/2 + 190, fy, '◀ LT', 'RT ▶', `Mode: ${ADV ? 'Adventure' : COOP ? 'Co-op' : 'Race'}`);
   const terr = WALLS.length > 0;
   const L = ADV ? [
@@ -3233,7 +3522,7 @@ function drawEnd(){
   const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52;
   const LX = x + 24, LW = 540, lc = LX + LW/2, RX = x + 594, RW = 402;
   panel(x, y, w, h);
-  txt(isEndless() ? (G.cleared ? `Field ${RUN.n} clear!` : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? 'World 1 cleared!' : `Level ${advIdx + 1} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, 44, '#ffe7a0', 'center', 0, 900);
+  txt(isEndless() ? (G.cleared ? `Field ${RUN.n} clear!` : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, 44, '#ffe7a0', 'center', 0, 900);
   if (COOP) drawCoopResult(LX, LW, y);
   else {
     const top = ranked[0].score, max = Math.max(1, top);
@@ -3261,7 +3550,7 @@ function drawEnd(){
     ctx.restore();
   });
   const fy = y + h - 26;
-  const best = isEndless() ? `Start: ${G.cleared ? 'pick a boon and the next field' : 'new run'}` : ADV ? `Start: ${G.worldDone ? 'world 1 again' : 'next level'}` + (G.newBest ? `      New best: ${G.coopBest}` : '') : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
+  const best = isEndless() ? `Start: ${G.cleared ? 'pick a boon and the next field' : 'new run'}` : ADV ? `Start: ${advIdx === ENDLESS - 1 ? 'back to world 1' : G.worldDone ? 'on to world ' + (ALV().world + 1) : 'next level'}` + (G.newBest ? `      New best: ${G.coopBest}` : '') : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
   txt(ADV ? `${best}      View or Q: lobby` : `${best}      Start: again      View or Q: lobby`, W/2, fy, 16, 'rgba(255,240,210,.85)', 'center', 0, 700);
   if (COOP) drawHatCard(y + h + 14);
 }
@@ -3356,6 +3645,41 @@ addEventListener('pointerdown', e => {
     if (Math.abs(lx - W/2) < MENU.itemW/2 && ly > y && ly < y + 52) { G.menuSel = i; menuChoose(i); }
   });
 });
+// night levels: dark everywhere except a lantern glow round each player (and a soft glow on fruit);
+// pests' eyes shine in the dark; fireflies drift about
+const NIGHT = document.createElement('canvas'), nctx = NIGHT.getContext('2d');
+function drawNight(){
+  if (NIGHT.width !== cv.width || NIGHT.height !== cv.height) { NIGHT.width = cv.width; NIGHT.height = cv.height; }
+  const dark = G.state === 'end' ? Math.max(0, 1 - G.endT) : 1;
+  nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.globalCompositeOperation = 'source-over'; nctx.clearRect(0, 0, NIGHT.width, NIGHT.height);
+  nctx.fillStyle = `rgba(6,10,32,${.88*dark})`; nctx.fillRect(0, 0, NIGHT.width, NIGHT.height);
+  nctx.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r, a = 1) => {
+    const sx = OX + SC*x, sy = OY + SC*y, sr = SC*r, g = nctx.createRadialGradient(sx, sy, sr*.25, sx, sy, sr);
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); nctx.fillStyle = g; nctx.beginPath(); nctx.arc(sx, sy, sr, 0, 7); nctx.fill();
+  };
+  for (const p of G.players) hole(p.x, p.y - 20, 165 + Math.sin(G.t*7 + p.slot)*4);
+  for (const fr of G.fruits) hole(fr.x, fr.y - 10, 40, .7);
+  for (const it of G.items) hole(it.x, it.y - 20, 50, .8);
+  for (const b of G.booms) hole(b.x, b.y - 18, 60, .8);
+  for (const c of G.crackers) hole(c.x, c.y, c.boom ? 160 : 40, .9);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(NIGHT, 0, 0);
+  base();
+  for (const f of G.foes) if (f.spawnT <= 0) {   // eyes shining in the dark
+    const y = f.y - f.z - foeR(f)*1.1;
+    for (const dx of [-4, 4]) { ctx.fillStyle = f.daze > 0 ? '#ffe066' : '#fff6a0'; ctx.beginPath(); ctx.ellipse(f.x + dx*(f.big ? 1.6 : 1), y, 2.6, 3.2, 0, 0, 7); ctx.fill(); }
+  }
+  for (let k=0; k<30; k++) {   // fireflies
+    const x = MAP.cam.cx + Math.sin(G.t*.3 + k*1.7)*420 + Math.cos(k*3.1)*80, y = MAP.cam.cy + Math.cos(G.t*.37 + k*2.3)*220;
+    ctx.fillStyle = `rgba(230,255,140,${.4 + .4*Math.sin(G.t*3 + k)})`; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill();
+  }
+  for (const p of G.players) {   // a little lantern on a pole
+    const x = p.x + (p.fx >= 0 ? -14 : 14), y = p.y - 44 - p.z;
+    ctx.strokeStyle = '#5d4426'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + 18); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = '#ffcf5a'; ctx.beginPath(); ctx.ellipse(x, y + 4, 5, 6.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,210,90,.3)'; ctx.beginPath(); ctx.arc(x, y + 4, 12 + Math.sin(G.t*8)*1.5, 0, 7); ctx.fill();
+  }
+}
 function drawEnt(e){ if (e.duck) drawDuck(e); else if (e.foe) drawFoe(e.f); else if (e.kind) drawStation(e); else drawPlayer(e); }
 function draw(){
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3373,6 +3697,7 @@ function draw(){
   base(); ctx.drawImage(BG, 0, 0, W, H);
   if (!ADV) drawSky(f);
   drawPads();
+  if (ADV) for (const sl of G.slime) { base(); ctx.globalAlpha = Math.min(1, sl.t/2)*.5; ctx.fillStyle = '#e6f2d0'; ctx.beginPath(); ctx.ellipse(sl.x, sl.y, sl.r, sl.r*.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   for (const s of G.sheaves) drawSheaf(s);
   // cut tufts toppling over
   for (const fl of G.falls) {
@@ -3424,6 +3749,7 @@ function draw(){
     }
   }
   if (!winZoom()) for (const p of G.players) drawMarker(p);
+  if (ADV && MAP && ALV().night) drawNight();
   OX = OX0; OY = OY0; SC = SC0;   // HUD and panels don't shake (or zoom)
   base();
   for (const tx of G.texts) { ctx.globalAlpha = 1 - tx.life; txt(tx.txt, tx.x, tx.y - tx.life*30, tx.size, tx.col, 'center', 4); }
