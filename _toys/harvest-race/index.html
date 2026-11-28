@@ -593,10 +593,137 @@ const ADV_LEVELS = [
 ];
 let advIdx = 0, ADV_STARS = {}, ADV_REACH = 0;   // the level you're on, best stars per level, how far you've got
 try { ADV_STARS = JSON.parse(localStorage.getItem('harvestAdvStars') || '{}') || {}; ADV_REACH = +localStorage.getItem('harvestAdvReach') || 0;
-      advIdx = Math.min(+localStorage.getItem('harvestAdvLevel') || 0, ADV_REACH); } catch(e) {}
+      const sv = +localStorage.getItem('harvestAdvLevel') || 0; advIdx = sv === ADV_LEVELS.length ? sv : Math.min(sv, ADV_REACH); } catch(e) {}
 const advStars = () => ADV_LEVELS.reduce((s, l) => s + (ADV_STARS[l.id] || 0), 0);
 let MAP = null;   // {rows, w, h, c0, r0, spawns, foes, cam}
-const ALV = () => ADV_LEVELS[advIdx];
+// ---- the field generator: same squares as the hand-made maps, harder as the field number climbs ----
+const ENDLESS = ADV_LEVELS.length;   // advIdx === ENDLESS: the endless run of generated fields
+let RUN = {seed:(Math.random()*1e9)|0, n:1}, RUN_BEST = 0, GEN = null;
+try { RUN_BEST = +localStorage.getItem('harvestEndlessBest') || 0; } catch(e) {}
+const isEndless = () => ADV && advIdx === ENDLESS;
+const ALV = () => {
+  if (advIdx !== ENDLESS) return ADV_LEVELS[advIdx];
+  const key = RUN.seed + ':' + RUN.n;
+  if (!GEN || GEN.key !== key) GEN = {key, ...genField(RUN.seed + RUN.n*7919, RUN.n)};
+  return GEN;
+};
+function seeded(seed){ let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
+const GEN_ADJ = ['Muddy', 'Breezy', 'Sleepy', 'Golden', 'Windy', 'Quiet', 'Crooked', 'Lucky', 'Soggy', 'Sunny', 'Misty', 'Humble', 'Wobbly', 'Heron'];
+const GEN_NOUN = {one:['Paddy', 'Patch', 'Plot'], blocks:['Banks', 'Fields', 'Squares'], ring:['Ring', 'Pond', 'Moat'], shape:['Bend', 'Corner', 'Elbow'], islands:['Islands', 'Stepping Stones', 'Hops']};
+// d = difficulty (the field number). Returns {id, name, par, boss, map, kind}
+function genField(seed, d){
+  for (let tries = 0; tries < 12; tries++) {
+    const f = genTry(seed + tries*104729, d);
+    if (f) return f;
+  }
+  return {...ADV_LEVELS[0], id:'gen-fallback', name:'Plain Paddy'};
+}
+function genTry(seed, d){
+  const R = seeded(seed), ri = (a, b) => a + Math.floor(R()*(b - a + 1)), pick = a => a[Math.floor(R()*a.length)];
+  const w = Math.min(MAP_W, ri(11, 14) + Math.floor(d*1.3)), h = Math.min(MAP_H, ri(7, 9) + Math.floor(d*.55));
+  const g = Array.from({length:h}, () => Array(w).fill('.'));
+  const box = (x0, y0, x1, y1, ch) => { for (let y=Math.max(0, y0); y<=Math.min(h - 1, y1); y++) for (let x=Math.max(0, x0); x<=Math.min(w - 1, x1); x++) g[y][x] = ch; };
+  const rings = [], fills = [];
+  const paddy = (x0, y0, x1, y1) => { rings.push([x0, y0, x1, y1]); fills.push([x0 + 1, y0 + 1, x1 - 1, y1 - 1]); };
+  const paths = []; let pond = null;
+  const kind = d === 1 ? 'one' : d === 2 ? pick(['one', 'blocks']) : pick(['blocks', 'blocks', 'ring', 'shape', 'shape', 'islands']);
+  if (kind === 'one') paddy(0, 0, w - 1, h - 1);
+  else if (kind === 'blocks') {   // 2 or 3 paddies (two rows on tall fields), water between, bridges across
+    const k = ri(2, Math.min(3, Math.floor(w/7))), m = h >= 11 && R() < .6 ? 2 : 1, gap = ri(2, 3);
+    const cw = Math.floor((w - (k - 1)*gap)/k), chh = Math.floor((h - (m - 1)*gap)/m), B = [];
+    for (let j=0; j<m; j++) for (let i=0; i<k; i++) {
+      const x0 = i*(cw + gap) + (R() < .4 ? 1 : 0), y0 = j*(chh + gap) + (R() < .4 ? 1 : 0);
+      const x1 = i*(cw + gap) + cw - 1 - (R() < .3 ? 1 : 0), y1 = j*(chh + gap) + chh - 1 - (R() < .3 ? 1 : 0);
+      if (x1 - x0 < 4 || y1 - y0 < 3) return null;
+      paddy(x0, y0, x1, y1); B.push({i, j, x0, y0, x1, y1});
+    }
+    for (const a of B) for (const b of B) {
+      if (b.i === a.i + 1 && b.j === a.j) { const y = ri(Math.max(a.y0, b.y0) + 1, Math.min(a.y1, b.y1) - 1); paths.push([a.x1, y, b.x0, y]); }
+      if (b.j === a.j + 1 && b.i === a.i && (a.i === 0 || R() < .5)) { const x = ri(Math.max(a.x0, b.x0) + 1, Math.min(a.x1, b.x1) - 1); paths.push([x, a.y1, x, b.y0]); }
+    }
+  } else if (kind === 'ring') {   // paddy all round a pond (or two), sometimes a bridge across
+    paddy(0, 0, w - 1, h - 1);
+    const pw = ri(3, Math.max(3, Math.floor(w/2.6))), ph = ri(2, Math.max(2, h - 6)), px = ri(3, w - 4 - pw), py = ri(3, Math.max(3, h - 4 - ph));
+    pond = [px, py, px + pw - 1, py + ph - 1];
+  } else if (kind === 'shape') {   // two or three overlapping paddies: an L, a U, a T
+    const n = ri(2, 3); let prev = null;
+    for (let i=0; i<n; i++) {
+      const bw = ri(5, Math.max(6, Math.floor(w*.6))), bh = ri(4, Math.max(5, Math.floor(h*.7)));
+      let x0 = 0, y0 = h - bh;
+      if (prev) {   // overlap the last piece by at least 3 squares each way
+        x0 = clamp(ri(prev[0] - bw + 4, prev[2] - 3), 0, w - bw); y0 = clamp(ri(prev[1] - bh + 4, prev[3] - 3), 0, h - bh);
+      }
+      paddy(x0, y0, x0 + bw - 1, y0 + bh - 1); prev = [x0, y0, x0 + bw - 1, y0 + bh - 1];
+    }
+  } else {   // islands: small paddies dotted about, joined by winding paths
+    const n = ri(3, Math.min(5, 2 + Math.floor(w*h/90)));
+    const I = [];
+    for (let t=0; t<60 && I.length < n; t++) {
+      const bw = ri(6, 8), bh = ri(5, 6), x0 = ri(0, w - bw), y0 = ri(0, h - bh);
+      if (I.some(o => x0 <= o.x1 + 2 && x0 + bw - 1 >= o.x0 - 2 && y0 <= o.y1 + 2 && y0 + bh - 1 >= o.y0 - 2)) continue;
+      I.push({x0, y0, x1:x0 + bw - 1, y1:y0 + bh - 1}); paddy(x0, y0, x0 + bw - 1, y0 + bh - 1);
+    }
+    if (I.length < 2) return null;
+    I.sort((a, b) => a.x0 - b.x0);
+    for (let i=1; i<I.length; i++) {
+      const a = I[i - 1], b = I[i], ax = ri(a.x0 + 1, a.x1 - 1), ay = ri(a.y0 + 1, a.y1 - 1), bx = ri(b.x0 + 1, b.x1 - 1), by = ri(b.y0 + 1, b.y1 - 1);
+      paths.push([ax, ay, bx, ay]); paths.push([bx, ay, bx, by]);
+    }
+  }
+  // paint: every path ring first, then the rice inside, so overlapping paddies merge into one field
+  for (const r of rings) box(r[0], r[1], r[2], r[3], '#');
+  for (const r of fills) box(r[0], r[1], r[2], r[3], 'R');
+  if (kind === 'ring') { const [x0, y0, x1, y1] = pond; box(x0 - 1, y0 - 1, x1 + 1, y1 + 1, '#'); box(x0, y0, x1, y1, '.');
+    if (d >= 4 && R() < .5) { const y = ri(y0, y1); for (let x=x0; x<=x1; x++) g[y][x] = '#'; } }
+  for (const [x0, y0, x1, y1] of paths) for (let x=Math.min(x0, x1); x<=Math.max(x0, x1); x++) for (let y=Math.min(y0, y1); y<=Math.max(y0, y1); y++) if (g[y][x] === '.') g[y][x] = '#';
+  // a farmhouse and a few trees as walls
+  const rice = () => { const out = []; for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] === 'R') out.push([x, y]); return out; };
+  if (d >= 3 && R() < .45) {
+    const hw = ri(3, 4), hh = 2, spots = rice().filter(([x, y]) => x + hw < w - 1 && y + hh < h - 1 && [...Array(hw)].every((_, i) => [...Array(hh)].every((_, j) => g[y + j][x + i] === 'R')));
+    if (spots.length) { const [x, y] = pick(spots); box(x, y, x + hw - 1, y + hh - 1, 'H'); }
+  }
+  for (let t=0, n=ri(0, Math.min(3, d - 1)); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r); g[y][x] = 'T'; } }
+  // keep only the biggest connected piece of land
+  const seen = Array.from({length:h}, () => Array(w).fill(-1)), comps = [];
+  for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (walkT(g[y][x]) && seen[y][x] < 0) {
+    const c = [], q = [[x, y]]; seen[y][x] = comps.length;
+    while (q.length) { const [cx, cy] = q.pop(); c.push([cx, cy]);
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = cx + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && seen[ny][nx] < 0 && walkT(g[ny][nx])) { seen[ny][nx] = comps.length; q.push([nx, ny]); } } }
+    comps.push(c);
+  }
+  if (!comps.length) return null;
+  const main = comps.reduce((a, b) => b.length > a.length ? b : a);
+  for (const c of comps) if (c !== main) for (const [x, y] of c) g[y][x] = '.';
+  const touchesLand = (x, y, seenH = new Set()) => {   // a house block (or tree) counts if any square of it touches the field
+    const st = [[x, y]]; seenH.add(y*99 + x); let ok = false;
+    while (st.length) { const [cx, cy] = st.pop();
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        if (walkT(g[ny][nx])) ok = true; else if (g[ny][nx] === g[cy][cx] && !seenH.has(ny*99 + nx)) { seenH.add(ny*99 + nx); st.push([nx, ny]); } } }
+    return [ok, seenH];
+  };
+  for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] === 'H' || g[y][x] === 'T') { const [ok, cells] = touchesLand(x, y); if (!ok) for (const k of cells) g[Math.floor(k/99)][k % 99] = '.'; }
+  const riceT = main.filter(([x, y]) => g[y][x] === 'R');
+  if (riceT.length < 14) return null;
+  // players start on paths at the bottom of the field
+  const pathT = main.filter(([x, y]) => g[y][x] === '#').sort((a, b) => b[1] - a[1] || Math.abs(a[0] - w/2) - Math.abs(b[0] - w/2));
+  if (!pathT.length) return null;
+  const starts = [pathT[0], pathT.find(([x, y]) => y === pathT[0][1] && Math.abs(x - pathT[0][0]) >= 2) || pathT[Math.min(1, pathT.length - 1)]];
+  for (const [x, y] of starts) g[y][x] = 'P';
+  // pests: a budget that grows with the field number; every 5th field is a boar field
+  const boss = d % 5 === 0, far = riceT.filter(([x, y]) => starts.every(([sx, sy]) => Math.abs(x - sx) + Math.abs(y - sy) > 4));
+  if (far.length < 4) return null;
+  let budget = Math.min(13, 2.2 + d*.9) - (boss ? 3 : 0), pests = 0;
+  const kinds = [['w', 1]]; if (d >= 2) kinds.push(['m', 1.5]); if (d >= 4) kinds.push(['s', 1.5]);
+  const place = ch => { const free = far.filter(([x, y]) => g[y][x] === 'R'); if (!free.length) return false; const [x, y] = pick(free); g[y][x] = ch; pests++; return true; };
+  if (boss) place('b');
+  while (budget > .9) { const [ch, cost] = pick(kinds); if (!place(ch)) break; budget -= cost; }
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] !== '.') { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const map = g.slice(y0, y1 + 1).map(r => r.slice(x0, x1 + 1).join(''));
+  if (riceT.length < pests*(kind === 'islands' ? 5 : 7)) return null;   // room to move: about 7 rice squares per pest (islands: 5)
+  const par = Math.round(10 + pests*3.5 + riceT.length/45 + (boss ? 10 : 0));
+  return {id:'gen-' + seed, name:`${pick(GEN_ADJ)} ${pick(GEN_NOUN[kind])}`, par, boss, map, kind, gen:true};
+}
 function buildAdv(){
   const L = ALV(), rows = L.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
   const c0 = 1 + Math.floor((MAP_W - w)/2), r0 = 4 + Math.floor((MAP_H - h)/2);
@@ -790,6 +917,7 @@ function updateFoes(dt){
   }
   G.foes = G.foes.filter(f => !f.dead);
   // hurry: too long on a level and the pests turn red and fast
+  if (isEndless() && G.clock > ALV().par + 45 && G.clearT === undefined) { endRound(false); return; }
   if (!G.hurry && G.clock > ALV().par + 20) { G.hurry = true; say('hurry', 5, 0); toast('Hurry up! The pests are getting angry'); tone(220, .5, 'square', .06, 110); }
   // level clear: every pest bonked. Sweep up what's lying around, then the results
   if (!G.foes.length && G.clearT === undefined) {
@@ -990,16 +1118,19 @@ function botAdv(p, a){
 function drawAdvHud(){
   const L = ALV(), t = G.clearTime ?? G.clock, par = L.par;
   const stars = t <= par ? 3 : t <= par*1.6 ? 2 : 1;
-  txt(`Level ${advIdx + 1}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
+  txt(isEndless() ? `Field ${RUN.n}: ${L.name}` : `Level ${advIdx + 1}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
   const m = Math.floor(t/60), s = Math.floor(t) % 60;
   txt(`${m}:${String(s).padStart(2, '0')}`, W/2 - 70, 60, 26, G.hurry ? '#ffd2c8' : '#fff', 'center', 5, 900);
   for (let i=0; i<3; i++) drawStar(W/2 + 10 + i*26, 60, 10, i < stars ? '#ffd84a' : '#7a6a52', INK);
-  txt(`par ${par}s`, W/2 + 96, 60, 13, '#fff', 'left', 3, 800);
+  if (isEndless() && G.hurry && G.clearT === undefined) txt(`sunset in ${Math.max(0, Math.ceil(par + 45 - t))}s`, W/2 + 96, 60, 14, '#ffd2c8', 'left', 3, 900);
+  else txt(`par ${par}s`, W/2 + 96, 60, 13, '#fff', 'left', 3, 800);
   ctx.save(); ctx.translate(W/2, 88); const pop = 1 + G.barPulse*.18; ctx.scale(pop, pop);
   txt(`🍒 ${Math.round(G.team)}   ·   pests left ${G.foes.length}`, 0, 0, 16, '#fff', 'center', 4, 900); ctx.restore();
 }
-function advPick(d){   // LB / RB in the lobby: any level you've reached
-  advIdx = (advIdx + d + ADV_REACH + 1) % (ADV_REACH + 1);
+function advPick(d){   // LB / RB in the lobby: any level you've reached, then Endless fields
+  const list = [...Array(ADV_REACH + 1).keys(), ENDLESS], i = Math.max(0, list.indexOf(advIdx));
+  advIdx = list[(i + d + list.length) % list.length];
+  if (advIdx === ENDLESS) RUN = {seed:(Math.random()*1e9)|0, n:1};
   try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {}
 }
 
@@ -1984,7 +2115,8 @@ function startPressed(){
   else if (G.state === 'play') pause(true);
   else if (G.state === 'paused') pause(false);
   else if (G.state === 'end' && G.endT > END0() + 1.2) {
-    if (ADV && G.cleared) { advIdx = (advIdx + 1) % ADV_LEVELS.length; try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {} }
+    if (isEndless()) { if (G.cleared) RUN.n++; else RUN = {seed:(Math.random()*1e9)|0, n:1}; }
+    else if (ADV && G.cleared) { advIdx = (advIdx + 1) % ADV_LEVELS.length; try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {} }
     beginRound();
   }
 }
@@ -2142,7 +2274,16 @@ function endRound(cleared){
     for (const f of G.flyers) G.team += f.v;
     G.flyers = []; G.fever = 0; G.team = Math.round(G.team);
     const L = ALV(), t = G.clearTime ?? G.clock;
-    G.starsGot = t <= L.par ? 3 : t <= L.par*1.6 ? 2 : 1;
+    G.starsGot = !cleared ? 0 : t <= L.par ? 3 : t <= L.par*1.6 ? 2 : 1;
+    if (isEndless()) {
+      G.runDone = cleared ? RUN.n : RUN.n - 1; G.newRunBest = G.runDone > RUN_BEST;
+      if (G.newRunBest) { RUN_BEST = G.runDone; try { localStorage.setItem('harvestEndlessBest', RUN_BEST); } catch(e) {} }
+      G.newHats = []; G.worldDone = false; G.newBest = false;
+      if (!cleared) { say('sunset', 5, 0); sfxFanfare(); }
+      else { sfxFanfare(); if (RUN.n % 5 === 0) confettiRain(100); }
+      for (const p of G.players) rumble(p, 300, .5, .5);
+      return;
+    }
     const before = totalStars();
     G.newStars = G.starsGot > (ADV_STARS[L.id] || 0);
     if (G.newStars) ADV_STARS[L.id] = G.starsGot;
@@ -2862,14 +3003,14 @@ function drawHUD(){
     txt(p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys' : '🎮', x+68, y+44, 13, '#7a6650', 'left', 0, 700);
     const sc = String(Math.round(p.score)); txt(sc, x+178, y+35, sc.length >= 4 ? 27 : 38, '#3a2b24', 'right', 0, 900);
   }
-  if (G.state === 'play' || G.state === 'paused' || G.state === 'end') {
+  if (G.state === 'play' || G.state === 'paused' || G.state === 'end' || (ADV && G.state === 'count')) {
     const left = Math.max(0, roundLen() - G.clock), m = Math.floor(Math.ceil(left)/60), s = Math.ceil(left) % 60;
     const clock = `${m}:${String(s).padStart(2,'0')}`, col = left <= 10 ? '#fff0c0' : '#fff';
     if (ADV) drawAdvHud();
     else if (COOP) { txt(clock, W/2, 30, 30, col, 'center', 6, 900); drawCoopBar(); }
     else { txt(clock, W/2, 36, 34, col, 'center', 6, 900); txt('until sunset', W/2, 64, 14, '#fff', 'center', 4, 700); }
   } else {
-    txt(ADV ? `practice: level ${advIdx + 1}, ${ALV().name.toLowerCase()}` : COOP ? `practice: day ${dayIdx + 1}, ${DAY.name.toLowerCase()}` : `practice: ${LV.name.toLowerCase()}`, W/2, 40, 22, '#fff', 'center', 5, 800);
+    txt(isEndless() ? `practice: field ${RUN.n}, ${ALV().name.toLowerCase()}` : ADV ? `practice: level ${advIdx + 1}, ${ALV().name.toLowerCase()}` : COOP ? `practice: day ${dayIdx + 1}, ${DAY.name.toLowerCase()}` : `practice: ${LV.name.toLowerCase()}`, W/2, 40, 22, '#fff', 'center', 5, 800);
   }
 }
 function panel(x, y, w, h){ base(); ctx.fillStyle = 'rgba(40,26,16,.8)'; rr(ctx, x, y, w, h, 24); ctx.fill(); }
@@ -2884,7 +3025,9 @@ function drawLobby(){
   const {x, y, w, h} = LOBBY;
   panel(x, y, w, h);
   txt('Harvest Race', W/2, y+56, 60, '#ffe7a0', 'center', 0, 900);
-  if (ADV) {
+  if (isEndless()) {
+    txt(`Endless fields: a new random field each time, harder as you go. Best run: ${RUN_BEST} fields`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
+  } else if (ADV) {
     const got = ADV_STARS[ALV().id] || 0;
     txt(`Adventure, world 1: bonk every pest, grab the fruit.   Best ${'★'.repeat(got)}${'☆'.repeat(3 - got)}   ★ ${advStars()} / ${ADV_LEVELS.length*3}`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
   } else if (COOP) {
@@ -2909,14 +3052,15 @@ function drawLobby(){
   }
   // field + mode pickers
   const fy = y + LOBBY.pick;
-  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? `Level ${advIdx + 1}: ${ALV().name}` : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
+  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Endless fields (best ${RUN_BEST})` : `Level ${advIdx + 1}: ${ALV().name}`) : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
   pill(W/2 + 190, fy, '◀ LT', 'RT ▶', `Mode: ${ADV ? 'Adventure' : COOP ? 'Co-op' : 'Race'}`);
   const terr = WALLS.length > 0;
   const L = ADV ? [
     'Tap A: swing. Hold A, let go: throw the sickle. Bonk every pest to clear the level.',
     'Bonked pests pop into fruit: grab it. Bonk several in a row for bigger fruit.',
     'Touching a pest knocks you dizzy. Sparrows: hit them on the ground, or throw. Boar: dodge, then bonk it dazed.',
-    `Clear it under par (${ALV().par} s) for 3 stars. Too slow and the pests get angry. Stars unlock hats.`,
+    isEndless() ? 'Every 5th field has a boar. Too slow and the pests get angry; at sunset (par + 45 s) the run ends.'
+      : `Clear it under par (${ALV().par} s) for 3 stars. Too slow and the pests get angry. Stars unlock hats.`,
   ] : COOP && F.plant ? [
     'Tap A to plant a seedling where you stand. You hold 12: refill at the tray on the left.',
     'Tap on the drum beat (when the ring closes) for a Perfect. Plant next to your last one for a row streak.',
@@ -2968,7 +3112,7 @@ function drawEnd(){
   const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52;
   const LX = x + 24, LW = 540, lc = LX + LW/2, RX = x + 594, RW = 402;
   panel(x, y, w, h);
-  txt(ADV ? (G.worldDone ? 'World 1 cleared!' : `Level ${advIdx + 1} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, 44, '#ffe7a0', 'center', 0, 900);
+  txt(isEndless() ? (G.cleared ? `Field ${RUN.n} clear!` : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? 'World 1 cleared!' : `Level ${advIdx + 1} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, 44, '#ffe7a0', 'center', 0, 900);
   if (COOP) drawCoopResult(LX, LW, y);
   else {
     const top = ranked[0].score, max = Math.max(1, top);
@@ -2996,7 +3140,7 @@ function drawEnd(){
     ctx.restore();
   });
   const fy = y + h - 26;
-  const best = ADV ? `Start: ${G.worldDone ? 'world 1 again' : 'next level'}` + (G.newBest ? `      New best: ${G.coopBest}` : '') : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
+  const best = isEndless() ? `Start: ${G.cleared ? 'next field' : 'new run'}` : ADV ? `Start: ${G.worldDone ? 'world 1 again' : 'next level'}` + (G.newBest ? `      New best: ${G.coopBest}` : '') : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
   txt(ADV ? `${best}      View or Q: lobby` : `${best}      Start: again      View or Q: lobby`, W/2, fy, 16, 'rgba(255,240,210,.85)', 'center', 0, 700);
   if (COOP) drawHatCard(y + h + 14);
 }
@@ -3036,7 +3180,9 @@ function drawCoopResult(LX, LW, y){
   if (ADV) {
     const L = ALV(), tt = Math.round(G.clearTime ?? G.clock);
     txt(`Score: ${G.team}`, lc, y + 206, 32, '#fff', 'center', 0, 900);
-    txt(`Cleared in ${tt} s      ★★★ under ${L.par} s      ★★ under ${Math.round(L.par*1.6)} s`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+    if (isEndless()) {
+      txt(`Run: ${G.runDone} ${G.runDone === 1 ? 'field' : 'fields'}${G.newRunBest ? ' (new best!)' : `   best ${RUN_BEST}`}      field seed ${RUN.seed}-${RUN.n}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+    } else txt(`Cleared in ${tt} s      ★★★ under ${L.par} s      ★★ under ${Math.round(L.par*1.6)} s`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
   } else {
     txt(`${F.plant ? 'Planted' : 'Basket'}: ${G.team} ${F.plant ? 'points' : 'rice'}`, lc, y + 206, 32, '#fff', 'center', 0, 900);
     txt(`Day ${dayIdx + 1}: ${DAY.name}      ★ ${t[0]}      ★★ ${t[1]}      ★★★ ${t[2]}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
@@ -3302,7 +3448,8 @@ window.__harvest = {
   G, N, get tall(){ return tallCount; },
   join, addBot, start: beginRound, lobby: toLobby, startPressed, switchLevel, switchMode, tierAt, wallTop, wallBot,
   get level(){ return LV.id; }, get walls(){ return WALLS; }, get coop(){ return COOP; }, ropePairs, starT, endRound,
-  get day(){ return DAY.id; }, get st(){ return ST; }, get plant(){ return PLANT; },
+  get day(){ return DAY.id; }, genField, get run(){ return RUN; },
+  endless(n = 1, seed){ while (MODE !== 'adv') switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n}; GEN = null; toLobby(); }, get st(){ return ST; }, get plant(){ return PLANT; },
   setDay(i){ if (G.state !== 'lobby') return; dayIdx = i; applyMode(); resetWorld(); },
   manual(on){ G.manual = !!on; },
   step(n=1){ for (let k=0; k<n; k++) update(1/60); draw(); },
