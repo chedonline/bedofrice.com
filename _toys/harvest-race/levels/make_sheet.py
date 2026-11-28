@@ -16,7 +16,26 @@ PW, PH = landscape(letter)
 SQ = 23.0                                  # points per square (about 8 mm)
 GX = (PW - COLS*SQ)/2
 GY = PH - 70 - ROWS*SQ                     # grid bottom
-RICE, PATH, WATER, INK = HexColor('#f3df9a'), HexColor('#d9c79a'), HexColor('#dcecf5'), HexColor('#3a2b24')
+# grayscale-friendly: each square type has its own grey tint AND a pencil mark, so it reads on a black-and-white
+# printer and in a photo of a hand-drawn sheet
+INK = black
+TINT = {'.': None, 'R': HexColor('#e6e6e6'), '#': HexColor('#b3b3b3'), 'M': HexColor('#7a7a7a'), 'H': HexColor('#1a1a1a'), 'T': HexColor('#e6e6e6')}
+
+
+def mark(c, x, y, s, kind, letter=None):
+    """One square: its grey tint, then its mark (rice /, path dot, mud ~, house solid, tree o), then any letter."""
+    t = TINT.get(kind)
+    if t is not None: c.setFillColor(t); c.rect(x, y, s, s, stroke=0, fill=1)
+    c.setStrokeColor(INK); c.setFillColor(INK); c.setLineWidth(1.1)
+    if kind == 'R' and not letter: c.line(x + s*.3, y + s*.25, x + s*.7, y + s*.75)
+    elif kind == '#' and not letter: c.circle(x + s/2, y + s/2, s*.12, stroke=0, fill=1)
+    elif kind == 'M':
+        c.setStrokeColor(white); p = c.beginPath(); p.moveTo(x + s*.18, y + s*.5)
+        p.curveTo(x + s*.35, y + s*.75, x + s*.5, y + s*.25, x + s*.65, y + s*.5); p.curveTo(x + s*.72, y + s*.62, x + s*.78, y + s*.6, x + s*.82, y + s*.5)
+        c.drawPath(p, stroke=1, fill=0); c.setStrokeColor(INK)
+    elif kind == 'T': c.setFillColor(white); c.circle(x + s/2, y + s/2, s*.3, stroke=1, fill=1)
+    if letter:
+        c.setFillColor(white if kind in 'HM' else INK); c.setFont('Helvetica-Bold', s*.52); c.drawCentredString(x + s/2, y + s*.3, letter)
 
 EXAMPLE = [
     '#######...#######',
@@ -46,30 +65,29 @@ def grid(c, fill=None):
         for r, row in enumerate(fill):
             for col, ch in enumerate(row):
                 x, y = GX + (c0 + col)*SQ, GY + (ROWS - 1 - (r0 + r))*SQ
-                if ch in 'Rwmsb': c.setFillColor(RICE); c.rect(x, y, SQ, SQ, stroke=0, fill=1)
-                elif ch in '#P': c.setFillColor(PATH); c.rect(x, y, SQ, SQ, stroke=0, fill=1)
-                if ch in 'wmsbHTP':
-                    c.setFillColor(INK); c.setFont('Helvetica-Bold', 12); c.drawCentredString(x + SQ/2, y + SQ/2 - 4, ch)
-    c.setStrokeColor(HexColor('#9aa7b0')); c.setLineWidth(.6)
+                if ch == 'P': mark(c, x, y, SQ, '#', 'P')
+                elif ch.lower() in 'wmsbcfnk' and ch not in 'MT': mark(c, x, y, SQ, 'R', ch)
+                else: mark(c, x, y, SQ, ch)
+    c.setStrokeColor(HexColor('#a0a0a0')); c.setLineWidth(.6)
     for i in range(COLS + 1): c.line(GX + i*SQ, GY, GX + i*SQ, GY + ROWS*SQ)
     for j in range(ROWS + 1): c.line(GX, GY + j*SQ, GX + COLS*SQ, GY + j*SQ)
     c.setStrokeColor(INK); c.setLineWidth(1.6); c.rect(GX, GY, COLS*SQ, ROWS*SQ)
-    c.setFillColor(HexColor('#7a8a94')); c.setFont('Helvetica', 6.5)
+    c.setFillColor(HexColor('#707070')); c.setFont('Helvetica', 6.5)
     for i in range(COLS): c.drawCentredString(GX + i*SQ + SQ/2, GY + ROWS*SQ + 3, str(i + 1))
     for j in range(ROWS): c.drawRightString(GX - 3, GY + (ROWS - 1 - j)*SQ + SQ/2 - 2, str(j + 1))
 
 
 def legend(c):
     y0 = GY - 30
-    items = [(WATER, '', 'Leave it blank', 'water (nothing)'), (RICE, 'R', 'Colour it yellow or write R', 'rice paddy'),
-             (PATH, '#', 'Shade it or write #', 'path, bund or bridge'), (white, 'H', 'H', 'house (a wall)'), (white, 'T', 'T', 'tree (a wall)'),
-             (white, 'P', 'P on a path', 'where players start'), (HexColor('#b59a74'), 'M', 'M', 'mud (slow, no rice)')]
+    items = [('.', None, 'leave it blank', 'water (nothing)'), ('R', None, 'draw a slash  /', 'rice paddy'),
+             ('#', None, 'draw a dot', 'path, bund or bridge'), ('M', None, 'draw a squiggle  ~', 'mud (slow, no rice)'),
+             ('H', None, 'fill it in', 'house (a wall)'), ('T', None, 'draw a little circle', 'tree (a wall)'),
+             ('#', 'P', 'write P on a path', 'where players start')]
     x = 36
     c.setFont('Helvetica-Bold', 11); c.setFillColor(INK); c.drawString(36, y0 + 8, 'Squares')
-    for i, (col, ch, how, what) in enumerate(items):
+    for i, (col, ch, how, what) in enumerate(items):   # col = the square kind here
         cx, cy = x + (i % 4)*180, y0 - 18 - (i//4)*24
-        c.setFillColor(col); c.setStrokeColor(INK); c.setLineWidth(.8); c.rect(cx, cy, 18, 18, fill=1)
-        if ch: c.setFillColor(INK); c.setFont('Helvetica-Bold', 11); c.drawCentredString(cx + 9, cy + 5, ch)
+        mark(c, cx, cy, 18, col, ch); c.setStrokeColor(INK); c.setLineWidth(.8); c.rect(cx, cy, 18, 18, fill=0)
         c.setFillColor(INK); c.setFont('Helvetica-Bold', 9.5); c.drawString(cx + 26, cy + 9, what)
         c.setFont('Helvetica', 8); c.drawString(cx + 26, cy, how)
     y1 = y0 - 72
@@ -80,12 +98,11 @@ def legend(c):
              ('n', 'snail', 'hit from behind; slime'), ('k', 'crow', 'circles, swoops, rests')]
     for i, (ch, name, what) in enumerate(pests):
         cx, yy = 36 + (i % 4)*180, y1 - 26 - (i//4)*24
-        c.setFillColor(RICE); c.rect(cx, yy, 18, 18, fill=1)
-        c.setFillColor(INK); c.setFont('Helvetica-Bold', 12); c.drawCentredString(cx + 9, yy + 5, ch)
+        mark(c, cx, yy, 18, 'R', ch); c.setStrokeColor(INK); c.setLineWidth(.8); c.rect(cx, yy, 18, 18, fill=0)
         c.setFont('Helvetica-Bold', 9.5); c.drawString(cx + 26, yy + 12, name); c.setFont('Helvetica', 8); c.drawString(cx + 26, yy + 3, what)
-    c.setFont('Helvetica-Oblique', 8.5); c.setFillColor(HexColor('#5d4426'))
-    c.drawString(36, 18, 'Tips: you can only walk on rice and paths. A path round the edge helps. Water between fields makes bridges matter. '
-                         'Start small; one new idea per level.')
+    c.setFont('Helvetica-Oblique', 8.5); c.setFillColor(HexColor('#404040'))
+    c.drawString(36, 18, 'Tips: pencil is fine; only the marks matter. You can walk on rice, paths and mud. A path round the edge helps. '
+                         'Water between fields makes bridges matter. Start small; one new idea per level.')
 
 
 def main():
@@ -93,7 +110,7 @@ def main():
     c = canvas.Canvas(out, pagesize=landscape(letter))
     header(c, 'Bed of Rice: draw a level', 'One square = a patch of rice you can stand on. Fill as much or as little of the grid as you like.')
     grid(c); legend(c); c.showPage()
-    header(c, 'Example: World 1, Level 2 "Two banks"', 'Two paddies, a water channel between them, two bridges, 3 weevils and a mouse.')
+    header(c, 'Example: World 1, Level 2 "Two banks"', 'Two paddies, a channel, two bridges, 3 weevils and a mouse. A pest letter needs no slash.')
     grid(c, EXAMPLE); legend(c); c.showPage()
     c.save(); print(out)
 
