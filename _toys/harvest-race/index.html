@@ -322,7 +322,7 @@ function resetField(){
     TY[i] = Y0 + r*ROWH + rand(-2.5,2.5);
     TT[i] = tierAt(TX[i], TY[i]);
     SHADE[i] = TT[i] > 0 && TY[i] - wallBot(TT[i]-1, TX[i]) < 32 ? 1 : 0;
-    TALL[i] = noRiceAt(TX[i], TY[i]) ? 0 : 1; GOLD[i] = Math.random() < GOLD_CHANCE*(ADV ? (ALV().goldX || 1)*3**bn('gold') : 1) ? 1 : 0;
+    TALL[i] = noRiceAt(TX[i], TY[i]) ? 0 : 1; GOLD[i] = Math.random() < GOLD_CHANCE*(ADV ? (ALV().goldX || 1)*(1 + .5*teamLuck()) : 1) ? 1 : 0;
     RUST[i] = 0; PH[i] = Math.random()*6.283; VAR[i] = (Math.random()*4)|0;
     tallCount += TALL[i]; if (TALL[i]) value += GOLD[i] ? GOLD_VALUE : 1;
   }
@@ -769,16 +769,22 @@ const advStars = () => ADV_LEVELS.reduce((s, l) => s + (ADV_STARS[l.id] || 0), 0
 let MAP = null;   // {rows, w, h, c0, r0, spawns, foes, cam}
 // ---- the field generator: same squares as the hand-made maps, harder as the field number climbs ----
 const ENDLESS = ADV_LEVELS.length;   // advIdx === ENDLESS: the endless run of generated fields
-let RUN = {seed:(Math.random()*1e9)|0, n:1, boons:{}}, RUN_BEST = 0, GEN = null;
+let RUN = {seed:(Math.random()*1e9)|0, n:1, stats:{}}, RUN_BEST = 0, GEN = null;
 try { RUN_BEST = +localStorage.getItem('harvestEndlessBest') || 0; } catch(e) {}
 const isEndless = () => ADV && advIdx === ENDLESS;
 const ALV = () => {
   if (advIdx !== ENDLESS) return ADV_LEVELS[advIdx];
   const key = RUN.seed + ':' + RUN.n;
-  if (RUN.next && RUN.next.n === RUN.n) return RUN.next.level;
-  if (!GEN || GEN.key !== key) GEN = {key, ...genField(RUN.seed + RUN.n*7919, RUN.n)};
+  if (!GEN || GEN.key !== key) GEN = {key, ...genField(RUN.seed + RUN.n*7919, runDiff(RUN.n), runMod(RUN.n))};
   return GEN;
 };
+const runDiff = n => n + Math.floor(n/3);
+function runMod(n){
+  if (n % RUN_BOSS === 0) return 'boss';
+  if (n < 3) return 'plain';
+  const R = seeded(RUN.seed + n*271), list = ['plain', 'plain', 'calm', 'big', 'gold', 'nest', ...(n >= 4 ? ['flock'] : []), ...(n >= 6 ? ['boar'] : [])];
+  return list[Math.floor(R()*list.length)];
+}
 function seeded(seed){ let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
 const GEN_ADJ = ['Muddy', 'Breezy', 'Sleepy', 'Golden', 'Windy', 'Quiet', 'Crooked', 'Lucky', 'Soggy', 'Sunny', 'Misty', 'Humble', 'Wobbly', 'Heron'];
 const GEN_NOUN = {one:['Paddy', 'Patch', 'Plot'], blocks:['Banks', 'Fields', 'Squares'], ring:['Ring', 'Pond', 'Moat'], shape:['Bend', 'Corner', 'Elbow'], islands:['Islands', 'Stepping Stones', 'Hops']};
@@ -884,7 +890,7 @@ function genTry(seed, d, mod = 'plain'){
   const starts = [pathT[0], pathT.find(([x, y]) => y === pathT[0][1] && Math.abs(x - pathT[0][0]) >= 2) || pathT[Math.min(1, pathT.length - 1)]];
   for (const [x, y] of starts) g[y][x] = 'P';
   // pests: a budget that grows with the field number; every 5th field is a boar field
-  const boss = d % 5 === 0, far = riceT.filter(([x, y]) => starts.every(([sx, sy]) => Math.abs(x - sx) + Math.abs(y - sy) > 4));
+  const boss = mod === 'boss', far = riceT.filter(([x, y]) => starts.every(([sx, sy]) => Math.abs(x - sx) + Math.abs(y - sy) > 4));
   if (far.length < 4) return null;
   let budget = (Math.min(13, 2.2 + d*.9) - (boss ? 3 : 0))*(mod === 'calm' ? .6 : mod === 'big' ? 1.25 : 1), pests = 0;
   let kinds = [['w', 1]]; if (d >= 2) kinds.push(['m', 1.5]); if (d >= 4) kinds.push(['s', 1.5]);
@@ -892,7 +898,7 @@ function genTry(seed, d, mod = 'plain'){
   if (mod === 'nest') kinds = [['m', 1.3], ['m', 1.3], ['w', 1]];
   if (mod === 'flock') kinds = [['s', 1.3], ['s', 1.3], ['w', 1]];
   const place = ch => { const free = far.filter(([x, y]) => g[y][x] === 'R'); if (!free.length) return false; const [x, y] = pick(free); g[y][x] = ch; pests++; return true; };
-  if (boss || mod === 'boar') place('b');
+  if (boss) { place('B'); budget = Math.min(budget, 6); } else if (mod === 'boar') place('b');
   while (budget > .9) { const [ch, cost] = pick(kinds); if (!place(ch)) break; budget -= cost; }
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] !== '.') { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -900,7 +906,7 @@ function genTry(seed, d, mod = 'plain'){
   if (riceT.length < pests*(kind === 'islands' ? 5 : 7)) return null;   // room to move: about 7 rice squares per pest (islands: 5)
   const par = Math.round(10 + pests*3.5 + riceT.length/45 + (boss ? 10 : 0));
   const tw = TWISTS[mod] || TWISTS.plain;
-  return {night:d % 7 === 0, id:'gen-' + seed, name:`${pick(GEN_ADJ)} ${pick(GEN_NOUN[kind])}`, par:par + (mod === 'big' ? 8 : 0), boss:boss || mod === 'boar', map, kind, gen:true, mod, fruitX:tw.fruit, goldX:tw.gold || 1};
+  return {night:mod !== 'boss' && d % 7 === 0, id:'gen-' + seed, name:`${pick(GEN_ADJ)} ${pick(GEN_NOUN[kind])}`, par:par + (mod === 'big' ? 8 : 0), boss:boss || mod === 'boar', map, kind, gen:true, mod, fruitX:tw.fruit, goldX:tw.gold || 1};
 }
 function buildAdv(){
   const L = ALV(), rows = L.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
@@ -1001,85 +1007,166 @@ const TWISTS = {
   big:   {name:'Big field', desc:'Bigger, more pests, more time.', fruit:1.25},
   boar:  {name:'Boar country', desc:'A boar is loose. Fruit x2', fruit:2},
   gold:  {name:'Golden rice', desc:'Lots of golden rice.', fruit:1, gold:5},
+  boss:  {name:'The boss', desc:'The big boar, three hearts.', fruit:2},
 };
-const BOONS = [
-  {id:'throw',  name:'Long throw',    icon:'➶', desc:'Throws fly 30% further.'},
-  {id:'bubble', name:'Big bubble',    icon:'🫧', desc:'Daze lasts longer, throws are wider.'},
-  {id:'feet',   name:'Fast feet',     icon:'👟', desc:'Run 12% faster.'},
-  {id:'sickle', name:'Sharp sickle',  icon:'🌙', desc:'Swings reach 20% further.'},
-  {id:'magnet', name:'Fruit magnet',  icon:'🧲', desc:'Fruit and sheaves fly to you from further.'},
-  {id:'lucky',  name:'Lucky chains',  icon:'🍀', desc:'Fruit is worth 25% more, chains last longer.'},
-  {id:'time',   name:'Long evening',  icon:'🌇', desc:'Sunset comes 15 s later.'},
-  {id:'recall', name:'Quick return',  icon:'↩', desc:'The thrown sickle flies 25% faster.'},
-  {id:'tough',  name:'Thick skin',    icon:'🛡', desc:'Pests knock you dizzy for half as long.'},
-  {id:'gold',   name:'Golden touch',  icon:'✨', desc:'Three times the golden rice.'},
+// ---- the roguelite run: 10 fields, a boss on field 10, an upgrade pick for EVERY player after each field ----
+// Each player has five stats (like Isaac): they start at 0 and each pip changes one thing. They stack with no cap,
+// so a long run gets silly on purpose. Every 3rd field the pick is golden: bigger upgrades, some with a trade-off.
+const STATS = [
+  {k:'spd',  name:'Speed', icon:'👟', col:'#5fc4ff', what:'walk faster'},
+  {k:'rng',  name:'Range', icon:'🌙', col:'#ffd84a', what:'swings and throws reach further'},
+  {k:'pow',  name:'Power', icon:'💥', col:'#ff7b6b', what:'bigger daze bubble, dazes last longer; 3+ hits bosses twice'},
+  {k:'rate', name:'Rate',  icon:'⚡', col:'#c49aff', what:'faster swings, quicker charge, the sickle flies back faster'},
+  {k:'luck', name:'Luck',  icon:'🍀', col:'#6fd36a', what:'fruit worth more, longer chains, more power-ups and golden rice'},
 ];
-const bn = k => isEndless() ? (RUN.boons && RUN.boons[k]) || 0 : 0;   // this run's level of a boon
-const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI'];
-function openPick(){
-  const n = RUN.n + 1, R = seeded(RUN.seed + n*1013), ids = BOONS.map(b => b.id);
-  for (let i=ids.length - 1; i>0; i--) { const j = Math.floor(R()*(i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  const mods = Object.keys(TWISTS).filter(m => !(n % 5 === 0 && m === 'boar') && !(n < 4 && m === 'flock') && !(n < 2 && m === 'nest'));
-  for (let i=mods.length - 1; i>0; i--) { const j = Math.floor(R()*(i + 1)); [mods[i], mods[j]] = [mods[j], mods[i]]; }
-  const fields = [0, 1].map(k => ({n, mod:mods[k], level:genField(RUN.seed + n*7919 + k*31337, n, mods[k])}));
-  G.pick = {step:'boon', boons:ids.slice(0, 3), fields, sel:0, t:0};
-  G.state = 'pick'; tone(660, .08, 'triangle', .08); tone(990, .1, 'triangle', .07, null, .06);
+const STAT = Object.fromEntries(STATS.map(s => [s.k, s]));
+const RUN_BOSS = 10;   // the boss field; after it the run loops, harder, with a boss every 10
+const newRunStats = () => ({spd:0, rng:0, pow:0, rate:0, luck:0});
+// this player's pips in a stat (0 outside a run)
+function sk(p, k){
+  if (!p || !isEndless() || !RUN.stats) return 0;
+  const s = RUN.stats[p.slot]; return s ? s[k] || 0 : 0;
 }
-function pickMove(d){ const n = G.pick.step === 'boon' ? 3 : 2; G.pick.sel = (G.pick.sel + d + n) % n; tone(660, .05, 'triangle', .06); }
-function pickChoose(i = G.pick.sel){
-  const P = G.pick; if (P.t < .35) return;   // a moment before a press counts, so the Start press isn't a pick
-  if (P.step === 'boon') {
-    const id = P.boons[i]; RUN.boons = RUN.boons || {}; RUN.boons[id] = (RUN.boons[id] || 0) + 1;
-    const b = BOONS.find(x => x.id === id);
-    toast(`${b.name}${ROMAN[RUN.boons[id]] || ''}!`); [0, 4, 7, 12].forEach((s, k) => tone(784*2**(s/12), .14, 'triangle', .09, null, k*.05));
-    confettiBurst(W/2 - 300 + i*300, 380, 40);
-    P.step = 'field'; P.sel = 0; P.t = 0;
-  } else {
-    RUN.next = P.fields[i]; RUN.n = P.fields[i].n; GEN = null;
-    tone(523, .1, 'triangle', .08); tone(784, .14, 'triangle', .08, null, .08);
-    G.pick = null; beginRound();
+const teamLuck = () => Math.max(0, ...G.players.map(p => sk(p, 'luck')));
+// the golden cards: big, and a few with a catch
+const BIG_CARDS = [
+  {name:'Zoomies',      add:{spd:3, pow:-1}},
+  {name:'Long arms',    add:{rng:3, luck:-1}},
+  {name:'Heavy hitter', add:{pow:3, spd:-1}},
+  {name:'Glass sickle', add:{rate:3, rng:-1}},
+  {name:'Four-leaf',    add:{luck:3, rate:-1}},
+  {name:'All-rounder',  add:{spd:1, rng:1, pow:1, rate:1, luck:1}},
+  {name:'Double speed', add:{spd:2}}, {name:'Double range', add:{rng:2}}, {name:'Double power', add:{pow:2}},
+  {name:'Double rate',  add:{rate:2}}, {name:'Double luck', add:{luck:2}},
+  {name:'Fast hands',   add:{rate:1, spd:1}}, {name:'Big swing', add:{rng:1, pow:1}},
+];
+function cardsFor(R, big){
+  const shuffle = a => { for (let i=a.length - 1; i>0; i--) { const j = Math.floor(R()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  if (!big) return shuffle(STATS.map(s => s.k)).slice(0, 3).map(k => ({name:STAT[k].name, add:{[k]:1}}));
+  // a golden pick: always one trade-off, one double, one mixed
+  const trade = shuffle(BIG_CARDS.slice(0, 5)), dbl = shuffle(BIG_CARDS.slice(6, 11)), mix = shuffle([BIG_CARDS[5], ...BIG_CARDS.slice(11)]);
+  return shuffle([trade[0], dbl[0], mix[0]]);
+}
+function openPick(){
+  const n = RUN.n, big = n % 3 === 0 || n % RUN_BOSS === 0, R = seeded(RUN.seed + n*1013);
+  RUN.stats = RUN.stats || {};
+  const lanes = G.players.map(p => {
+    RUN.stats[p.slot] = RUN.stats[p.slot] || newRunStats();
+    return {p, cards:cardsFor(R, big), sel:1, locked:-1, lockT:0, botT:rand(.7, 1.6)};
+  });
+  G.pick = {big, lanes, t:0, doneT:-1};
+  G.state = 'pick'; say(big ? 'bigpick' : 'pick', 4, 0);
+  tone(660, .08, 'triangle', .08); tone(990, .1, 'triangle', .07, null, .06);
+  if (big) [0, 4, 7, 12, 16].forEach((s, k) => tone(784*2**(s/12), .12, 'triangle', .07, null, .1 + k*.06));
+}
+const laneOf = p => G.pick && G.pick.lanes.find(l => l.p === p);
+function pickMove(lane, d){
+  if (!lane || lane.locked >= 0) return;
+  lane.sel = (lane.sel + d + lane.cards.length) % lane.cards.length; tone(660 + lane.p.slot*60, .05, 'triangle', .06);
+}
+function pickChoose(lane, i = lane && lane.sel){
+  const P = G.pick; if (!P || !lane || lane.locked >= 0 || P.t < .45) return;   // a beat first, so a held A isn't a pick
+  lane.locked = i; lane.lockT = 0;
+  const c = lane.cards[i], s = RUN.stats[lane.p.slot];
+  for (const [k, v] of Object.entries(c.add)) s[k] = (s[k] || 0) + v;
+  [0, 4, 7, 12].forEach((st, k) => tone((P.big ? 659 : 784)*2**(st/12), .14, 'triangle', .09, null, k*.05));
+  const L = pickLayout(), b = L.card(P.lanes.indexOf(lane), i);
+  confettiBurst(b.x + b.w/2, b.y + b.h/2, P.big ? 60 : 30);
+  rumble(lane.p, 140, .4, .6);
+  if (P.lanes.every(l => l.locked >= 0)) P.doneT = 0;
+}
+function updatePick(dt){
+  const P = G.pick; P.t += dt; updateConfetti(dt);
+  for (const l of P.lanes) {
+    l.lockT += dt;
+    if (l.locked < 0 && l.p.input.type === 'bot' && P.t > l.botT) {   // a CPU leans to what it has least of... or whatever looks shiny
+      const s = RUN.stats[l.p.slot], score = c => Object.entries(c.add).reduce((a, [k, v]) => a + v*(1.5 - Math.min(1.4, (s[k] || 0)*.3)), 0) + Math.random()*.8;
+      let bi = 0; l.cards.forEach((c, i) => { if (score(c) > score(l.cards[bi])) bi = i; });
+      l.sel = bi; pickChoose(l, bi);
+    }
   }
+  if (P.doneT >= 0 && (P.doneT += dt) > .9) {
+    RUN.n++; GEN = null; G.pick = null;
+    tone(523, .1, 'triangle', .08); tone(784, .14, 'triangle', .08, null, .08);
+    beginRound();
+  }
+}
+// where everything sits: one lane per player. 1-2 players: three cards side by side; 3-4 players: three rows
+function pickLayout(){
+  const P = G.pick, n = P.lanes.length, gap = 16, lw = (W - 40 - (n - 1)*gap)/n, top = 196, rows = n >= 3;
+  return {n, lw, top, rows,
+    lane: i => ({x:20 + i*(lw + gap), y:top, w:lw, h:H - top - 60}),
+    card: (i, j) => {
+      const x0 = 20 + i*(lw + gap) + 14, w0 = lw - 28;
+      if (rows) return {x:x0, y:top + 92 + j*104, w:w0, h:94};
+      const cw = Math.min(250, (w0 - 2*14)/3); return {x:x0 + (w0 - 3*cw - 28)/2 + j*(cw + 14), y:top + 104, w:cw, h:290};
+    }};
+}
+function statRow(s, x, y, size = 15, gap = 52, center = false){
+  const x0 = center ? x - gap*STATS.length/2 + gap/2 : x;
+  STATS.forEach((st, i) => {
+    const v = s ? s[st.k] || 0 : 0, cx = x0 + i*gap;
+    txt(st.icon, cx - size*.55, y, size, '#fff', 'center', 0, 700);
+    txt(v > 0 ? '+' + v : String(v), cx + size*.45, y, size, v > 0 ? st.col : v < 0 ? '#ff8a7a' : 'rgba(255,255,255,.45)', 'left', 0, 900);
+  });
 }
 function drawPick(){
   const P = G.pick; if (!P) return;
-  base(); ctx.fillStyle = 'rgba(20,14,30,.6)'; ctx.fillRect(0, 0, W, H);
-  const boon = P.step === 'boon';
-  txt(boon ? `Field ${RUN.n} cleared! Pick a boon` : 'Pick the next field', W/2, 170, 44, '#ffe7a0', 'center', 8, 900);
-  txt(boon ? 'It lasts for the rest of this run. Picking one you have makes it stronger.' : 'Each field has a twist. Riskier fields drop more fruit.', W/2, 214, 17, '#fff3dc', 'center', 4, 700);
-  const n = boon ? 3 : 2, cw = boon ? 270 : 380, chh = boon ? 230 : 300, gap = 30, x0 = W/2 - (n*cw + (n - 1)*gap)/2, y0 = 250;
-  for (let i=0; i<n; i++) {
-    const x = x0 + i*(cw + gap), sel = i === P.sel, lift = sel ? -10 - Math.sin(G.t*6)*3 : 0;
-    ctx.save(); ctx.translate(0, lift);
-    ctx.fillStyle = sel ? '#fff6dc' : 'rgba(255,250,240,.88)'; rr(ctx, x, y0, cw, chh, 22); ctx.fill();
-    ctx.strokeStyle = sel ? '#ffb84a' : 'rgba(58,43,36,.4)'; ctx.lineWidth = sel ? 6 : 2; rr(ctx, x, y0, cw, chh, 22); ctx.stroke();
-    if (boon) {
-      const b = BOONS.find(q => q.id === P.boons[i]), lv = (RUN.boons && RUN.boons[b.id]) || 0;
-      txt(b.icon, x + cw/2, y0 + 62, 54, '#3a2b24', 'center', 0, 900);
-      txt(b.name + (ROMAN[lv + 1] || ''), x + cw/2, y0 + 128, 24, '#3a2b24', 'center', 0, 900);
-      wrapTxt(b.desc, x + cw/2, y0 + 160, cw - 36, 15, '#5d4426');
-      if (lv) txt(`you have it${lv > 1 ? ' x' + lv : ''}: this stacks`, x + cw/2, y0 + chh - 20, 12, '#b07d10', 'center', 0, 800);
-    } else {
-      const f = P.fields[i], L = f.level, tw = TWISTS[f.mod];
-      // a little map of the field
-      const rows = L.map, mw = Math.max(...rows.map(r => r.length)), sq = Math.min(10, (cw - 40)/mw, 120/rows.length), mx = x + cw/2 - mw*sq/2, my = y0 + 20;
-      ctx.fillStyle = '#4f87a3'; rr(ctx, mx - 6, my - 6, mw*sq + 12, rows.length*sq + 12, 8); ctx.fill();
-      rows.forEach((row, r) => [...row].forEach((ch, c) => {
-        const col = ch === 'R' ? '#c8a94a' : ch === '#' || ch === 'P' ? '#b9a26a' : ch === 'H' ? '#7a4a34' : ch === 'T' ? '#4f8a3a' : 'wmsb'.includes(ch) ? ({w:'#3f6b3a', m:'#9a958c', s:'#8a6a48', b:'#c4473b'})[ch] : null;
-        if (col) { ctx.fillStyle = col; ctx.fillRect(mx + c*sq, my + r*sq, sq + .5, sq + .5); }
-      }));
-      const ty = my + rows.length*sq + 34;
-      txt(tw.name, x + cw/2, ty, 24, '#3a2b24', 'center', 0, 900);
-      txt(L.name, x + cw/2, ty + 26, 14, '#7a6650', 'center', 0, 700);
-      wrapTxt(tw.desc, x + cw/2, ty + 52, cw - 40, 15, '#5d4426');
-      const cnt = {}; for (const ch of rows.join('')) if ('wmsb'.includes(ch)) cnt[ch] = (cnt[ch] || 0) + 1;
-      txt(Object.entries(cnt).map(([k, v]) => `${v} ${({w:'weevil', m:'mouse', s:'sparrow', b:'boar'})[k]}${v > 1 ? (k === 'm' ? '' : 's') : ''}`).join(', ').replace('mouse', cnt.m > 1 ? 'mice' : 'mouse'), x + cw/2, y0 + chh - 22, 13, '#7a6650', 'center', 0, 800);
-    }
-    if (sel) txt('A', x + cw - 22, y0 + 22, 15, '#fff', 'center', 4, 900);
-    ctx.restore();
+  base(); ctx.fillStyle = 'rgba(18,12,26,.78)'; ctx.fillRect(0, 0, W, H);
+  txt(P.big ? '✨ Golden pick! ✨' : `Field ${RUN.n} cleared!`, W/2, 62, P.big ? 48 : 44, P.big ? '#ffd84a' : '#ffe7a0', 'center', 8, 900);
+  txt(P.big ? 'Every 3rd field: a big upgrade. Some come with a catch.' : 'Everyone picks an upgrade. It lasts the whole run, and they stack.', W/2, 104, 17, '#fff3dc', 'center', 4, 700);
+  drawRunTrack(W/2, 146);
+  const L = pickLayout();
+  P.lanes.forEach((l, i) => {
+    const r = L.lane(i), p = l.p, s = RUN.stats[p.slot];
+    ctx.fillStyle = 'rgba(255,250,240,.07)'; rr(ctx, r.x, r.y, r.w, r.h, 20); ctx.fill();
+    ctx.fillStyle = p.col.c; rr(ctx, r.x, r.y, r.w, 8, [20, 20, 0, 0]); ctx.fill();
+    ctx.save(); ctx.translate(r.x + 36, r.y + 58); ctx.scale(.8, .8); drawRiceBody(p.col, 0, 0, false, l.locked >= 0, p.hat); ctx.restore();
+    txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 34, 20, '#fff', 'left', 0, 900);
+    statRow(s, r.x + 80, r.y + 64, L.rows || L.n > 1 ? 13 : 15, L.rows ? Math.min(46, (r.w - 80)/5) : 52);
+    l.cards.forEach((c, j) => {
+      const b = L.card(i, j), sel = j === l.sel, picked = l.locked === j, dim = l.locked >= 0 && !picked;
+      const lift = picked ? -6 - Math.max(0, .3 - l.lockT)*30 : sel && l.locked < 0 ? -8 - Math.sin(G.t*6)*3 : 0;
+      ctx.save(); ctx.globalAlpha = dim ? .35 : 1; ctx.translate(0, lift);
+      const main = Object.keys(c.add)[0], gold = P.big;
+      ctx.fillStyle = gold ? (sel || picked ? '#fff4c8' : '#f6e6b0') : sel || picked ? '#fff6dc' : 'rgba(255,250,240,.9)'; rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.fill();
+      ctx.strokeStyle = picked ? p.col.c : sel ? (gold ? '#e0a400' : p.col.c) : gold ? 'rgba(176,125,16,.6)' : 'rgba(58,43,36,.35)'; ctx.lineWidth = sel || picked ? 6 : 2;
+      rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
+      const adds = Object.entries(c.add);
+      if (L.rows) {   // a row: icon on the left, name and changes on the right
+        txt(STAT[main].icon, b.x + 38, b.y + b.h/2, 34, '#3a2b24', 'center', 0, 900);
+        txt(c.name, b.x + 74, b.y + 30, 20, '#3a2b24', 'left', 0, 900);
+        adds.forEach(([k, v], q) => txt(`${STAT[k].icon}${v > 0 ? '+' : ''}${v}`, b.x + 74 + q*64, b.y + 64, 16, v > 0 ? '#2f7a2a' : '#c4473b', 'left', 0, 900));
+      } else {
+        txt(adds.length > 2 ? '🌟' : STAT[main].icon, b.x + b.w/2, b.y + 62, 54, '#3a2b24', 'center', 0, 900);
+        txt(c.name, b.x + b.w/2, b.y + 128, b.w < 200 ? 20 : 24, '#3a2b24', 'center', 0, 900);
+        const lines = adds.length > 2 ? [['all', 1]] : adds;
+        if (adds.length === 1 && c.name === STAT[main].name) txt(`+${adds[0][1]}`, b.x + b.w/2, b.y + 172, 40, '#2f7a2a', 'center', 0, 900);   // a plain stat card: just the big +1
+        else lines.forEach(([k, v], q) => txt(k === 'all' ? 'Every stat +1' : `${STAT[k].name} ${v > 0 ? '+' : ''}${v}`, b.x + b.w/2, b.y + 168 + q*30, b.w < 200 ? 20 : 23, v > 0 ? '#2f7a2a' : '#c4473b', 'center', 0, 900));
+        if (adds.length === 1) wrapTxt(STAT[main].what, b.x + b.w/2, b.y + 214, b.w - 26, 12, '#7a6650');
+      }
+      if (picked) txt('✓', b.x + b.w - 22, b.y + 22, 22, p.col.d, 'center', 0, 900);
+      else if (sel && l.locked < 0 && p.input.type !== 'bot') txt('A', b.x + b.w - 22, b.y + 22, 15, '#fff', 'center', 4, 900);
+      ctx.restore();
+    });
+    if (l.locked >= 0) txt('Ready!', r.x + r.w/2, r.y + r.h - 22, 18, p.col.c, 'center', 4, 900);
+    else if (p.input.type !== 'bot') txt(p.input.type === 'key' ? (p.input.set === 'A' ? 'A / D, then Space' : '← →, then Enter') : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, 14, 'rgba(255,240,210,.8)', 'center', 0, 700);
+    else txt('thinking...', r.x + r.w/2, r.y + r.h - 22, 14, 'rgba(255,240,210,.6)', 'center', 0, 700);
+  });
+  if (P.doneT >= 0) txt(`Field ${RUN.n + 1}${(RUN.n + 1) % RUN_BOSS === 0 ? ': THE BOSS!' : ''}`, W/2, H - 24, 24, '#ffe7a0', 'center', 6, 900);
+}
+// the run so far: ten dots, the boss at the end
+function drawRunTrack(cx, cy, small = false){
+  const loop = Math.floor((RUN.n - 1)/RUN_BOSS), at = (RUN.n - 1) % RUN_BOSS, gap = small ? 20 : 30, x0 = cx - gap*(RUN_BOSS - 1)/2;
+  ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = small ? 2 : 3; ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x0 + gap*(RUN_BOSS - 1), cy); ctx.stroke();
+  for (let i=0; i<RUN_BOSS; i++) {
+    const x = x0 + i*gap, boss = i === RUN_BOSS - 1, done = i < at || (G.state === 'pick' && i === at), now = i === at && G.state !== 'pick';
+    const r = (boss ? 11 : (i + 1) % 3 === 0 ? 8 : 6)*(small ? .7 : 1);
+    ctx.fillStyle = done ? '#ffd84a' : now ? '#fff' : 'rgba(40,30,20,.85)'; ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = (i + 1) % 3 === 0 && !boss ? '#ffd84a' : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
+    if (boss) txt('🐗', x, cy + 1, small ? 12 : 16, '#fff', 'center', 0, 900);
   }
-  const owned = Object.entries(RUN.boons || {});
-  if (owned.length) txt('This run: ' + owned.map(([id, lv]) => BOONS.find(b => b.id === id).name + (ROMAN[lv] || '')).join(' · '), W/2, H - 46, 15, '#fff3dc', 'center', 4, 800);
-  txt('Stick or d-pad: choose      A: pick', W/2, H - 20, 14, 'rgba(255,240,210,.8)', 'center', 4, 700);
+  if (loop) txt(`loop ${loop + 1}`, x0 + gap*RUN_BOSS - (small ? 4 : 0), cy, small ? 11 : 13, '#ffd2c8', 'left', 3, 900);
 }
 function wrapTxt(s, x, y, maxW, size, col){
   ctx.font = `700 ${size}px ${FONT}`; const words = s.split(' '); let line = '', yy = y;
@@ -1171,7 +1258,7 @@ function setHelper(p, on){
   toast(`P${p.slot + 1} helper ${on ? 'on: auto-aim, bigger bubbles, gentle bumps' : 'off'}`);
   tone(on ? 784 : 523, .08, 'triangle', .07); tone(on ? 1175 : 392, .1, 'triangle', .06, null, .06);
 }
-const chargeT = p => p && p.helper ? .45 : CHARGE_T;
+const chargeT = p => (p && p.helper ? .45 : CHARGE_T)*.85**sk(p, 'rate');
 
 // ---- pests: each with one simple behaviour; bonk one and it pops into fruit ----
 const FOE = {
@@ -1187,7 +1274,7 @@ const FOE = {
 const PEST_LETTERS = {w:'weevil', m:'mouse', s:'sparrow', b:'boar', c:'crab', f:'frog', n:'snail', k:'crow'};
 const foeR = f => FOE[f.kind].r*(f.big ? 1.7 : 1);
 function spawnFoes(){
-  G.foes = MAP.foes.map((f, i) => ({kind:f.kind, big:f.big, x:f.x, y:f.y, vx:0, vy:0, hp:f.big ? (f.kind === 'crab' ? 4 : 3) : FOE[f.kind].hp,
+  G.foes = MAP.foes.map((f, i) => ({kind:f.kind, big:f.big, x:f.x, y:f.y, vx:0, vy:0, hp:f.big ? (f.kind === 'crab' ? 4 : f.kind === 'boar' ? 5 : 3) : FOE[f.kind].hp,
     state:f.kind === 'sparrow' ? 'land' : f.kind === 'crow' ? 'circle' : f.kind === 'frog' ? 'sit' : 'walk', dirx:Math.random() < .5 ? -1 : 1,
     t:rand(.5, 1.5), dir:rand(0, 6.28), face:1, z:0, spawnT:.6 + i*.12, walk:0, hitT:0, eatT:0}));
   if (ALV().boss) setTimeout(() => say('boss', 5, 0), 900);
@@ -1326,8 +1413,8 @@ function updateFoes(dt){
         f.vx = f.vy = 0; if (Math.random() < dt*12) puff(f.x - Math.cos(f.aim)*14, f.y, 1, '#e0d2a6');
         if (f.t <= 0) { f.state = 'charge'; f.t = 3; }
       } else if (f.state === 'charge') {
-        f.vx = Math.cos(f.aim)*380*hm; f.vy = Math.sin(f.aim)*380*hm; moveTile(f, dt, 22, 10);
-        const n = cutCircle(f.x, f.y, 24); if (n) sfxCrunch(n);   // it tramples the rice: free sheaves
+        const csp = 380*hm*(f.big ? 1.15 : 1); f.vx = Math.cos(f.aim)*csp; f.vy = Math.sin(f.aim)*csp; moveTile(f, dt, 22, 10);
+        const n = cutCircle(f.x, f.y, f.big ? 38 : 24); if (n) sfxCrunch(n);   // it tramples the rice: free sheaves
         G.shake = Math.max(G.shake, 1.5); if (Math.random() < dt*20) puff(f.x, f.y, 2, '#e0d2a6');
         if (f.bumped || f.t <= 0) {   // ran into water: dazed, and now you can bonk it
           f.state = 'stun'; f.t = 1.8; G.shake = Math.max(G.shake, 7); sfxThud(); tone(90, .3, 'sine', .2, 50);
@@ -1345,14 +1432,14 @@ function updateFoes(dt){
       const gentle = p.helper ? .4 : 1;
       p.vx += Math.cos(a)*(big ? 520 : 300)*gentle; p.vy += Math.sin(a)*(big ? 520 : 300)*gentle;
       if (!TIPS.hurt) tip('hurt', 'Ouch! Touching a pest makes you dizzy. Throw your sickle from a distance instead.', p);
-      p.dizzy = (big ? 1.3 : .8)*.5**bn('tough')*(p.helper ? .35 : 1); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++;
+      p.dizzy = (big ? 1.3 : .8)*(p.helper ? .35 : 1); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++;
       sfxBonk(); say('bonk', 1, 5); rumble(p, 220, .7, .5); G.shake = Math.max(G.shake, big ? 8 : 4);
       addText(p.x, p.y - 56, big ? 'OOF!' : 'ouch!', '#ffd2c8', big ? 26 : 18);
     }
   }
   G.foes = G.foes.filter(f => !f.dead);
   // hurry: too long on a level and the pests turn red and fast
-  if (isEndless() && G.clock > ALV().par + 45 + 15*bn('time') && G.clearT === undefined) { endRound(false); return; }
+  if (isEndless() && G.clock > ALV().par + 45 && G.clearT === undefined) { endRound(false); return; }
   if (!G.hurry && G.clock > ALV().par + 20) { G.hurry = true; say('hurry', 5, 0); toast('Hurry up! The pests are getting angry'); tone(220, .5, 'square', .06, 110); }
   // level clear: every pest bonked. Sweep up what's lying around, then the results
   if (!G.foes.length && G.clearT === undefined) {
@@ -1367,8 +1454,9 @@ function hitFoes(x, y, r, p, src){
   for (const f of G.foes) if (!f.dead && dist(f, {x, y}) < r + foeR(f)) hitFoe(f, p, src);
 }
 function popDazed(f, p){
-  if (f.hp > 1) {   // a big one loses a heart and wakes up cross
-    f.hp--; f.daze = 0; f.hitT = .5; f.angry = 2; G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, 7);
+  const dmg = f.big && sk(p, 'pow') >= 3 ? 2 : 1;   // run stat: Power 3+ hits bosses twice
+  if (f.hp > dmg) {   // a big one loses a heart and wakes up cross
+    f.hp -= dmg; f.daze = 0; f.hitT = .5; f.angry = 2; G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, 7);
     addText(f.x, f.y - 70, `${f.hp} more!`, '#ffe7a0', 24); tone(120, .2, 'square', .08, 70); rumble(p, 160, .6, .4);
     const a = Math.atan2(p.y - f.y, p.x - f.x); p.vx += Math.cos(a)*300; p.vy += Math.sin(a)*300;
     return;
@@ -1386,7 +1474,7 @@ function hitFoe(f, p, src){
   if (f.hitT > 0 || f.spawnT > 0) return;
   if (f.daze > 0) return popDazed(f, p);   // anything that touches a dazed pest pops it
   if (src === 'boom' && f.kind !== 'boar') {
-    f.daze = 2.6 + 1.5*bn('bubble') + (p.helper ? 2 : 0); f.hitT = .2; f.state = f.kind === 'sparrow' ? 'land' : f.state; f.t = 2.6;
+    f.daze = 2.6 + .8*Math.max(-2, sk(p, 'pow')) + (p.helper ? 2 : 0); f.hitT = .2; f.state = f.kind === 'sparrow' ? 'land' : f.state; f.t = 2.6;
     addText(f.x, f.y - 40, 'dazed!', '#ffe7a0', 16); tone(700, .12, 'triangle', .07, 1100); rumble(p, 60, .2, .3);
     tip('pop', 'Dazed! Walk into it to pop it into fruit.', f);
     return;
@@ -1394,7 +1482,7 @@ function hitFoe(f, p, src){
   const blocked = f.daze > 0 ? null : foeBlocks(f, p, src);
   if (blocked) { tip('block-' + f.kind, f.kind === 'crab' ? 'The claws block from the side! Hit the crab from above or below.' : 'The shell blocks from the front! Hit the snail from behind.', f); f.hitT = .3; tone(1700, .05, 'triangle', .07); tone(1300, .05, 'triangle', .05, null, .05); addText(f.x, f.y - 44, blocked, '#fff', 14); const a = Math.atan2(p.y - f.y, p.x - f.x); p.vx += Math.cos(a)*180; p.vy += Math.sin(a)*180; return; }
   if (!foeSoft(f, src)) { tip(f.kind === 'boar' ? 'boarhit' : 'air', f.kind === 'boar' ? 'Too tough while it charges! Make it run into water, then bonk it while it is dazed.' : 'It is in the air! Wait till it lands, or throw your sickle.', f); f.hitT = .3; tone(1500, .05, 'triangle', .06); addText(f.x, f.y - 40, f.kind === 'boar' ? 'too tough!' : 'missed!', '#fff', 14); return; }
-  f.hp--; f.hitT = .3; f.flash = .15;
+  f.hp -= f.big && sk(p, 'pow') >= 3 ? 2 : 1; f.hitT = .3; f.flash = .15;
   if (f.hp > 0) {
     const a = Math.atan2(f.y - p.y, f.x - p.x); f.vx = Math.cos(a)*200; f.vy = Math.sin(a)*200; moveTile(f, .08, 18, 8);
     f.state = 'walk'; f.t = 1.4; G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, 6);
@@ -1406,10 +1494,10 @@ function hitFoe(f, p, src){
 function defeatFoe(f, p){
   f.dead = true; p.st.foes++;
   tip('fruit', 'Walk over the fruit to grab it. Pop pests quickly one after another for bigger fruit!', f);
-  G.chain = G.t - (G.chainT ?? -9) < 2.5 + bn('lucky') ? G.chain + 1 : 1; G.chainT = G.t;
+  G.chain = G.t - (G.chainT ?? -9) < Math.max(1.5, 2.5 + .4*sk(p, 'luck')) ? G.chain + 1 : 1; G.chainT = G.t;
   const mult = Math.min(G.chain, 5), D = FOE[f.kind];
   const fruitList = f.big ? [...D.fruit, ...D.fruit, ...D.fruit, 'goldapple'] : D.fruit;
-  for (const kind of fruitList) G.fruits.push({x:f.x, y:f.y, z:20, vx:rand(-120, 120), vy:rand(-90, 60), vz:rand(260, 380), kind, val:Math.round(D.val*mult*(ALV().fruitX || 1)*1.25**bn('lucky')/10)*10, size:1 + (mult - 1)*.18, t:0, landed:false});
+  for (const kind of fruitList) G.fruits.push({x:f.x, y:f.y, z:20, vx:rand(-120, 120), vy:rand(-90, 60), vz:rand(260, 380), kind, val:Math.round(D.val*mult*(ALV().fruitX || 1)*Math.max(.6, 1 + .2*sk(p, 'luck'))/10)*10, size:1 + (mult - 1)*.18, t:0, landed:false});
   if (f.carry) G.sheaves.push({x:f.x, y:f.y, z:20, vx:rand(-60, 60), vy:rand(-60, 60), vz:200, gold:false, t:0, landed:false, dead:false, eat:0, tier:0});
   for (let k=0; k<16 && G.parts.length < 420; k++)
     G.parts.push({dust:true, x:f.x + rand(-8, 8), y:f.y, z:rand(4, 20), vx:rand(-160, 160), vy:rand(-80, 80), vz:rand(60, 200), life:0, max:rand(.35, .6), c:k%2 ? '#fff' : '#ffe7a0'});
@@ -1438,7 +1526,7 @@ function updateFruits(dt){
     }
     if (fr.t < .5) continue;
     let best = null, bd = 1e9;
-    for (const p of G.players) { const d = dist(p, fr), R = G.clearT !== undefined ? 2000 : 70*(1 + bn('magnet'))*(p.helper ? 1.6 : 1); if (d < R && d < bd) { bd = d; best = p; } }
+    for (const p of G.players) { const d = dist(p, fr), R = G.clearT !== undefined ? 2000 : 70*Math.max(.6, 1 + .25*sk(p, 'luck'))*(p.helper ? 1.6 : 1); if (d < R && d < bd) { bd = d; best = p; } }
     if (!best) continue;
     if (bd < 26) {
       fr.dead = true; best.score += fr.val; best.st.fruit++; bankFrom(best.x, best.y - 30, fr.val, 3);
@@ -1464,7 +1552,7 @@ const POWERS = {
 const RICE = ['R', 'I', 'C', 'E'];
 try { G.letters = (localStorage.getItem('harvestRiceLetters') || '').split('').filter(c => RICE.includes(c)); } catch(e) {}
 function dropItems(f, p){
-  const power = !G.items.some(i => i.power) && (G.chain >= 3 || Math.random() < .13);
+  const power = !G.items.some(i => i.power) && (G.chain >= 3 || Math.random() < .13 + .04*Math.max(0, sk(p, 'luck')));
   if (power) { const kinds = Object.keys(POWERS); G.items.push({x:f.x, y:f.y, z:20, vz:300, power:kinds[(Math.random()*kinds.length)|0], t:0}); }
   const missing = RICE.filter(c => !G.letters.includes(c) && !G.items.some(i => i.letter === c));
   if (missing.length && Math.random() < .16) G.items.push({x:walkable(f.x + 14, f.y) ? f.x + 14 : f.x, y:f.y, z:20, vz:260, letter:missing[(Math.random()*missing.length)|0], t:0});
@@ -1760,11 +1848,11 @@ function botAdv(p, a){
 function drawAdvHud(){
   const L = ALV(), t = G.clearTime ?? G.clock, par = L.par;
   const stars = t <= par ? 3 : t <= par*1.6 ? 2 : 1;
-  txt(isEndless() ? `Field ${RUN.n}: ${L.name}` : `World ${L.world}-${L.num}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
+  txt(isEndless() ? `Field ${RUN.n}${RUN.n % RUN_BOSS === 0 ? ' · THE BOSS' : ''}: ${L.name}` : `World ${L.world}-${L.num}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
   const m = Math.floor(t/60), s = Math.floor(t) % 60;
   txt(`${m}:${String(s).padStart(2, '0')}`, W/2 - 70, 60, 26, G.hurry ? '#ffd2c8' : '#fff', 'center', 5, 900);
   for (let i=0; i<3; i++) drawStar(W/2 + 10 + i*26, 60, 10, i < stars ? '#ffd84a' : '#7a6a52', INK);
-  if (isEndless() && G.hurry && G.clearT === undefined) txt(`sunset in ${Math.max(0, Math.ceil(par + 45 + 15*bn('time') - t))}s`, W/2 + 96, 60, 14, '#ffd2c8', 'left', 3, 900);
+  if (isEndless() && G.hurry && G.clearT === undefined) txt(`sunset in ${Math.max(0, Math.ceil(par + 45 - t))}s`, W/2 + 96, 60, 14, '#ffd2c8', 'left', 3, 900);
   else txt(`par ${par}s`, W/2 + 96, 60, 13, '#fff', 'left', 3, 800);
   RICE.forEach((c, i) => { const x = W/2 - 196 + i*25, y = 60, got = G.letters.includes(c);
     ctx.fillStyle = got ? 'rgba(255,224,102,.95)' : 'rgba(255,255,255,.18)'; ctx.strokeStyle = got ? '#b07d10' : 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
@@ -1775,7 +1863,7 @@ function drawAdvHud(){
 function advPick(d){   // LB / RB in the lobby: any level you've reached, then Endless fields
   const list = [...Array(ADV_REACH + 1).keys(), ENDLESS], i = Math.max(0, list.indexOf(advIdx));
   advIdx = list[(i + d + list.length) % list.length];
-  if (advIdx === ENDLESS) RUN = {seed:(Math.random()*1e9)|0, n:1, boons:{}};
+  if (advIdx === ENDLESS) RUN = {seed:(Math.random()*1e9)|0, n:1, stats:{}};
   try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {}
 }
 
@@ -2223,7 +2311,7 @@ function updatePlayer(p, dt, canAct){
   if (ST.cart && ST.cart.driver === p) sp = Math.min(sp, CART_SPEED*1.15);   // walking the buffalo
   if (p.charging) sp *= CHARGE_SLOW;
   if (p.dizzy > 0) sp *= .35;
-  sp *= 1 + .12*bn('feet');
+  sp *= Math.max(.55, 1 + .12*sk(p, 'spd'));   // run stat: Speed
   if (p.power && p.power.kind === 'sandals') { sp *= 1.45; if (Math.random() < .4) puff(p.x, p.y, 1, '#ffe7a0'); }
   if (ADV && (tileAt(p.x, p.y) === 'M' || G.slime.some(sl => Math.abs(sl.x - p.x) < sl.r && Math.abs(sl.y - p.y) < sl.r*.7))) sp *= .55;
   // momentum: accelerate hard, slide a little when you let go, skid when you reverse
@@ -2270,8 +2358,8 @@ function slash(p){
   const chain = G.t - p.lastSlash < .5; p.lastSlash = G.t;
   p.swing = chain ? (p.swing + 1) % 3 : 0;
   const spin = p.swing === 2;
-  const R = (spin ? SLASH_R*1.35 : SLASH_R)*(1 + .2*bn('sickle'))*(p.power && p.power.kind === 'giant' ? 1.8 : 1)*(p.helper ? 1.25 : 1);
-  p.cd = spin ? .4 : SLASH_CD;
+  const R = (spin ? SLASH_R*1.35 : SLASH_R)*Math.max(.6, 1 + .15*sk(p, 'rng'))*(p.power && p.power.kind === 'giant' ? 1.8 : 1)*(p.helper ? 1.25 : 1);
+  p.cd = (spin ? .4 : SLASH_CD)*.85**sk(p, 'rate');   // run stat: Rate
   p.slashT = p.slashDur = spin ? .3 : .2;
   p.squash = spin ? -.22 : .25;
   if (spin) p.hop = .2;
@@ -2315,13 +2403,13 @@ function throwSickle(p){
   }
   if (p.power && p.power.kind === 'cracker' && p.power.n > 0) {   // a firecracker instead: you keep the sickle
     p.power.n--; p.squash = -.3; sfxThrow(ch);
-    G.crackers.push({x:p.x + p.fx*12, y:p.y + p.fy*12, dx:p.fx, dy:p.fy, dist:(THROW_MIN + (THROW_MAX - THROW_MIN)*ch)*(1 + .3*bn('throw')), trav:0, spin:0, owner:p});
+    G.crackers.push({x:p.x + p.fx*12, y:p.y + p.fy*12, dx:p.fx, dy:p.fy, dist:(THROW_MIN + (THROW_MAX - THROW_MIN)*ch)*Math.max(.6, 1 + .15*sk(p, 'rng')), trav:0, spin:0, owner:p});
     return;
   }
   p.hasSickle = false; p.squash = -.3;
   p.vx -= p.fx*70; p.vy -= p.fy*70;   // recoil
-  G.booms.push({owner:p, x:p.x+p.fx*12, y:p.y+p.fy*12, dx:p.fx, dy:p.fy, dist:(THROW_MIN+(THROW_MAX-THROW_MIN)*ch)*(1 + .3*bn('throw')),
-                r: (full ? BOOM_R*1.4 : BOOM_R)*(1 + .3*bn('bubble'))*(p.helper ? 1.5 : 1), full, trav:0, back:false, bsp:140, spin:0, whirr:0, rt:0, trail:[]});
+  G.booms.push({owner:p, x:p.x+p.fx*12, y:p.y+p.fy*12, dx:p.fx, dy:p.fy, dist:(THROW_MIN+(THROW_MAX-THROW_MIN)*ch)*Math.max(.6, 1 + .15*sk(p, 'rng')),
+                r: (full ? BOOM_R*1.4 : BOOM_R)*Math.max(.6, 1 + .15*sk(p, 'pow'))*(p.helper ? 1.5 : 1), full, trav:0, back:false, bsp:140, spin:0, whirr:0, rt:0, trail:[]});
   if (p.power && p.power.kind === 'triple') {   // two more sickles fanned out either side
     const main = G.booms[G.booms.length - 1];
     for (const a of [-.38, .38]) { const c = Math.cos(a), s = Math.sin(a); G.booms.push({...main, x:main.x, y:main.y, dx:main.dx*c - main.dy*s, dy:main.dx*s + main.dy*c, trail:[], extra:true}); }
@@ -2338,7 +2426,7 @@ function updateBoom(b, dt){
   b.spin += dt*(b.full ? 30 : 22); b.rt -= dt;
   const px = b.x, py = b.y;
   if (!b.back) {
-    const step = BOOM_SPEED*(1 + .25*bn('recall'))*(.3 + .7*(1 - b.trav/b.dist))*dt;
+    const step = BOOM_SPEED*Math.max(.6, 1 + .15*sk(b.owner, 'rate'))*(.3 + .7*(1 - b.trav/b.dist))*dt;
     b.x += b.dx*step; b.y += b.dy*step; b.trav += step;
     if (b.x < BUND.x0+6 || b.x > BUND.x1-6 || b.y < BUND.y0+6 || b.y > BUND.y1-4) {
       b.x = clamp(b.x, BUND.x0+6, BUND.x1-6); b.y = clamp(b.y, BUND.y0+6, BUND.y1-4); b.back = true; sfxTink();
@@ -2346,7 +2434,7 @@ function updateBoom(b, dt){
     if (b.trav >= b.dist) b.back = true;
   } else {
     const o = b.owner, dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx,dy) || 1;
-    b.bsp = Math.min(BOOM_SPEED*1.15*(1 + .25*bn('recall')), b.bsp + dt*1500);
+    b.bsp = Math.min(BOOM_SPEED*1.15*Math.max(.6, 1 + .15*sk(b.owner, 'rate')), b.bsp + dt*1500);
     const step = Math.min(d, b.bsp*dt);
     b.x += dx/d*step; b.y += dy/d*step;
     if (d < 22 && b.extra) b.dead = true;   // the triple throw's spare sickles just vanish home
@@ -2390,7 +2478,7 @@ function updateSheaves(dt){
       if (s.z <= 0) { s.z = 0; if (s.vz < -140) { s.vz *= -.3; s.vx *= .5; s.vy *= .5; } else { s.landed = true; s.vz = 0; } }
     }
     if (s.t < .18 || s.z > 14) continue;
-    let best = null, bd = MAGNET_R*(1 + bn('magnet'));
+    let best = null, bd = MAGNET_R*(1 + .25*teamLuck());
     for (const p of G.players) {
       if (p.tier !== s.tier && !p.onStair) continue;   // not through a wall
       if (F.carry && p.loadN >= CARRY_MAX) { if (p.fullT <= 0 && Math.hypot(p.x - s.x, p.y - s.y) < PICK_R) { p.fullT = 1.5; addText(p.x, p.y - 80, 'full! drop it off', '#ffd2c8', 15); } continue; }
@@ -2682,10 +2770,15 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   keys.add(e.code);
   const c = e.code;
-  if (G.state === 'pick') {
-    if (c === 'ArrowLeft' || c === 'KeyA') return pickMove(-1);
-    if (c === 'ArrowRight' || c === 'KeyD') return pickMove(1);
-    if (c === 'Space' || c === 'Enter' || c === 'NumpadEnter') return pickChoose();
+  if (G.state === 'pick' && G.pick) {   // each keyboard set drives its own player's cards (or the first human still choosing)
+    const setA = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'].includes(c), setB = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'NumpadEnter'].includes(c);
+    if (setA || setB) {
+      const kp = G.players.find(p => p.input.type === 'key' && p.input.set === (setA ? 'A' : 'B'));
+      const lane = (kp && laneOf(kp)) || G.pick.lanes.find(l => l.locked < 0 && l.p.input.type !== 'bot');
+      if (['KeyA', 'KeyW', 'ArrowLeft', 'ArrowUp'].includes(c)) return pickMove(lane, -1);
+      if (['KeyD', 'KeyS', 'ArrowRight', 'ArrowDown'].includes(c)) return pickMove(lane, 1);
+      return pickChoose(lane);
+    }
   }
   if (G.state === 'paused') {
     if (c === 'ArrowUp' || c === 'KeyW') return menuMove(-1);
@@ -2730,15 +2823,16 @@ function pollPads(){
     // stick as menu up/down (edge-triggered like a button)
     const ax = pad.axes[0] || 0, hdir = ax < -.6 ? -1 : ax > .6 ? 1 : 0, hEdge = hdir !== 0 && hdir !== (padAxisPrev['h' + pad.index] || 0);
     padAxisPrev['h' + pad.index] = hdir;
-    if (G.state === 'pick') {
-      if (edge(14) || (hEdge && hdir < 0)) pickMove(-1);
-      else if (edge(15) || (hEdge && hdir > 0)) pickMove(1);
-      else if (edge(0) || edge(9)) pickChoose();
-      padPrev[pad.index] = now; continue;
-    }
     const ay = pad.axes[1] || 0, dir = ay < -.6 ? -1 : ay > .6 ? 1 : 0;
     const stickEdge = dir !== 0 && dir !== (padAxisPrev[pad.index] || 0);
     padAxisPrev[pad.index] = dir;
+    if (G.state === 'pick') {   // each controller moves through its own player's three cards
+      const lane = owner && laneOf(owner);
+      if (edge(14) || edge(12) || (hEdge && hdir < 0) || (stickEdge && dir < 0)) pickMove(lane, -1);
+      else if (edge(15) || edge(13) || (hEdge && hdir > 0) || (stickEdge && dir > 0)) pickMove(lane, 1);
+      else if (edge(0) || edge(9)) pickChoose(lane);
+      padPrev[pad.index] = now; continue;
+    }
     if (G.state === 'paused') {
       if (edge(12) || (stickEdge && dir < 0)) menuMove(-1);
       else if (edge(13) || (stickEdge && dir > 0)) menuMove(1);
@@ -2798,7 +2892,7 @@ function startPressed(){
   else if (G.state === 'paused') pause(false);
   else if (endReady()) {
     if (isEndless() && G.cleared) { openPick(); return; }
-    if (isEndless()) RUN = {seed:(Math.random()*1e9)|0, n:1, boons:{}};
+    if (isEndless()) RUN = {seed:(Math.random()*1e9)|0, n:1, stats:{}};
     else if (ADV && G.cleared) { advIdx = (advIdx + 1) % ADV_LEVELS.length; try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {} }
     beginRound();
   }
@@ -2846,6 +2940,7 @@ function beginRound(){
   G.roundPlayers = G.players.length;
   resetWorld(); G.state = 'count'; G.countT = 0; G.clock = 0; G.cleared = false; G.lastBeep = -1; G.confetti = []; say('ready', 3, 0);
   if (ADV) spawnFoes();
+  if (isEndless()) { RUN.stats = RUN.stats || {}; for (const p of G.players) RUN.stats[p.slot] = RUN.stats[p.slot] || newRunStats(); }
   G.intro = levelIntro(); G.countLen = COUNT + (G.intro.length ? 2.4 + G.intro.length*.8 : 0); G.tip = null; G.thrown = false;
 }
 // co-op targets: a share of all the rice in the field (a lower bar when you play alone; each day sets its own)
@@ -2973,7 +3068,7 @@ function endRound(cleared){
       if (G.newRunBest) { RUN_BEST = G.runDone; try { localStorage.setItem('harvestEndlessBest', RUN_BEST); } catch(e) {} }
       G.newHats = []; G.worldDone = false; G.newBest = false;
       if (!cleared) { say('sunset', 5, 0); sfxFanfare(); }
-      else { sfxFanfare(); if (RUN.n % 5 === 0) confettiRain(100); }
+      else { sfxFanfare(); if (RUN.n % RUN_BOSS === 0) { confettiRain(300); setTimeout(() => say('runwin', 6, 0), 700); } }
       for (const p of G.players) rumble(p, 300, .5, .5);
       return;
     }
@@ -3020,9 +3115,7 @@ function update(dt){
   if (G.toast) { G.toast.t += dt; if (G.toast.t > 2.6) G.toast = null; }
   if (G.state === 'paused') return;
   if (G.state === 'pick') {
-    G.pick.t += dt; updateConfetti(dt);
-    // CPUs only: pick for them after a beat, so a CPU run keeps going
-    if (!G.players.some(p => p.input.type !== 'bot') && G.pick.t > 1.2) { G.pick.sel = Math.floor(Math.random()*(G.pick.step === 'boon' ? 3 : 2)); pickChoose(); }
+    updatePick(dt);
     return;
   }
   G.shake *= Math.exp(-dt*16);
@@ -3713,7 +3806,12 @@ function drawHUD(){
     txt(`P${p.slot+1}`, x+68, y+20, 15, p.col.d, 'left', 0, 800);
     txt(p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys' : '🎮', x+68, y+44, 13, '#7a6650', 'left', 0, 700);
     const sc = String(Math.round(p.score)); txt(sc, x+178, y+35, sc.length >= 4 ? 27 : 38, '#3a2b24', 'right', 0, 900);
+    if (isEndless() && RUN.stats && RUN.stats[p.slot]) {   // a run: this player's stats under the card
+      ctx.fillStyle = 'rgba(40,26,16,.72)'; rr(ctx, x, y + 70, 190, 22, 11); ctx.fill();
+      statRow(RUN.stats[p.slot], x + 20, y + 81, 11, 36);
+    }
   }
+  if (isEndless() && G.state !== 'lobby') drawRunTrack(W/2, 112, true);
   if (G.state === 'play' || G.state === 'paused' || G.state === 'end' || G.state === 'pick' || (ADV && G.state === 'count')) {
     const left = Math.max(0, roundLen() - G.clock), m = Math.floor(Math.ceil(left)/60), s = Math.ceil(left) % 60;
     const clock = `${m}:${String(s).padStart(2,'0')}`, col = left <= 10 ? '#fff0c0' : '#fff';
@@ -3738,7 +3836,7 @@ function drawLobby(){
   txt('Harvest Race', W/2, y+56, 60, '#ffe7a0', 'center', 0, 900);
   txt(VERSION, x + w - 22, y + 24, 14, 'rgba(255,240,210,.6)', 'right', 0, 800);
   if (isEndless()) {
-    txt(`Endless fields: a new random field each time, harder as you go. Best run: ${RUN_BEST} fields`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
+    txt(`Roguelite run: level up after every field, beat the big boar on field 10. Best run: ${RUN_BEST} fields`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
   } else if (ADV) {
     const got = ADV_STARS[ALV().id] || 0;
     txt(`World ${ALV().world}: ${WORLD_NAMES[ALV().world]}. Bonk every pest, grab the fruit.   Best ${'★'.repeat(got)}${'☆'.repeat(3 - got)}   ★ ${advStars()} / ${ADV_LEVELS.length*3}`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
@@ -3764,14 +3862,14 @@ function drawLobby(){
   }
   // field + mode pickers
   const fy = y + LOBBY.pick;
-  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Endless fields (best ${RUN_BEST})` : `${ALV().world}-${ALV().num}: ${ALV().name}`) : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
+  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Roguelite run${RUN.n > 1 ? ' (field ' + RUN.n + ')' : ''}` : `${ALV().world}-${ALV().num}: ${ALV().name}`) : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
   pill(W/2 + 190, fy, '◀ LT', 'RT ▶', `Mode: ${ADV ? 'Adventure' : COOP ? 'Co-op' : 'Race'}`);
   const terr = WALLS.length > 0;
   const L = ADV ? [
     'Tap A: swing. Hold A, let go: throw the sickle. Bonk every pest to clear the level.',
     'Bonked pests pop into fruit: grab it. Bonk several in a row for bigger fruit.',
     'Touching a pest knocks you dizzy. Sparrows: hit them on the ground, or throw. Boar: dodge, then bonk it dazed.',
-    isEndless() ? 'Every 5th field has a boar. Too slow and the pests get angry; at sunset (par + 45 s) the run ends.'
+    isEndless() ? `A run: 10 fields, the big boar on field 10. After each field everyone picks an upgrade (every 3rd is golden). Sunset (par + 45 s) ends the run. Best: field ${RUN_BEST}.`
       : `Clear it under par (${ALV().par} s) for 3 stars. Too slow and the pests get angry. Stars unlock hats.`,
   ] : COOP && F.plant ? [
     'Tap A to plant a seedling where you stand. You hold 12: refill at the tray on the left.',
@@ -3824,7 +3922,7 @@ function drawEnd(){
   const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52 + 70;   // + room for the big Continue button
   const LX = x + 24, LW = 540, lc = LX + LW/2, RX = x + 594, RW = 402;
   panel(x, y, w, h);
-  txt(isEndless() ? (G.cleared ? `Field ${RUN.n} clear!` : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, 44, '#ffe7a0', 'center', 0, 900);
+  txt(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 34 : 44, '#ffe7a0', 'center', 0, 900);
   if (COOP) drawCoopResult(LX, LW, y);
   else {
     const top = ranked[0].score, max = Math.max(1, top);
@@ -3859,7 +3957,7 @@ function drawEnd(){
 }
 const endReady = () => G.state === 'end' && G.endT > END0() + 1.2;
 function endLabel(){
-  if (isEndless()) return G.cleared ? 'Pick a boon' : 'New run';
+  if (isEndless()) return G.cleared ? (RUN.n % RUN_BOSS === 0 ? `Keep going: loop ${RUN.n/RUN_BOSS + 1}` : 'Pick an upgrade') : 'New run';
   if (ADV) return !G.cleared ? 'Try again' : advIdx === ENDLESS - 1 ? 'Back to world 1' : G.worldDone ? `On to world ${ALV().world + 1}` : 'Next level';
   return 'Play again';
 }
@@ -4081,7 +4179,7 @@ function draw(){
   }
   if (!winZoom()) for (const p of G.players) drawMarker(p);
   if (ADV && MAP && ALV().night) drawNight();
-  drawTip();
+  if (G.state === 'play' || G.state === 'count') drawTip();
   OX = OX0; OY = OY0; SC = SC0;   // HUD and panels don't shake (or zoom)
   base();
   for (const tx of G.texts) { ctx.globalAlpha = 1 - tx.life; txt(tx.txt, tx.x, tx.y - tx.life*30, tx.size, tx.col, 'center', 4); }
@@ -4223,19 +4321,19 @@ function frame(now){
   if (!G.manual) update(dt);
   dbgTick(raw);
   draw();
-  if (DBG.on) drawDebug();
-  else if (G.state === 'lobby') drawDebugStrip();
+  if (G.state === 'lobby' || G.state === 'title') drawDebugStrip();
+  else if (DBG.on && (G.state === 'play' || G.state === 'count' || G.state === 'paused')) drawDebug();
 }
 // ---- debug: a one-line strip in the lobby; ` (backquote) opens the full panel anywhere ----
 function drawDebugStrip(){
   base();
-  const s = `${VERSION} · updated ${UPDATED} · ${Math.round(DBG.fps)} fps · played ${hms(DBG.play)} in ${DBG.rounds} rounds · \` (backquote): debug panel`;
+  const s = `${VERSION} · updated ${UPDATED} · ${Math.round(DBG.fps)} fps · played ${hms(DBG.play)} in ${DBG.rounds} rounds · \` (backquote): debug panel in games ${DBG.on ? 'on' : 'off'}`;
   ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(s).width + 28;
   ctx.fillStyle = 'rgba(10,8,6,.6)'; rr(ctx, W/2 - w/2, H - 30, w, 22, 11); ctx.fill();
   txt(s, W/2, H - 19, 12, '#f2ead8', 'center', 0, 700);
 }
 const DBG = {on:false, fps:0, fAcc:0, fN:0, worst:0, worstShow:0, session:0, play:0, rounds:0, prevState:'', saveT:0};
-try { DBG.on = localStorage.getItem('harvestDebug') === '1'; DBG.play = +localStorage.getItem('harvestPlayTime') || 0; DBG.rounds = +localStorage.getItem('harvestRounds') || 0; } catch(e) {}
+try { DBG.on = localStorage.getItem('harvestDebug') !== '0'; DBG.play = +localStorage.getItem('harvestPlayTime') || 0; DBG.rounds = +localStorage.getItem('harvestRounds') || 0; } catch(e) {}
 const UPDATED = (() => { const d = new Date(document.lastModified); return isNaN(d) ? '?' : d.toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); })();
 addEventListener('keydown', e => { if (e.code === 'Backquote') { DBG.on = !DBG.on; try { localStorage.setItem('harvestDebug', DBG.on ? '1' : '0'); } catch(err) {} } });
 function dbgTick(raw){
@@ -4261,7 +4359,8 @@ function drawDebug(){
     ['On screen', `${things} things · ${G.players.length} players · ${n(G.foes)} pests · ${n(G.fruits)} fruit · ${n(G.parts)} bits · ${tallCount} rice`],
     ['Played', `this visit ${hms(DBG.session)} · in rounds ${hms(DBG.play)} · ${DBG.rounds} rounds`],
     ['Farmer', `size ×${PLAYER_SCALE} · walk ${Math.round(SPEED_OPEN*PLAYER_SPEED)} px/s, in rice ${Math.round(SPEED_RICE*PLAYER_SPEED)} · swing ${SLASH_R} · throw ${THROW_MIN}-${THROW_MAX} · charge ${CHARGE_T} s`],
-    ...G.players.map(p => [`P${p.slot + 1} ${p.col.n}`, `${p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys ' + p.input.set : 'pad ' + (p.input.index + 1)} · ${Math.round(Math.hypot(p.vx, p.vy))} px/s${p.helper ? ' · helper' : ''}${p.power ? ' · ' + p.power.kind : ''} · hat ${p.hat || 'none'}`]),
+    ...G.players.map(p => [`P${p.slot + 1} ${p.col.n}`, `${p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys ' + p.input.set : 'pad ' + (p.input.index + 1)} · ${Math.round(Math.hypot(p.vx, p.vy))} px/s${p.helper ? ' · helper' : ''}${p.power ? ' · ' + p.power.kind : ''}${isEndless() ? ' · ' + STATS.map(st => `${st.name} ${sk(p, st.k)}`).join(' ') : ' · hat ' + (p.hat || 'none')}`]),
+    ...(isEndless() ? [['Run', `field ${RUN.n} · difficulty ${runDiff(RUN.n)} · twist ${runMod(RUN.n)} · par ${ALV().par} s · seed ${RUN.seed}`]] : []),
     ['Controllers', G.padsSeen.length ? G.padsSeen.map(p => `${p.index + 1}`).join(', ') + ' seen' : 'none seen yet'],
   ];
   base();
@@ -4282,7 +4381,7 @@ window.__harvest = {
   join, addBot, start: beginRound, lobby: toLobby, startPressed, switchLevel, switchMode, tierAt, wallTop, wallBot,
   get level(){ return LV.id; }, get walls(){ return WALLS; }, get coop(){ return COOP; }, ropePairs, starT, endRound,
   get day(){ return DAY.id; }, genField, get run(){ return RUN; },
-  endless(n = 1, seed){ toLobby(); for (let k=0; k<3 && MODE !== 'adv'; k++) switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n, boons:{}}; GEN = null; toLobby(); }, openPick, pickChoose, get pick(){ return G.pick; }, get st(){ return ST; }, get plant(){ return PLANT; },
+  endless(n = 1, seed){ toLobby(); for (let k=0; k<3 && MODE !== 'adv'; k++) switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n, stats:{}}; GEN = null; toLobby(); }, openPick, pickChoose, get pick(){ return G.pick; }, get st(){ return ST; }, get plant(){ return PLANT; },
   setDay(i){ if (G.state !== 'lobby') return; dayIdx = i; applyMode(); resetWorld(); },
   manual(on){ G.manual = !!on; },
   step(n=1){ for (let k=0; k<n; k++) update(1/60); draw(); },
