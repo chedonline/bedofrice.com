@@ -786,10 +786,23 @@ const isEndless = () => ADV && advIdx === ENDLESS;
 const ALV = () => {
   if (advIdx !== ENDLESS) return ADV_LEVELS[advIdx];
   const key = RUN.seed + ':' + RUN.n;
-  if (!GEN || GEN.key !== key) { GEN = {key, ...genField(RUN.seed + RUN.n*7919, runDiff(RUN.n), runMod(RUN.n), 1.5)}; GEN.par += 6*(runWaves(RUN.n) - 1); }
+  if (!GEN || GEN.key !== key) {
+    GEN = {key, ...genField(RUN.seed + RUN.n*7919, runDiff(RUN.n), runMod(RUN.n), 1.9, runForm(RUN.n))}; GEN.par += 6*(runWaves(RUN.n) - 1);
+    if (RUN.n > RUN_BOSS && RUN.n % 2 === 0 && runMod(RUN.n) !== 'boss') GEN.night = true;   // loop 2+: every other field after dark
+  }
   return GEN;
 };
 const runDiff = n => n + Math.floor(n/3);
+// the shape of each field, so no two in a row feel the same: small, normal, big, cluttered, sparse, cut by channels
+const FORMS = ['normal', 'small', 'big', 'obstacles', 'sparse', 'channels'];
+function runForm(n){
+  if (n <= 1) return 'small';
+  if (n % RUN_BOSS === 0) return 'big';
+  const prev = runForm(n - 1), R = seeded(RUN.seed + n*911);
+  let f = FORMS[Math.floor(R()*FORMS.length)];
+  for (let k=0; k<8 && f === prev; k++) f = FORMS[Math.floor(R()*FORMS.length)];
+  return f;
+}
 function runMod(n){
   if (n % RUN_BOSS === 0) return 'boss';
   if (n < 3) return 'plain';
@@ -798,26 +811,30 @@ function runMod(n){
 }
 function seeded(seed){ let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
 const GEN_ADJ = ['Muddy', 'Breezy', 'Sleepy', 'Golden', 'Windy', 'Quiet', 'Crooked', 'Lucky', 'Soggy', 'Sunny', 'Misty', 'Humble', 'Wobbly', 'Heron'];
-const GEN_NOUN = {one:['Paddy', 'Patch', 'Plot'], blocks:['Banks', 'Fields', 'Squares'], ring:['Ring', 'Pond', 'Moat'], shape:['Bend', 'Corner', 'Elbow'], islands:['Islands', 'Stepping Stones', 'Hops']};
+const GEN_NOUN = {channels:['Dikes', 'Canals', 'Ditches'], clumps:['Tufts', 'Scatter', 'Sprinkle'], obstacles:['Orchard', 'Hamlet', 'Thicket'], one:['Paddy', 'Patch', 'Plot'], blocks:['Banks', 'Fields', 'Squares'], ring:['Ring', 'Pond', 'Moat'], shape:['Bend', 'Corner', 'Elbow'], islands:['Islands', 'Stepping Stones', 'Hops']};
 // d = difficulty (the field number). Returns {id, name, par, boss, map, kind}
-function genField(seed, d, mod = 'plain', more = 1){
-  for (let tries = 0; tries < 12; tries++) {
-    const f = genTry(seed + tries*104729, d, mod, tries < 6 ? more : 1);
+function genField(seed, d, mod = 'plain', more = 1, form = 'normal'){
+  for (let tries = 0; tries < 24; tries++) {
+    const f = genTry(seed + tries*104729, d, mod, tries < 6 ? more : 1, tries < 14 ? form : 'normal');
     if (f) return f;
   }
   return {...ADV_LEVELS[0], id:'gen-fallback', name:'Plain Paddy'};
 }
-function genTry(seed, d, mod = 'plain', more = 1){
+function genTry(seed, d, mod = 'plain', more = 1, form = 'normal'){
   const R = seeded(seed), ri = (a, b) => a + Math.floor(R()*(b - a + 1)), pick = a => a[Math.floor(R()*a.length)];
   const big = mod === 'big' ? 1 : 0;
-  const w = Math.min(MAP_W, ri(11, 14) + Math.floor(d*1.3) + big*4), h = Math.min(MAP_H, ri(7, 9) + Math.floor(d*.55) + big*2);
+  let w = Math.min(MAP_W, ri(11, 14) + Math.floor(d*1.3) + big*4), h = Math.min(MAP_H, ri(7, 9) + Math.floor(d*.55) + big*2);
+  if (form === 'small') { w = ri(10, 13); h = ri(6, 8); }
+  else if (form === 'big') { w = MAP_W - ri(0, 2); h = MAP_H - ri(0, 1); }
+  else if (form === 'sparse' || form === 'channels' || form === 'obstacles') { w = Math.max(w, ri(18, 24)); h = Math.max(h, ri(10, 13)); }
   const g = Array.from({length:h}, () => Array(w).fill('.'));
   const box = (x0, y0, x1, y1, ch) => { for (let y=Math.max(0, y0); y<=Math.min(h - 1, y1); y++) for (let x=Math.max(0, x0); x<=Math.min(w - 1, x1); x++) g[y][x] = ch; };
   const rings = [], fills = [];
   const paddy = (x0, y0, x1, y1) => { rings.push([x0, y0, x1, y1]); fills.push([x0 + 1, y0 + 1, x1 - 1, y1 - 1]); };
   const paths = []; let pond = null;
-  const kind = d === 1 ? 'one' : d === 2 ? pick(['one', 'blocks']) : pick(['blocks', 'blocks', 'ring', 'shape', 'shape', 'islands']);
-  if (kind === 'one') paddy(0, 0, w - 1, h - 1);
+  const kind = form === 'channels' ? 'channels' : form === 'sparse' ? 'clumps' : form === 'small' ? pick(['one', 'one', 'ring']) : d === 1 ? 'one' : d === 2 ? pick(['one', 'blocks']) : pick(['blocks', 'blocks', 'ring', 'shape', 'shape', 'islands']);
+  if (kind === 'one' || kind === 'channels') paddy(0, 0, w - 1, h - 1);
+  else if (kind === 'clumps') {}   // painted after the rings (below)
   else if (kind === 'blocks') {   // 2 or 3 paddies (two rows on tall fields), water between, bridges across
     const k = ri(2, Math.min(3, Math.floor(w/7))), m = h >= 11 && R() < .6 ? 2 : 1, gap = ri(2, 3);
     const cw = Math.floor((w - (k - 1)*gap)/k), chh = Math.floor((h - (m - 1)*gap)/m), B = [];
@@ -866,6 +883,21 @@ function genTry(seed, d, mod = 'plain', more = 1){
   if (kind === 'ring') { const [x0, y0, x1, y1] = pond; box(x0 - 1, y0 - 1, x1 + 1, y1 + 1, '#'); box(x0, y0, x1, y1, '.');
     if (d >= 4 && R() < .5) { const y = ri(y0, y1); for (let x=x0; x<=x1; x++) g[y][x] = '#'; } }
   for (const [x0, y0, x1, y1] of paths) for (let x=Math.min(x0, x1); x<=Math.max(x0, x1); x++) for (let y=Math.min(y0, y1); y<=Math.max(y0, y1); y++) if (g[y][x] === '.') g[y][x] = '#';
+  if (kind === 'channels') {   // the terrace feel: bands of paddy split by water channels, a bridge or two over each
+    const across = w >= h*1.6 && R() < .45;
+    if (!across) for (let y = ri(3, 4); y < h - 2; y += ri(3, 4)) {
+      for (let x=1; x<w - 1; x++) g[y][x] = '.';
+      for (let b=0, nb=ri(1, 2); b<nb; b++) g[y][ri(1, w - 2)] = '#';
+    } else for (let x = ri(4, 6); x < w - 3; x += ri(4, 6)) {
+      for (let y=1; y<h - 1; y++) g[y][x] = '.';
+      for (let b=0, nb=ri(1, 2); b<nb; b++) g[ri(1, h - 2)][x] = '#';
+    }
+  }
+  if (kind === 'clumps') {   // sparse: a wide open bund with little patches of rice and puddles dotted about
+    box(0, 0, w - 1, h - 1, '#');
+    for (let t=0, n=ri(7, 11); t<n; t++) { const cw = ri(2, 4), chh = ri(2, 3), x = ri(1, w - cw - 1), y = ri(1, h - chh - 1); box(x, y, x + cw - 1, y + chh - 1, 'R'); }
+    for (let t=0, n=ri(1, 3); t<n; t++) { const x = ri(2, w - 4), y = ri(2, h - 4); if (g[y][x] === '#') box(x, y, x + 1, y + 1, '.'); }
+  }
   // a farmhouse and a few trees as walls
   const rice = () => { const out = []; for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] === 'R') out.push([x, y]); return out; };
   if (d >= 3 && R() < .45) {
@@ -874,6 +906,12 @@ function genTry(seed, d, mod = 'plain', more = 1){
   }
   for (let t=0, n=ri(0, Math.min(3, d - 1)); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r); g[y][x] = 'T'; } }
   if (d >= 6) for (let t=0, n=ri(0, 2); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r), mw = ri(2, 3); for (let yy=y; yy<Math.min(h, y + 2); yy++) for (let xx=x; xx<Math.min(w, x + mw); xx++) if (g[yy][xx] === 'R') g[yy][xx] = 'M'; } }   // mud patches
+  if (form === 'obstacles') {   // cluttered: trees, sheds, mud and puddles to weave between
+    for (let t=0, n=ri(7, 13); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r); g[y][x] = 'T'; } }
+    for (let t=0, n=ri(1, 3); t<n; t++) { const r = rice().filter(([x, y]) => x + 2 < w - 1 && y + 1 < h - 1 && g[y][x + 1] === 'R' && g[y + 1][x] === 'R' && g[y + 1][x + 1] === 'R'); if (r.length) { const [x, y] = pick(r); box(x, y, x + 1, y + 1, 'H'); } }
+    for (let t=0, n=ri(2, 4); t<n; t++) { const r = rice(); if (r.length) { const [x, y] = pick(r); for (let yy=y; yy<Math.min(h - 1, y + 2); yy++) for (let xx=x; xx<Math.min(w - 1, x + 3); xx++) if (g[yy][xx] === 'R') g[yy][xx] = 'M'; } }
+    for (let t=0, n=ri(1, 2); t<n; t++) { const r = rice().filter(([x, y]) => x > 1 && y > 1 && x < w - 3 && y < h - 3); if (r.length) { const [x, y] = pick(r); box(x, y, x + 1, y + 1, '.'); } }
+  }
   // keep only the biggest connected piece of land
   const seen = Array.from({length:h}, () => Array(w).fill(-1)), comps = [];
   for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (walkT(g[y][x]) && seen[y][x] < 0) {
@@ -903,21 +941,21 @@ function genTry(seed, d, mod = 'plain', more = 1){
   // pests: a budget that grows with the field number; every 5th field is a boar field
   const boss = mod === 'boss', far = riceT.filter(([x, y]) => starts.every(([sx, sy]) => Math.abs(x - sx) + Math.abs(y - sy) > 4));
   if (far.length < 4) return null;
-  let budget = (Math.min(13, 2.2 + d*.9) - (boss ? 3 : 0))*(mod === 'calm' ? .6 : mod === 'big' ? 1.25 : 1)*more, pests = 0;
+  let budget = (Math.min(13, 2.2 + d*.9) - (boss ? 3 : 0))*(mod === 'calm' ? .6 : mod === 'big' ? 1.25 : 1)*more*({small:.7, big:1.35, sparse:.9}[form] || 1), pests = 0;
   let kinds = [['w', 1]]; if (d >= 2) kinds.push(['m', 1.5]); if (d >= 4) kinds.push(['s', 1.5]);
   if (d >= 6) kinds.push(['c', 1.5]); if (d >= 8) kinds.push(['f', 1.5]); if (d >= 10) kinds.push(['n', 1.5]); if (d >= 12) kinds.push(['k', 2]);
   if (mod === 'nest') kinds = [['m', 1.3], ['m', 1.3], ['w', 1]];
   if (mod === 'flock') kinds = [['s', 1.3], ['s', 1.3], ['w', 1]];
-  const place = ch => { const free = far.filter(([x, y]) => g[y][x] === 'R'); if (!free.length) return false; const [x, y] = pick(free); g[y][x] = ch; pests++; return true; };
+  const place = ch => { const free = far.filter(([x, y]) => g[y][x] === 'R' || (kind === 'clumps' && g[y][x] === '#')); if (!free.length) return false; const [x, y] = pick(free); g[y][x] = ch; pests++; return true; };
   if (boss) { place('B'); budget = Math.min(budget, 6); } else if (mod === 'boar') place('b');
   while (budget > .9) { const [ch, cost] = pick(kinds); if (!place(ch)) break; budget -= cost; }
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] !== '.') { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const map = g.slice(y0, y1 + 1).map(r => r.slice(x0, x1 + 1).join(''));
-  if (riceT.length < pests*(kind === 'islands' ? 5 : 7)/Math.sqrt(more)) return null;   // room to move: about 7 rice squares per pest (islands: 5)
+  if (kind !== 'clumps' && riceT.length < pests*(kind === 'islands' ? 5 : 7)/Math.sqrt(more)) return null;   // room to move: about 7 rice squares per pest (islands: 5)
   const par = Math.round(10 + pests*3.5 + riceT.length/45 + (boss ? 10 : 0));
   const tw = TWISTS[mod] || TWISTS.plain;
-  return {night:mod !== 'boss' && d % 7 === 0, id:'gen-' + seed, name:`${pick(GEN_ADJ)} ${pick(GEN_NOUN[kind])}`, par:par + (mod === 'big' ? 8 : 0), boss:boss || mod === 'boar', map, kind, gen:true, mod, fruitX:tw.fruit, goldX:tw.gold || 1};
+  return {night:mod !== 'boss' && d % 7 === 0, id:'gen-' + seed, name:`${pick(GEN_ADJ)} ${pick(GEN_NOUN[form === 'obstacles' ? 'obstacles' : kind] || GEN_NOUN.one)}`, par:par + (mod === 'big' ? 8 : 0), boss:boss || mod === 'boar', map, kind, form, gen:true, mod, fruitX:tw.fruit, goldX:tw.gold || 1};
 }
 function buildAdv(){
   const L = ALV(), rows = L.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
@@ -4751,7 +4789,7 @@ function drawDebugStrip(){
   txt(s, W/2, H - 19, 12, '#f2ead8', 'center', 0, 700);
 }
 const DBG = {on:false, fps:0, fAcc:0, fN:0, worst:0, worstShow:0, session:0, play:0, rounds:0, prevState:'', saveT:0};
-try { DBG.on = localStorage.getItem('harvestDebug') ? localStorage.getItem('harvestDebug') === '1' : !/bedofrice\.com$/.test(location.hostname); DBG.play = +localStorage.getItem('harvestPlayTime') || 0; DBG.rounds = +localStorage.getItem('harvestRounds') || 0; } catch(e) {}
+try { DBG.on = localStorage.getItem('harvestDebug') === '1'; DBG.play = +localStorage.getItem('harvestPlayTime') || 0; DBG.rounds = +localStorage.getItem('harvestRounds') || 0; } catch(e) {}
 const UPDATED = (() => { const d = new Date(document.lastModified); return isNaN(d) ? '?' : d.toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); })();
 addEventListener('keydown', e => { if (e.code === 'Backquote') { DBG.on = !DBG.on; try { localStorage.setItem('harvestDebug', DBG.on ? '1' : '0'); } catch(err) {} } });
 function dbgTick(raw){
@@ -4778,11 +4816,11 @@ function drawDebug(){
     ['Played', `this visit ${hms(DBG.session)} · in rounds ${hms(DBG.play)} · ${DBG.rounds} rounds`],
     ['Farmer', `size ×${PLAYER_SCALE} · walk ${Math.round(SPEED_OPEN*PLAYER_SPEED)} px/s, in rice ${Math.round(SPEED_RICE*PLAYER_SPEED)} · swing ${SLASH_R} · throw ${THROW_MIN}-${THROW_MAX} · charge ${CHARGE_T} s`],
     ...G.players.map(p => [`P${p.slot + 1} ${p.col.n}`, `${p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys ' + p.input.set : 'pad ' + (p.input.index + 1)} · ${Math.round(Math.hypot(p.vx, p.vy))} px/s${p.helper ? ' · helper' : ''}${p.power ? ' · ' + p.power.kind : ''}${isEndless() ? ' · ' + STATS.map(st => `${st.name} ${sk(p, st.k)}`).join(' ') : ' · hat ' + (p.hat || 'none')}`]),
-    ...(isEndless() ? [['Run', `field ${RUN.n} · difficulty ${runDiff(RUN.n)} · twist ${runMod(RUN.n)} · par ${ALV().par} s · seed ${RUN.seed}`]] : []),
+    ...(isEndless() ? [['Run', `field ${RUN.n} · ${runForm(RUN.n)} · difficulty ${runDiff(RUN.n)} · twist ${runMod(RUN.n)} · par ${ALV().par} s · seed ${RUN.seed}`]] : []),
     ['Controllers', G.padsSeen.length ? G.padsSeen.map(p => `${p.index + 1}`).join(', ') + ' seen' : 'none seen yet'],
   ];
   base();
-  const lh = 15, h = L.length*lh + 26, w = 520, x = W - w - 8, y = H - h - 8;   // bottom right: clear of the score cards
+  const lh = 15, h = L.length*lh + 26, w = 520, x = 8, y = 100;   // top left, under the score cards
   ctx.fillStyle = 'rgba(10,8,6,.72)'; rr(ctx, x, y, w, h, 10); ctx.fill();
   L.forEach(([k, v], i) => {
     txt(k, x + 12, y + 14 + i*lh, 11, '#ffd84a', 'left', 0, 800);
@@ -4799,7 +4837,7 @@ window.__harvest = {
   join, addBot, start: beginRound, lobby: toLobby, startPressed, switchLevel, switchMode, tierAt, wallTop, wallBot,
   get level(){ return LV.id; }, get walls(){ return WALLS; }, get coop(){ return COOP; }, ropePairs, starT, endRound,
   get day(){ return DAY.id; }, genField, get run(){ return RUN; },
-  endless(n = 1, seed){ toLobby(); for (let k=0; k<4 && MODE !== 'run'; k++) switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n, stats:{}}; GEN = null; toLobby(); }, openPick, pickChoose, get pick(){ return G.pick; }, get st(){ return ST; }, get plant(){ return PLANT; },
+  endless(n = 1, seed){ toLobby(); for (let k=0; k<4 && MODE !== 'run'; k++) switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n, stats:{}}; GEN = null; toLobby(); }, openPick, pickChoose, runForm, get pick(){ return G.pick; }, get st(){ return ST; }, get plant(){ return PLANT; },
   setDay(i){ if (G.state !== 'lobby') return; dayIdx = i; applyMode(); resetWorld(); },
   manual(on){ G.manual = !!on; },
   step(n=1){ for (let k=0; k<n; k++) update(1/60); draw(); },
