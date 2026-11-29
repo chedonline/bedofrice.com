@@ -78,6 +78,8 @@ const DAYS = [
    hint:'Herd the ducks into the pen in the corner: +10 each. One of you alone can\'t corner them.'},
   {id:'d8', name:'Planting season', field:'paddy',    f:{plant:1}, ducks:0, stars:[.38, .58, .8],
    hint:'Plant along the strings. Grab seedlings at the tray. At sunset, watch it all grow.'},
+  {id:'d9', name:'Sowing day',      field:'paddy',    f:{sow:1, sparrows:1}, ducks:0, stars:[.35, .55, .75],
+   hint:'Walk into the seed pile for a sack. Tap A: scatter. Hold A, let go: throw the sack to a friend. Then cut what grows!'},
 ];
 
 // ---- layout ---------------------------------------------------------------
@@ -92,6 +94,7 @@ const N = COLS * ROWS;
 const TX = new Float32Array(N), TY = new Float32Array(N), RUST = new Float32Array(N), PH = new Float32Array(N);
 const TALL = new Uint8Array(N), GOLD = new Uint8Array(N), VAR = new Uint8Array(N), TT = new Uint8Array(N);
 let tallCount = 0, TOTAL = N;
+const SOW = new Float32Array(N); let sowCount = 0;   // sowing day: seconds each sown spot has been growing (0 = bare)
 
 // ---- fields (levels) --------------------------------------------------------------
 // Terraces: tiers of paddy stepped down the hill, held up by stone walls. Walk off an
@@ -227,7 +230,7 @@ function paintBG(){
   }
   bg.strokeStyle = 'rgba(50,35,15,.35)'; bg.lineWidth = 4;
   rr(bg, PADDY.x0+2, PADDY.y0+2, PADDY.x1-PADDY.x0-4, PADDY.y1-PADDY.y0-4, 9); bg.stroke();
-  if (F.plant) paintFlood(rnd);
+  if (F.plant || F.sow) paintFlood(rnd);
 }
 // planting season: the paddy flooded, with a planting string along every row
 function paintFlood(rnd){
@@ -327,6 +330,11 @@ function resetField(){
     tallCount += TALL[i]; if (TALL[i]) value += GOLD[i] ? GOLD_VALUE : 1;
   }
   TOTAL = tallCount; G.maxValue = value;
+  SOW.fill(0); sowCount = 0;
+  if (F.sow) {   // sowing day: bare mud; the most there could be is every spot sown, grown and cut
+    let spots = 0; for (let i=0; i<N; i++) if (TALL[i]) spots++;
+    TALL.fill(0); tallCount = 0; TOTAL = 0; G.maxValue = spots;
+  }
   PLANT = [];
   if (F.plant) {   // planting season: bare flooded paddy, a planting spot every 48 x 42 px along the strings
     TALL.fill(0); tallCount = 0; TOTAL = 0;
@@ -354,6 +362,7 @@ function buildStations(){
   }
   if (F.pen) { ST.pen = {x0:1074, y0:556, x1:1228, y1:684}; zone(1060, 544, 1240, 700); }
   if (F.plant) { ST.tray = {x:66, y:412}; zone(30, 350, 116, 474); }
+  if (F.sow) { ST.pile = {x:70, y:412}; zone(26, 350, 120, 474); }
 }
 // no rice on a wall, on the dike along its top, right under it, or on the stair landings
 function noRiceAt(x, y){
@@ -432,7 +441,7 @@ function placePlayers(){
     p.cd = 0; p.dizzy = 0; p.combo = 0; p.ai = null; p.hitBy = null; p.prev = true; p.buffer = 0;
     p.z = p.vz = 0; p.tier = tierAt(p.x, p.y); p.onStair = false;
     p.st = newStats(); p.vault = null; p.pushT = p.wantUp = p.pingT = p.ropeDrag = 0; p.syncT = -9;
-    p.load = p.loadN = p.handCD = p.fullT = p.rowStreak = p.pedCD = 0; p.power = null; p.seeds = SEEDS; p.lastPlant = null;
+    p.load = p.loadN = p.handCD = p.fullT = p.rowStreak = p.pedCD = 0; p.power = null; p.seeds = SEEDS; p.lastPlant = null; p.sack = null; p.sackCD = 0;
   }
 }
 // ---- co-op ---------------------------------------------------------------------
@@ -2133,7 +2142,7 @@ function penFlee(d, dt){
 function updateFlocks(dt){
   if (G.state === 'play') {
     G.flockT -= dt;
-    if (G.flockT <= 0 && G.flocks.filter(f => f.state !== 'out').length < 2 && tallCount > 30) {
+    if (G.flockT <= 0 && G.flocks.filter(f => f.state !== 'out').length < 2 && tallCount + sowCount > 30) {
       G.flockT = rand(...FLOCK_EVERY)/(1 + .3*Math.max(0, G.players.length - 2));
       spawnFlock();
     }
@@ -2149,10 +2158,10 @@ function updateFlocks(dt){
       if (f.eatT >= FLOCK_EAT) {
         f.eatT = 0;
         let got = false;
-        eachCell(f.x, f.y, 46, i => { if (TALL[i] && Math.random() < .4) { eatTuft(i); got = true; return true; } });
+        eachCell(f.x, f.y, 46, i => { if ((TALL[i] || SOW[i]) && Math.random() < .4) { if (TALL[i]) eatTuft(i); else { SOW[i] = 0; sowCount--; G.lostBirds++; } got = true; return true; } });
         if (!got) {   // hop over to the nearest rice still standing
           let bi = -1, bd = 160*160;
-          eachCell(f.x, f.y, 160, i => { if (TALL[i]) { const d = (TX[i] - f.x)**2 + (TY[i] - f.y)**2; if (d < bd) { bd = d; bi = i; } } });
+          eachCell(f.x, f.y, 160, i => { if (TALL[i] || SOW[i]) { const d = (TX[i] - f.x)**2 + (TY[i] - f.y)**2; if (d < bd) { bd = d; bi = i; } } });
           if (bi >= 0) { f.x += (TX[bi] - f.x)*.5; f.y += (TY[bi] - f.y)*.5; } else f.state = 'out';
         }
       }
@@ -2164,7 +2173,7 @@ function updateFlocks(dt){
 }
 function spawnFlock(){
   let i = -1;
-  for (let k=0; k<60; k++) { const j = (Math.random()*N)|0; if (TALL[j]) { i = j; break; } }
+  for (let k=0; k<60; k++) { const j = (Math.random()*N)|0; if (TALL[j] || SOW[j]) { i = j; break; } }
   if (i < 0) return;
   const from = Math.random() < .5 ? -1 : 1;
   G.flocks.push({x:from < 0 ? -40 : W + 40, y:TY[i] - 60, tx:TX[i], ty:TY[i], alt:180, state:'in', t:0, eatT:0, vx:from*-1*260,
@@ -2215,6 +2224,150 @@ function plantPress(p){
     G.parts.push({dust:true, x:best.x + rand(-5, 5), y:best.y, z:2, vx:rand(-50, 50), vy:rand(-20, 20), vz:rand(30, 70), life:0, max:.35, c:'#cfe6f2'});
   if (G.state === 'play' && PLANT.every(c => c.s)) endRound(true);
 }
+// ---- sowing day: the first "pick it up, carry it, put it down" job (Overcooked-style) ----
+// Walk into the seed pile to grab a sack (your hands are full: the sickle is put away). Tap A: scatter a handful
+// in front of you. Hold A, let go: throw the sack (a friend with empty hands catches it). Seeds sprout, grow into
+// rice in GROW_T seconds, and then it's a normal harvest. Sparrows go for the sprouts.
+const SACK_SEEDS = 10, GROW_T = 11, SOW_R = 18;
+function grabSack(p, seeds = SACK_SEEDS, how = 'sack!'){
+  p.sack = {seeds}; p.holding = p.charging = p.full = false; p.holdT = 0; p.buffer = 0;
+  addText(p.x, p.y - 74, how, '#d6ffb8', 16); tone(784, .06, 'triangle', .07); tone(1046, .08, 'triangle', .06, null, .05); rumble(p, 60, .2, .4);
+  tip('sack', 'Tap A to scatter seeds. Hold A and let go to throw the sack to a friend.', p);
+}
+function sackInput(p, pressed, released, dt){
+  if (pressed) { p.holding = true; p.holdT = 0; p.charging = false; p.full = false; }
+  if (p.holding && p.btn) {
+    p.holdT += dt; if (p.holdT > HOLD_MIN) p.charging = true;
+    if (p.charging && !p.full && p.holdT - HOLD_MIN >= chargeT(p)) { p.full = true; tone(1568, .14, 'triangle', .09); rumble(p, 70, .2, .5); }
+  }
+  if (released && p.holding) { if (p.charging) throwSack(p); else scatter(p); p.holding = p.charging = p.full = false; p.holdT = 0; }
+}
+function scatter(p){
+  if (!p.sack) return;
+  p.sack.seeds--; p.squash = .25; p.st.planted++;
+  const a0 = Math.atan2(p.fy, p.fx);
+  for (let k=0; k<7; k++) {   // a fan of seeds out in front
+    const a = a0 + rand(-.55, .55), d = rand(34, 118), t = rand(.28, .4);
+    G.seedFx.push({x:p.x + p.fx*8, y:p.y + p.fy*6, z:22, vx:Math.cos(a)*d/t, vy:Math.sin(a)*d/t*.8, vz:150, t:0, by:p});
+  }
+  noise(.09, 3200, 1800, .05, 1.5); tone(1200, .04, 'triangle', .04, 900);
+  if (F.sparrows) scareBirds(p.x, p.y, 120, p);
+  if (p.sack.seeds <= 0) {
+    p.sack = null; p.sackCD = .4; addText(p.x, p.y - 70, 'empty!', '#ffe7a0', 15); puff(p.x, p.y - 20, 6, '#d9c49a');
+  }
+}
+function throwSack(p){
+  const ch = clamp((p.holdT - HOLD_MIN)/chargeT(p), 0, 1), d = (THROW_MIN + (THROW_MAX - THROW_MIN)*ch)*.8, dur = .35 + ch*.3;
+  G.sacks.push({x:p.x, y:p.y, z:24, vx:p.fx*d/dur, vy:p.fy*d/dur, vz:260 + ch*120, seeds:p.sack.seeds, from:p, t:0, fly:true});
+  p.sack = null; p.sackCD = .5; p.squash = -.3; sfxThrow(ch);
+}
+function sowAt(x, y, p){
+  let n = 0;
+  eachCell(x, y, SOW_R, i => { if (!TALL[i] && !SOW[i] && !noRiceAt(TX[i], TY[i])) { SOW[i] = .01; sowCount++; n++; } });
+  return n;
+}
+function updateSow(dt){
+  // growing: a sprout becomes ripe rice
+  if (G.state === 'play' || G.state === 'lobby') for (let i=0; i<N; i++) if (SOW[i] > 0) {
+    SOW[i] += dt;
+    if (SOW[i] >= GROW_T) {
+      SOW[i] = 0; sowCount--; TALL[i] = 1; tallCount++; TOTAL++; RUST[i] = 1;
+      GOLD[i] = Math.random() < GOLD_CHANCE ? 1 : 0;
+      if (Math.random() < .08 && G.parts.length < 400) G.parts.push({dust:true, x:TX[i], y:TY[i], z:6, vx:0, vy:0, vz:40, life:0, max:.4, c:'#d6ffb8'});
+    }
+  }
+  // seeds in the air: land and sow the mud
+  for (const s of G.seedFx) {
+    s.t += dt; s.vz -= 900*dt; s.x += s.vx*dt; s.y += s.vy*dt; s.z += s.vz*dt;
+    if (s.z <= 0) { s.dead = true; const n = sowAt(s.x, s.y, s.by); if (n && s.by) { s.by.score += n*.05; } }
+  }
+  G.seedFx = G.seedFx.filter(s => !s.dead);
+  // sacks: flying, caught, lying on the ground
+  for (const k of G.sacks) {
+    k.t += dt;
+    if (k.fly) {
+      k.vz -= 1100*dt; k.x += k.vx*dt; k.y += k.vy*dt; k.z += k.vz*dt;
+      k.x = clamp(k.x, PADDY.x0 + 8, PADDY.x1 - 8); k.y = clamp(k.y, PADDY.y0 + 8, PADDY.y1 - 8);
+      for (const q of G.players) if (q !== k.from && !q.sack && q.hasSickle && k.z < 60 && dist(q, k) < 38) {   // caught!
+        grabSack(q, k.seeds, 'caught!'); k.dead = true; q.st.handoffs++; if (k.from) k.from.st.helps++;
+        say('handoff', 2, 2); confettiBurst(q.x, q.y - 40, 16); feverAdd(8); break;
+      }
+      if (!k.dead && k.z <= 0) { k.z = 0; k.fly = false; sfxThud(); puff(k.x, k.y, 6, '#d9c49a'); }
+    } else for (const q of G.players) if (!q.sack && q.hasSickle && (q.sackCD || 0) <= 0 && dist(q, k) < 26) { grabSack(q, k.seeds); k.dead = true; break; }
+  }
+  G.sacks = G.sacks.filter(k => !k.dead);
+  // the pile: empty hands + your sickle = a fresh sack
+  for (const p of G.players) {
+    p.sackCD = Math.max(0, (p.sackCD || 0) - dt);
+    if (ST.pile && !p.sack && p.hasSickle && p.sackCD <= 0 && dist(p, ST.pile) < 46) grabSack(p);
+  }
+}
+function drawSow(){
+  base();
+  for (let i=0; i<N; i++) {
+    const g = SOW[i]; if (!g) continue;
+    const x = TX[i], y = TY[i], k = g/GROW_T;
+    if (k < .25) {   // seeds on the mud
+      ctx.fillStyle = '#d9c49a'; for (let s=0; s<3; s++) ctx.fillRect(x - 4 + s*3.5, y - 1 + (s % 2)*2, 2, 2);
+    } else drawSeedling(x, y, k > .8 ? 3 : 2, (PH[i] - 3)*.05, .45 + k*.75);
+  }
+  if (ST.pile) {   // three sacks stacked by the hut
+    const {x, y} = ST.pile;
+    ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 16, 40, 9, 0, 0, 7); ctx.fill();
+    drawSack(x - 16, y + 12, 1); drawSack(x + 16, y + 12, 1); drawSack(x, y - 6, 1.05);
+    txt('seeds', x, y + 34, 12, '#fff', 'center', 3, 800);
+  }
+}
+function drawSack(x, y, s, seeds){
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#c9a66b'; ctx.strokeStyle = '#6b4f30'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-15, -16, -8, -22); ctx.lineTo(8, -22); ctx.quadraticCurveTo(15, -16, 12, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#a8844e'; ctx.fillRect(-9, -26, 18, 5); ctx.strokeRect(-9, -26, 18, 5);
+  ctx.fillStyle = '#7a5a34'; ctx.beginPath(); ctx.ellipse(0, -11, 4, 3, 0, 0, 7); ctx.fill();
+  ctx.restore();
+  if (seeds !== undefined) txt(String(seeds), x, y - 38*s, 12, '#d6ffb8', 'center', 3, 900);
+}
+function drawSacks(){
+  base();
+  for (const s of G.seedFx) { ctx.fillStyle = 'rgba(30,20,5,.25)'; ctx.fillRect(s.x - 1, s.y - 1, 3, 2); ctx.fillStyle = '#f0deb0'; ctx.fillRect(s.x - 1.5, s.y - s.z - 1.5, 3, 3); }
+  for (const k of G.sacks) {
+    ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(k.x, k.y, 13, 4, 0, 0, 7); ctx.fill();
+    drawSack(k.x, k.y - k.z, 1, k.fly ? undefined : k.seeds);
+  }
+}
+function botSow(p, a){
+  // holding a sack: walk to bare mud nobody else is sowing and tap A
+  if (p.sack) {
+    a.fetch = false; a.sowCD = (a.sowCD || 0) - 1/60;
+    if (!a.spot || TALL[a.spot.i] || SOW[a.spot.i] || Math.random() < .004) {
+      let best = null, bd = 1e12;
+      for (let k=0; k<140; k++) {
+        const i = (Math.random()*N)|0; if (TALL[i] || SOW[i] || noRiceAt(TX[i], TY[i])) continue;
+        let d = Math.hypot(TX[i] - p.x, TY[i] - p.y);
+        for (const q of G.players) if (q !== p && q.ai && q.ai.spot && Math.hypot(q.ai.spot.x - TX[i], q.ai.spot.y - TY[i]) < 160) d += 500;
+        if (d < bd) { bd = d; best = {i, x:TX[i], y:TY[i]}; }
+      }
+      a.spot = best;
+    }
+    if (!a.spot) { a.b = false; return true; }
+    const d = Math.hypot(a.spot.x - p.x, a.spot.y - p.y);
+    a.tx = a.spot.x - p.fx*50; a.ty = a.spot.y - p.fy*40;
+    a.b = d < 110 && !p.prev && a.sowCD <= 0; if (a.b) a.sowCD = .3;
+    return true;
+  }
+  // empty hands: fetch seed when there's bare mud and not much growing (the first CPU goes; others harvest)
+  const growing = sowCount + tallCount, sowers = G.players.filter(q => q.sack || (q.ai && q.ai.fetch)).length;
+  const want = growing < 380 && roundLen() - G.clock > GROW_T + 6 && p.hasSickle && (sowers === 0 || (sowers < 2 && G.players.length >= 3) || (tallCount < 20 && !G.sheaves.length));
+  if (a.fetch || want) {
+    a.fetch = true;
+    let tgt = ST.pile, bd = dist(p, ST.pile);
+    for (const k of G.sacks) if (!k.fly && dist(p, k) < bd) { bd = dist(p, k); tgt = k; }
+    a.tx = tgt.x; a.ty = tgt.y; a.b = false;
+    if (p.sack || !want && sowers > 1) a.fetch = false;
+    return true;
+  }
+  return false;
+}
 // the one button does something else at a station: pedal, crank, reins, planting
 function contextPress(p){
   if (!COOP) return false;
@@ -2232,6 +2385,7 @@ function updateDays(dt){
   if (ST.cart) updateCart(dt);
   if (ST.pulley) updatePulley(dt);
   if (F.sparrows) updateFlocks(dt);
+  if (F.sow) updateSow(dt);
   if (ST.tray) for (const p of G.players) if (p.seeds < SEEDS && dist(p, ST.tray) < 48) {
     p.seeds = SEEDS; addText(p.x, p.y - 70, 'seedlings!', '#d6ffb8', 16); tone(988, .06, 'triangle', .07); tone(1318, .08, 'triangle', .06, null, .05);
   }
@@ -2279,7 +2433,8 @@ function updatePlayer(p, dt, canAct){
   p.pingPrev = p.ping;
   p.pedCD = Math.max(0, p.pedCD - dt); p.handCD = Math.max(0, p.handCD - dt);
   if (p.power) { p.power.t -= dt; if (p.power.t <= 0 || (p.power.kind === 'cracker' && p.power.n <= 0)) { p.power = null; tone(600, .15, 'triangle', .05, 300); } } p.fullT = Math.max(0, p.fullT - dt);
-  if (canAct && p.dizzy <= 0 && !p.vault) {
+  if (canAct && p.dizzy <= 0 && !p.vault && p.sack) sackInput(p, pressed, released, dt);   // hands full: scatter or throw the sack
+  else if (canAct && p.dizzy <= 0 && !p.vault) {
     if (pressed) {
       if (contextPress(p)) {}   // pedal, crank, reins or planting took the press
       else if (p.hasSickle) { if (p.cd <= 0) slash(p); else p.buffer = .2; p.holding = true; p.holdT = 0; p.charging = false; }
@@ -2668,6 +2823,7 @@ function botRole(p, a, dt){
   if (ADV) return botAdv(p, a);
   if (!COOP) return false;
   if (F.plant) { botPlant(p, a); return true; }
+  if (F.sow && p.sack) return botSow(p, a);
   const T = ST.thresher, c = ST.cart, P = ST.pulley;
   if (T && (T.by === p || (T.qN >= 10 && !T.by && nearestBot(T.ped, q => q.loadN < 5) === p))) {
     if (T.by === p && !T.qN) return false;   // hopper empty: back to work
@@ -2708,6 +2864,7 @@ function botRole(p, a, dt){
   for (const f of G.flocks) if (f.state === 'eat' && nearestBot(f) === p && Math.hypot(f.x - p.x, f.y - p.y) < 650) {
     a.tx = f.x; a.ty = f.y; a.b = Math.hypot(f.x - p.x, f.y - p.y) < 100 && p.hasSickle && p.cd <= 0 && !p.prev; return true;
   }
+  if (F.sow && botSow(p, a)) return true;
   if (ST.pen && p.slot % 2 === 1) {   // herd: get behind a duck, on the far side from the pen, and push
     const pc = {x:(ST.pen.x0 + ST.pen.x1)/2, y:(ST.pen.y0 + ST.pen.y1)/2};
     let duck = null, bd = 1e9;
@@ -2931,7 +3088,7 @@ function resetWorld(){
   buildStations();
   resetField(); G.sheaves = []; G.booms = []; G.parts = []; G.texts = []; G.falls = []; G.hitstop = 0; G.shake = 0;
   G.rings = []; G.team = 0; G.lostDuck = 0; G.lostRain = 0; G.storm = {phase:'none', x:-99, t:0, drip:0};
-  G.flyers = []; G.tosses = []; G.flocks = []; G.flockT = 6; G.lostBirds = 0; G.starNow = 0; G.starFx = null;
+  G.flyers = []; G.tosses = []; G.flocks = []; G.sacks = []; G.seedFx = []; G.flockT = 6; G.lostBirds = 0; G.starNow = 0; G.starFx = null;
   G.fever = G.feverCD = G.feverM = 0;
   G.foes = []; G.fruits = []; G.slime = []; G.items = []; G.crackers = []; G.bonusT = 12; G.bonusN = 0; G.hurry = false; G.clearT = undefined; G.clearTime = undefined; G.chain = 0;
   const nd = dayDucks();
@@ -3175,7 +3332,7 @@ function update(dt){
     if (!G.titleSaid && AC && AC.state === 'running') { G.titleSaid = true; say('title', 6, 0); }
   }
   if (G.state === 'lobby') {
-    if (!F.plant && tallCount < TOTAL*.45 && !G.booms.length) { resetField(); G.sheaves = []; toast('The rice grew back'); }
+    if (!F.plant && !F.sow && tallCount < TOTAL*.45 && !G.booms.length) { resetField(); G.sheaves = []; toast('The rice grew back'); }
     if (F.plant && PLANT.filter(c => c.s).length > PLANT.length*.5) { resetField(); toast('Fresh mud'); }
   } else if (G.state === 'count') {
     G.countT += dt;
@@ -3190,7 +3347,7 @@ function update(dt){
     if (left <= 5 && left !== G.lastBeep && left > 0) { G.lastBeep = left; tone(880, .1, 'triangle', .12); }
     if (ADV) {}   // a level ends when every pest is bonked (updateFoes)
     else if (G.clock >= roundLen()) endRound(false);
-    else if (!F.plant && tallCount === 0 && !G.sheaves.length && !G.booms.length && !stillCarrying()) endRound(true);
+    else if (!F.plant && !F.sow && tallCount === 0 && !G.sheaves.length && !G.booms.length && !stillCarrying()) endRound(true);
   } else if (G.state === 'end') {
     G.endT += dt;
     // planting: watch the field grow first. Then the stars pop in one by one, then the awards
@@ -3405,7 +3562,7 @@ function drawPlayer(p){
   ctx.beginPath(); ctx.moveTo(-side*12, -31); ctx.quadraticCurveTo(-side*20, -33+fl, -side*24, -28+fl); ctx.stroke();
   drawRiceBody(p.col, p.fx*3, p.fy*2, p.dizzy > 0, p.catchT > 0 || (p.comboT > 0 && p.combo > 4), p.hat);
   ctx.restore();
-  if (p.hasSickle && !F.plant) {
+  if (p.hasSickle && !F.plant && !p.sack) {
     if (p.charging) drawSickle(side*8, -40 - ch*4 - bob, -side*.6 + Math.sin(G.t*40)*.15*ch, 1.1);
     else if (p.slashT > 0) {
       // blade sweeps around the body: swing 0 one way, swing 1 back, swing 2 a full turn
@@ -3501,6 +3658,7 @@ function beatRing(x, y, big){
   ctx.beginPath(); ctx.ellipse(x, y, r, r*.55, 0, 0, 7); ctx.stroke();
 }
 function drawPads(){
+  if (F.sow) drawSow();
   base();
   const T = ST.thresher;
   if (T) {
@@ -3634,6 +3792,7 @@ function stationEnts(){
 function drawLoad(p){
   base();
   const y0 = p.y - 58 - p.z;
+  if (p.sack) { drawSack(p.x + p.fx*14, p.y - 8 - p.z + (p.charging ? -10 : 0), .9, p.sack.seeds); return; }
   if (F.plant) { drawSeedling(p.x + 14, p.y - 22 - p.z, 3, .3, 1.1); txt(String(p.seeds), p.x + 26, p.y - 34 - p.z, 13, p.seeds ? '#d6ffb8' : '#ffd2c8', 'center', 3, 900); return; }
   if (!p.loadN) return;
   for (let k=0; k<p.loadN; k++) ctx.drawImage(SHEAF, p.x - 13 + (k%2)*10, y0 - Math.floor(k/2)*7 - (k%2)*3, 14, 17);
@@ -3921,6 +4080,11 @@ function drawLobby(){
     'Touching a pest knocks you dizzy. Sparrows: hit them on the ground, or throw. Boar: dodge, then bonk it dazed.',
     isEndless() ? `A run: 10 fields, the big boar on field 10. After each field everyone picks an upgrade (every 3rd is golden). Sunset (par + 45 s) ends the run. Best: field ${RUN_BEST}.`
       : `Clear it under par (${ALV().par} s) for 3 stars. Too slow and the pests get angry. Stars unlock hats.`,
+  ] : COOP && F.sow ? [
+    'Walk into the seed pile (left) to grab a sack. Your hands are full: no sickle while you hold it.',
+    'Tap A: scatter a handful in front of you. Hold A, let go: throw the sack. A friend with empty hands catches it.',
+    `Sown mud sprouts and grows into rice in ${GROW_T} s. Then cut it and grab the sheaves. Sparrows eat sprouts!`,
+    DAY.hint,
   ] : COOP && F.plant ? [
     'Tap A to plant a seedling where you stand. You hold 12: refill at the tray on the left.',
     'Tap on the drum beat (when the ring closes) for a Perfect. Plant next to your last one for a row streak.',
@@ -4201,7 +4365,7 @@ function draw(){
     for (const dx of [-4, 4]) { ctx.fillStyle = red ? '#ffd2c8' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x + dx, y, 3.6, 4.4, 0, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(f.x + dx + f.face*1.2, y + .5, 1.8, 0, 7); ctx.fill(); }
   }
-  drawRopes(); drawRings(); drawTosses(); drawFlocks();
+  drawRopes(); drawRings(); drawTosses(); if (F.sow) drawSacks(); drawFlocks();
   for (const p of G.players) { drawLoad(p); drawPower(p); if (F.plant && (G.state === 'play' || G.state === 'lobby')) { base(); beatRing(p.x, p.y, false); } }
   base();
   for (const q of G.parts) {
