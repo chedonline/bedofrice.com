@@ -16,6 +16,8 @@
 <body>
 <canvas id="cv"></canvas>
 <button id="fs" title="Full screen (F)">⛶ Full screen</button>
+<script src="../padkit.js"></script>
+<script>/* controller pill + check (shared PadKit, see projects/_slate/padkit) */ window.PadKit && PadKit.mount({ shield: true, viewOpens: false, at: "bottom-left" });</script>
 <script>
 'use strict';
 /* Harvest Race: a Bed of Rice toy. 1 to 4 players cut a paddy of tall rice and
@@ -2942,6 +2944,7 @@ function pauseItems(){
   for (const p of G.players) if (p.input.type !== 'bot')
     items.push({label:`Helper for P${p.slot + 1}: ${p.helper ? 'ON' : 'off'}`, act:() => setHelper(p, !p.helper), stay:true});
   if (ADV) items.push({label:'Show the tips again', act:() => { TIPS = {}; try { localStorage.removeItem('harvestTips'); } catch(e) {} toast('Tips will show again'); }, stay:true});
+  if (window.PadKit) items.push({label:'Controller check', act:() => PadKit.open(), stay:true});
   items.push({label:'Back to lobby', act:() => toLobby()});
   return items;
 }
