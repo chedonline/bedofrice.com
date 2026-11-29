@@ -1444,9 +1444,9 @@ const NIGIRI_STEPS = [
   {k:'wasabi', name:'A dab of wasabi', tip:'Just a dab!',                  speed:1.7, zone:.12},
   {k:'place',  name:'Lay the fish',    tip:'Right in the middle',          speed:2.0, zone:.11},
 ];
-function openNigiri(){
+function openNigiri(kind = 'nigiri'){
   G.state = 'nigiri';
-  G.nigiri = {order:G.players.slice(), cur:0, step:0, t:0, pos:0, dir:1, res:[], done:false, doneT:0, lock:1.4, score:0, scores:[], final:false, finalT:0};
+  G.nigiri = {kind, order:G.players.slice(), cur:0, step:0, t:0, pos:0, dir:1, res:[], done:false, doneT:0, lock:1.4, score:0, scores:[], final:false, finalT:0};
   say('ready', 3, 0); tone(523, .1, 'triangle', .08); tone(784, .12, 'triangle', .08, null, .08);
 }
 const ngPlayer = () => G.nigiri && G.nigiri.order[G.nigiri.cur];
@@ -1462,7 +1462,7 @@ function updateNigiri(dt){
     }
     return;
   }
-  const S = NIGIRI_STEPS[NG.step];
+  const S = MG().steps[NG.step];
   NG.pos += NG.dir*S.speed*dt; if (NG.pos > 1) { NG.pos = 2 - NG.pos; NG.dir = -1; } if (NG.pos < 0) { NG.pos = -NG.pos; NG.dir = 1; }
   const p = ngPlayer();   // a CPU's turn: it presses with a little wobble
   if (p && p.input.type === 'bot' && NG.lock <= 0 && Math.abs(NG.pos - .5) < S.zone*(.3 + Math.random()*.9)) nigiriPress(p);
@@ -1472,15 +1472,15 @@ function nigiriPress(by){
   const p = ngPlayer();
   if (by && by !== p) return;   // someone else's turn
   if (!by && p && p.input.type === 'bot') return;
-  const S = NIGIRI_STEPS[NG.step], off = NG.pos - .5, acc = clamp(1 - Math.abs(off)/.5, 0, 1);
+  const S = MG().steps[NG.step], off = NG.pos - .5, acc = clamp(1 - Math.abs(off)/.5, 0, 1);
   const pts = Math.abs(off) < S.zone*.25 ? 100 : Math.abs(off) < S.zone ? 85 - Math.abs(off)/S.zone*25 : Math.max(0, 55*acc);
   NG.res.push({off, pts}); NG.lock = .5; NG.step++; NG.pos = 0; NG.dir = 1;
   const word = pts >= 100 ? 'PERFECT!' : pts >= 70 ? 'nice' : pts >= 40 ? 'hmm...' : 'oh no';
   addText(W/2, 250, word, pts >= 100 ? '#ffe066' : pts >= 70 ? '#d6ffb8' : '#ffd2c8', pts >= 100 ? 40 : 30);
   tone(pts >= 100 ? 1318 : pts >= 70 ? 988 : 300, .12, 'triangle', .09); if (pts >= 100) confettiBurst(W/2, 300, 30);
   if (p) rumble(p, 80, .3, .4);
-  if (NG.step >= NIGIRI_STEPS.length) {
-    NG.done = true; NG.score = NG.res.reduce((a, r) => a + r.pts, 0)/NIGIRI_STEPS.length;
+  if (NG.step >= MG().steps.length) {
+    NG.done = true; NG.score = NG.res.reduce((a, r) => a + r.pts, 0)/MG().steps.length;
     say(NG.score >= 99 ? 'perfect' : NG.score >= 70 ? 'nice' : 'bonk', 5, 0);
     if (NG.score >= 99) confettiRain(200);
   }
@@ -1495,9 +1495,29 @@ function finishNigiri(){
   }
   G.nigiri = null; openMap();
 }
-function drawNigiri(){
-  const NG = G.nigiri; if (!NG) return;
-  base(); ctx.fillStyle = '#20160f'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
+// ---- the mini games: each is a few timing meters (press A in the green) and a big close-up scene that shows how you did ----
+const COOKER_STEPS = [
+  {k:'rice',  name:'Scoop the rice',  tip:'Fill to the line',                 speed:1.1, zone:.15},
+  {k:'water', name:'Pour the water',  tip:'One knuckle above the rice',       speed:1.4, zone:.12},
+  {k:'lid',   name:'Close the lid',   tip:'Shut it flush',                    speed:1.8, zone:.11},
+];
+const MICRO_STEPS = [
+  {k:'cut1',  name:'First cut',       tip:'Cut off a third',                  speed:1.2, zone:.13},
+  {k:'cut2',  name:'Second cut',      tip:'Two more equal pieces',            speed:1.5, zone:.12},
+  {k:'timer', name:'Set the microwave', tip:'Warm, not cold, not smoking',    speed:1.9, zone:.11},
+];
+const MINI = {
+  nigiri: {icon:'🍣', name:'The perfect nigiri', unit:'nigiri', perfect:'PERFECT NIGIRI!', steps:NIGIRI_STEPS, scene:drawNigiriScene,
+    lines:['100%. The chef weeps.', 'Very tasty.', 'It is... food.', 'Abstract art.']},
+  cooker: {icon:'🍚', name:'Rice cooker', unit:'rice', perfect:'PERFECT RICE!', steps:COOKER_STEPS, scene:drawCookerScene,
+    lines:['Fluffy. Glossy. Ding!', 'Nice and soft.', 'Edible-ish.', 'That is soup. Or gravel.'],
+    line:NG => { const [r, w, l] = NG.res.map(x => x.off); return w > .12 ? 'Too much water: rice porridge.' : w < -.12 ? 'Not enough water: crunchy.' : Math.abs(l) > .12 ? 'The lid was crooked: steam everywhere.' : Math.abs(r) > .12 ? (r > 0 ? 'A mountain of rice.' : 'A sad little bit of rice.') : null; }},
+  micro: {icon:'♨️', name:'Portion & microwave', unit:'lunch', perfect:'PERFECT LUNCH!', steps:MICRO_STEPS, scene:drawMicroScene,
+    lines:['Three perfect portions, piping hot.', 'Pretty good lunch.', 'Someone got the big piece.', 'Cold. And it is on fire.'],
+    line:NG => { const [a, b, t] = NG.res.map(x => x.off); return t > .12 ? 'Lunch is on fire.' : t < -.12 ? 'Lunch is still frozen.' : Math.max(Math.abs(a), Math.abs(b)) > .12 ? 'Someone got the big piece.' : null; }},
+};
+const MG = () => MINI[(G.nigiri && G.nigiri.kind) || 'nigiri'];
+function drawNigiriScene(NG){
   // the counter: a light wooden board
   ctx.fillStyle = '#e9c48f'; ctx.strokeStyle = INK; ctx.lineWidth = 5; rr(ctx, 180, 300, 920, 300, 30); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = 'rgba(150,95,50,.35)'; ctx.lineWidth = 3; for (let y = 340; y < 600; y += 46) { ctx.beginPath(); ctx.moveTo(200, y); ctx.lineTo(1080, y); ctx.stroke(); }
@@ -1536,15 +1556,130 @@ function drawNigiri(){
     ctx.restore();
   }
   if (R(3) && Math.abs(R(3).off) < .06 && Math.abs(R(1).off) < .06) { ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(cx - 40, cy - 120, 120, 10, -.1, 0, 7); ctx.fill(); }   // a perfect piece shines
-  // a little face once it's finished (happy if it's good)
-  if (NG.done) {
+  if (NG.done) {   // a little face once it's finished (happy if it's good)
     const good = NG.score >= 70; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineCap = 'round';
     for (const dx of [-30, 30]) { ctx.beginPath(); if (good) ctx.arc(cx + dx, cy - 6, 8, 1.15*Math.PI, 1.85*Math.PI); else { ctx.moveTo(cx + dx - 7, cy - 10); ctx.lineTo(cx + dx + 7, cy - 2); } ctx.stroke(); }
     ctx.beginPath(); if (good) ctx.arc(cx, cy + 4, 10, .15*Math.PI, .85*Math.PI); else ctx.arc(cx, cy + 16, 10, 1.15*Math.PI, 1.85*Math.PI); ctx.stroke();
     ctx.fillStyle = 'rgba(255,140,160,.6)'; for (const dx of [-50, 50]) { ctx.beginPath(); ctx.ellipse(cx + dx, cy + 8, 10, 6, 0, 0, 7); ctx.fill(); }
-    const sc = Math.round(NG.score);
-    txt(sc >= 99 ? 'PERFECT NIGIRI!' : `${sc}% nigiri`, W/2, 120, 64, sc >= 99 ? '#ffe066' : '#fff3dc', 'center', 8, 900);
-    txt(sc >= 99 ? '100%. The chef weeps.' : sc >= 80 ? 'Very tasty.' : sc >= 50 ? 'It is... food.' : 'Abstract art.', W/2, 172, 22, '#fff3dc', 'center', 4, 800);
+  }
+}
+const kitchenCounter = () => {
+  ctx.fillStyle = '#e9c48f'; ctx.strokeStyle = INK; ctx.lineWidth = 5; rr(ctx, 120, 470, 1040, 150, 24); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(150,95,50,.35)'; ctx.lineWidth = 3; for (let y = 505; y < 610; y += 40) { ctx.beginPath(); ctx.moveTo(140, y); ctx.lineTo(1140, y); ctx.stroke(); }
+};
+const kawaiiFace = (x, y, s, mood) => {   // mood: 1 happy, 0 meh, -1 sad
+  ctx.strokeStyle = INK; ctx.lineWidth = 3*s; ctx.lineCap = 'round';
+  for (const dx of [-14, 14]) { ctx.beginPath(); if (mood > 0) ctx.arc(x + dx*s, y, 5*s, 1.15*Math.PI, 1.85*Math.PI); else if (mood < 0) { ctx.moveTo(x + dx*s - 5*s, y - 3*s); ctx.lineTo(x + dx*s + 5*s, y + 3*s); } else { ctx.moveTo(x + dx*s - 4*s, y); ctx.lineTo(x + dx*s + 4*s, y); } ctx.stroke(); }
+  ctx.beginPath(); if (mood > 0) ctx.arc(x, y + 6*s, 6*s, .15*Math.PI, .85*Math.PI); else if (mood < 0) ctx.arc(x, y + 14*s, 6*s, 1.15*Math.PI, 1.85*Math.PI); else { ctx.moveTo(x - 5*s, y + 10*s); ctx.lineTo(x + 5*s, y + 10*s); } ctx.stroke();
+  ctx.fillStyle = 'rgba(255,140,160,.6)'; for (const dx of [-26, 26]) { ctx.beginPath(); ctx.ellipse(x + dx*s, y + 8*s, 7*s, 4*s, 0, 0, 7); ctx.fill(); }
+};
+function drawCookerScene(NG){
+  kitchenCounter();
+  const R = r => NG.res[r], cx = 640, top = 300, bot = 572, live = i => NG.step === i && !NG.done;
+  // levels inside the pot (0 = bottom, 1 = brim): the rice, then the water a knuckle above it
+  const riceOff = R(0) ? R(0).off : live(0) ? NG.pos - .5 : null, rice = riceOff === null ? 0 : clamp(.42 + riceOff*.7, .08, .9);
+  const waterOff = R(1) ? R(1).off : live(1) ? NG.pos - .5 : null, water = waterOff === null ? 0 : clamp(rice + .16 + waterOff*.5, rice, .98);
+  const lidOff = R(2) ? R(2).off : live(2) ? NG.pos - .5 : null;
+  // the cooker: a round white body with a pink band and a face
+  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(cx, bot + 26, 230, 22, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff6e4'; ctx.strokeStyle = INK; ctx.lineWidth = 6; rr(ctx, cx - 210, top, 420, bot - top + 20, 70); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f48f8f'; ctx.fillRect(cx - 206, bot - 40, 412, 26);
+  // a cutaway window into the pot
+  const wx = cx - 130, wy = top + 30, ww = 260, wh = 150, cooked = NG.done && NG.doneT > 1.3;
+  ctx.fillStyle = '#c9e7f2'; rr(ctx, wx, wy, ww, wh, 22); ctx.fill();
+  ctx.save(); rr(ctx, wx, wy, ww, wh, 22); ctx.clip();
+  if (water > 0) { ctx.fillStyle = cooked ? 'rgba(0,0,0,0)' : 'rgba(110,180,230,.75)'; ctx.fillRect(wx, wy + wh*(1 - water), ww, wh*water); }
+  if (rice > 0) {
+    const mushy = cooked && waterOff > .12, crunchy = cooked && waterOff < -.12;
+    ctx.fillStyle = crunchy ? '#e8cf9a' : mushy ? '#f3efe6' : '#fffaf0'; ctx.fillRect(wx, wy + wh*(1 - rice), ww, wh*rice);
+    ctx.fillStyle = crunchy ? 'rgba(150,95,50,.6)' : 'rgba(220,210,190,.9)';
+    for (let i=0; i<70; i++) { const gx = wx + (i*37 % ww), gy = wy + wh*(1 - rice) + ((i*53) % Math.max(1, wh*rice)); ctx.beginPath(); ctx.ellipse(gx, gy, 5, 2.6, i, 0, 7); ctx.fill(); }
+    if (mushy) { ctx.fillStyle = 'rgba(110,180,230,.55)'; ctx.fillRect(wx, wy + wh*(1 - rice) - 10, ww, 14); }
+  }
+  ctx.restore(); ctx.strokeStyle = INK; ctx.lineWidth = 5; rr(ctx, wx, wy, ww, wh, 22); ctx.stroke();
+  // the guide marks: the rice line, and (once the rice is in) the knuckle line
+  ctx.setLineDash([8, 6]); ctx.strokeStyle = 'rgba(95,194,74,.9)'; ctx.lineWidth = 3;
+  if (NG.step === 0 && !NG.done) { const y = wy + wh*(1 - .42); ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + ww + 14, y); ctx.stroke(); }
+  if (NG.step === 1 && !NG.done) { const y = wy + wh*(1 - (rice + .16)); ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + ww + 14, y); ctx.stroke(); txt('👆 one knuckle', wx + ww + 70, y, 14, '#d6ffb8', 'center', 3, 900); }
+  ctx.setLineDash([]);
+  // the lid: hinged at the back, swinging shut; crooked if you missed
+  // the lid: leaning on the side until step 3; then it hovers, tilting with the needle; then it drops (crooked if you missed)
+  let lx = cx + 250, ly = top + 120, la = Math.PI/2;
+  if (live(2)) { lx = cx; ly = top - 26; la = (NG.pos - .5)*.7; }
+  else if (R(2)) { lx = cx + R(2).off*60; ly = top - 4 + Math.abs(R(2).off)*30; la = R(2).off*.9; }
+  ctx.save(); ctx.translate(lx, ly); ctx.rotate(la);
+  ctx.fillStyle = '#fff6e4'; ctx.strokeStyle = INK; ctx.lineWidth = 6; rr(ctx, -215, -26, 430, 40, 20); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#9bd0e6'; rr(ctx, -30, -44, 60, 20, 8); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  // the light and the face
+  const done = NG.done, cooking = done && NG.doneT < 1.3, sc = NG.score;
+  const lightCol = !done ? '#7a6a52' : cooking ? (Math.floor(NG.doneT*6) % 2 ? '#ffb84a' : '#7a6a52') : sc >= 85 ? '#5fe04a' : sc >= 55 ? '#ffd84a' : '#ff5a4a';
+  ctx.fillStyle = lightCol; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx + 150, bot - 64, 13, 0, 7); ctx.fill(); ctx.stroke();
+  if (cooking) for (let k=0; k<5; k++) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(cx - 60 + k*30 + Math.sin(NG.t*4 + k)*8, top - 30 - ((NG.t*60 + k*20) % 80), 10, 0, 7); ctx.fill(); }
+  kawaiiFace(cx, bot - 66, .9, !done || cooking ? 0 : sc >= 70 && Math.abs(waterOff) <= .12 ? 1 : -1);
+  if (cooking) txt('cooking...', cx, top - 60, 26, '#fff3dc', 'center', 4, 900);
+  else if (done) txt(waterOff > .12 ? 'mushy!' : waterOff < -.12 ? 'crunchy!' : Math.abs(lidOff) > .12 ? 'steam everywhere!' : 'fluffy!', cx, top - 60, 30, Math.abs(waterOff) <= .12 && Math.abs(lidOff) <= .12 ? '#d6ffb8' : '#ffd2c8', 'center', 4, 900);
+}
+function drawMicroScene(NG){
+  kitchenCounter();
+  const R = r => NG.res[r], live = i => NG.step === i && !NG.done;
+  // a block of rice on the board; two cuts, aiming for thirds
+  const bx = 300, bw = 680, by = 400, bh = 110;
+  const c1 = R(0) ? R(0).off : live(0) ? NG.pos - .5 : null, c2 = R(1) ? R(1).off : live(1) ? NG.pos - .5 : null;
+  const x1 = c1 === null ? null : bx + bw*clamp(1/3 + c1*.55, .05, .9), x2 = c2 === null ? null : bx + bw*clamp(2/3 + c2*.55, (x1 - bx)/bw + .03, .97);
+  const showBlock = NG.step < 2 && !NG.done;
+  if (showBlock) {
+    ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(bx + bw/2, by + bh + 14, bw/2 + 10, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = INK; ctx.lineWidth = 5; rr(ctx, bx, by, bw, bh, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(220,210,190,.9)'; for (let i=0; i<60; i++) { ctx.beginPath(); ctx.ellipse(bx + 12 + (i*41 % (bw - 24)), by + 12 + (i*23 % (bh - 24)), 6, 3, i, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(95,194,74,.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);   // where the cuts should go
+    for (const t of [1/3, 2/3]) { if (t > 1/2 && NG.step === 0) continue; const gx = bx + bw*t; ctx.beginPath(); ctx.moveTo(gx, by - 20); ctx.lineTo(gx, by + bh + 20); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.strokeStyle = INK; ctx.lineWidth = 4;
+    for (const x of [R(0) ? x1 : null, R(1) ? x2 : null]) if (x) { ctx.beginPath(); ctx.moveTo(x, by - 8); ctx.lineTo(x, by + bh + 8); ctx.stroke(); }
+    const kx = live(0) ? x1 : live(1) ? x2 : null;   // the knife
+    if (kx) { ctx.fillStyle = '#e6edf2'; ctx.strokeStyle = INK; ctx.lineWidth = 3; rr(ctx, kx - 5, by - 90, 10, 70, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#7a4a34'; rr(ctx, kx - 7, by - 130, 14, 42, 5); ctx.fill(); ctx.stroke(); }
+    return;
+  }
+  // the microwave: a box with a window, a dial and a face
+  const mx = 340, my = 220, mw = 600, mh = 260, hum = NG.done && NG.doneT < 1.3, dinged = NG.done && NG.doneT >= 1.3;
+  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(mx + mw/2, my + mh + 16, mw/2, 18, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#bfe6a0'; ctx.strokeStyle = INK; ctx.lineWidth = 6; rr(ctx, mx, my, mw, mh, 30); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = hum ? '#fff1a8' : '#3a4a52'; rr(ctx, mx + 30, my + 30, 380, mh - 60, 18); ctx.fill(); ctx.stroke();
+  // the three portions on a plate inside (as wide as you cut them)
+  const pieces = x1 && x2 ? [x1 - bx, x2 - x1, bx + bw - x2].map(w => w/bw) : [1/3, 1/3, 1/3];
+  const px0 = mx + 70; let px = px0;
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(mx + 220, my + mh - 60, 160, 22, 0, 0, 7); ctx.fill(); ctx.stroke();
+  for (const w of pieces) { const pw = w*300; ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = INK; ctx.lineWidth = 3; rr(ctx, px, my + mh - 110, pw - 8, 50, 10); ctx.fill(); ctx.stroke(); px += pw; }
+  // the dial: its needle follows the meter while you set it
+  const t = R(2) ? R(2).off : live(2) ? NG.pos - .5 : 0, dx = mx + mw - 95, dy = my + 90;
+  ctx.fillStyle = '#fff6e4'; ctx.beginPath(); ctx.arc(dx, dy, 52, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(95,194,74,.5)'; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.arc(dx, dy, 48, -Math.PI/2 - .25, -Math.PI/2 + .25); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + Math.sin(t*3)*44, dy - Math.cos(t*3)*44); ctx.stroke();
+  txt('🧊', dx - 58, dy - 46, 18, '#fff', 'center', 0, 900); txt('🔥', dx + 58, dy - 46, 18, '#fff', 'center', 0, 900);
+  ctx.fillStyle = '#ffb7c9'; ctx.strokeStyle = INK; ctx.lineWidth = 3; rr(ctx, dx - 40, my + mh - 70, 80, 34, 12); ctx.fill(); ctx.stroke(); txt('START', dx, my + mh - 53, 14, '#3a2b24', 'center', 0, 900);
+  kawaiiFace(dx, my + 175, .9, !NG.done || hum ? 0 : NG.score >= 70 && Math.abs(t) <= .12 ? 1 : -1);
+  if (hum) txt('mmmmmm...', mx + 220, my + 70, 26, '#3a2b24', 'center', 0, 900);
+  if (dinged) {
+    txt('DING!', mx + 220, my + 70, 40, '#ffe066', 'center', 6, 900);
+    for (let k=0; k<6; k++) {
+      const sx = px0 + 40 + k*50, sy = my + mh - 130 - ((NG.t*50 + k*17) % 70);
+      if (t < -.12) txt('❄', sx, sy, 18, '#bfe6ff', 'center', 0, 900);
+      else if (t > .12) { ctx.fillStyle = 'rgba(60,60,60,.7)'; ctx.beginPath(); ctx.arc(sx, sy, 12, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(sx + Math.sin(NG.t*4 + k)*6, sy, 8, 0, 7); ctx.fill(); }
+    }
+    txt(t < -.12 ? 'still cold!' : t > .12 ? 'on fire!' : 'piping hot!', mx + mw/2, my + mh + 50, 26, Math.abs(t) <= .12 ? '#d6ffb8' : '#ffd2c8', 'center', 4, 900);
+  }
+}
+function drawNigiri(){
+  const NG = G.nigiri; if (!NG) return;
+  base(); ctx.fillStyle = '#20160f'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
+  const M = MG(); M.scene(NG);
+  if (NG.done) {
+    const sc = Math.round(NG.score), wait = NG.kind && NG.kind !== 'nigiri' && NG.doneT < 1.3;
+    if (!wait) {
+      txt(sc >= 99 ? M.perfect : `${sc}% ${M.unit}`, W/2, 120, 64, sc >= 99 ? '#ffe066' : '#fff3dc', 'center', 8, 900);
+      txt((sc < 99 && M.line && M.line(NG)) || M.lines[sc >= 99 ? 0 : sc >= 80 ? 1 : sc >= 50 ? 2 : 3], W/2, 172, 22, '#fff3dc', 'center', 4, 800);
+    }
     const tp = ngPlayer(); if (tp && !NG.final) txt(`P${tp.slot + 1} ${tp.col.n}`, W/2, 36, 22, tp.col.c, 'center', 5, 900);
     if (NG.final) {   // everyone's score, and what it earns
       panel(W/2 - 300, 230, 600, 70 + NG.scores.length*44);
@@ -1554,9 +1689,9 @@ function drawNigiri(){
     return;
   }
   // the meter for this step
-  const S = NIGIRI_STEPS[NG.step];
-  const tp = ngPlayer(); if (tp) txt(`P${tp.slot + 1} ${tp.col.n}'s turn${tp.input.type === 'bot' ? ' (CPU)' : ''}`, W/2, 32, 22, tp.col.c, 'center', 5, 900);
-  txt(`${NG.step + 1}/4  ${S.name}`, W/2, 80, 44, '#ffe7a0', 'center', 6, 900);
+  const S = M.steps[NG.step], n = M.steps.length;
+  const tp = ngPlayer(); if (tp) txt(`${M.icon} ${M.name}   ·   P${tp.slot + 1} ${tp.col.n}'s turn${tp.input.type === 'bot' ? ' (CPU)' : ''}`, W/2, 32, 22, tp.col.c, 'center', 5, 900);
+  txt(`${NG.step + 1}/${n}  ${S.name}`, W/2, 80, 44, '#ffe7a0', 'center', 6, 900);
   txt(`${S.tip}. Press A when the needle is in the green.`, W/2, 120, 18, '#fff3dc', 'center', 4, 700);
   const mx = W/2 - 300, my = 170, mw = 600, mh = 34;
   ctx.fillStyle = '#fff6e4'; ctx.strokeStyle = INK; ctx.lineWidth = 4; rr(ctx, mx, my, mw, mh, 17); ctx.fill(); ctx.stroke();
@@ -1564,7 +1699,7 @@ function drawNigiri(){
   ctx.fillStyle = '#ffe27a'; rr(ctx, mx + mw*(.5 - S.zone), my + 4, mw*S.zone*2, mh - 8, 8); ctx.fill();
   ctx.fillStyle = '#7fcf86'; rr(ctx, mx + mw*(.5 - S.zone*.25), my + 4, mw*S.zone*.5, mh - 8, 6); ctx.fill();
   const nx = mx + mw*NG.pos; ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(nx, my - 6); ctx.lineTo(nx - 10, my - 20); ctx.lineTo(nx + 10, my - 20); ctx.closePath(); ctx.fill(); ctx.fillRect(nx - 2.5, my - 6, 5, mh + 12);
-  NIGIRI_STEPS.forEach((s, i) => { const done = i < NG.step; txt(`${done ? (NG.res[i].pts >= 100 ? '★' : '✓') : '○'} ${s.name}`, 230 + i*230, 640, 15, done ? '#ffe066' : 'rgba(255,243,220,.6)', 'center', 0, 900); });
+  M.steps.forEach((s, i) => { const done = i < NG.step; txt(`${done ? (NG.res[i].pts >= 100 ? '★' : '✓') : '○'} ${s.name}`, W/2 + (i - (n - 1)/2)*250, 656, 15, done ? '#ffe066' : 'rgba(255,243,220,.6)', 'center', 0, 900); });
 }
 
 
@@ -1589,6 +1724,7 @@ function genMap(seed){
     }
   }
   const list = Object.values(at), pickT = () => { const x = R(); return x < .58 ? 'field' : x < .76 ? 'event' : x < .9 ? 'game' : 'shop'; };
+  const kinds = Object.keys(MINI);
   for (const n of list) n.type = n.row <= 1 ? 'field' : n.row === rows - 2 ? (R() < .5 ? 'shop' : 'event') : pickT();
   for (let r=0; r<rows - 1; r++) {   // at most one shop in a column, so shops stay special
     const shops = list.filter(n => n.row === r && n.type === 'shop'); shops.slice(1).forEach(n => n.type = R() < .5 ? 'event' : 'field');
@@ -1596,6 +1732,7 @@ function genMap(seed){
   const mid = list.filter(n => n.row >= 3 && n.row <= 6);
   if (!list.some(n => n.type === 'shop' && n.row < rows - 2) && mid.length) mid[Math.floor(R()*mid.length)].type = 'shop';
   if (!list.some(n => n.type === 'game') && mid.length) mid.filter(n => n.type !== 'shop')[0].type = 'game';
+  for (const n of list) if (n.type === 'game') n.mg = kinds[Math.floor(R()*kinds.length)];
   list.push({row:rows - 1, col:1.5, key:'boss', type:'boss'});
   return {nodes:list, edges:[...edges].map(e => e.split('>').map(k => k === 'boss' ? 'boss' : +k))};
 }
@@ -1622,7 +1759,7 @@ function mapChoose(){
   tone(523, .1, 'triangle', .08); tone(784, .14, 'triangle', .08, null, .08);
   if (n.type === 'field' || n.type === 'boss') beginRound();
   else if (n.type === 'shop') { RUN.shop = true; beginRound(); }
-  else if (n.type === 'game') openNigiri();
+  else if (n.type === 'game') openNigiri(n.mg || 'nigiri');
   else openEvent();
 }
 function updateMap(dt){
@@ -1650,16 +1787,16 @@ function drawMap(){
     ctx.globalAlpha = on || here || done || n.type === 'boss' ? 1 : .55;
     ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.fill();
     ctx.fillStyle = done ? '#ffd84a' : T.col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    txt(T.icon, x, y + 1, n.type === 'boss' ? 34 : 24, '#fff', 'center', 0, 900);
+    txt(n.mg ? MINI[n.mg].icon : T.icon, x, y + 1, n.type === 'boss' ? 34 : 24, '#fff', 'center', 0, 900);
     if (on) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 9 + Math.sin(G.t*5)*2, 0, 7); ctx.stroke(); }
     if (here) txt('you', x, y - r - 14, 13, '#3a2b24', 'center', 0, 900);
     ctx.globalAlpha = 1;
   }
   if (sel) {   // what the chosen node is
-    const T = NODE[sel.type]; panel(W/2 - 260, H - 116, 520, 58);
-    txt(`${T.icon} ${T.name}`, W/2, H - 98, 20, '#ffe7a0', 'center', 0, 900); txt(T.desc, W/2, H - 74, 14, '#fff3dc', 'center', 0, 700);
+    const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg]; panel(W/2 - 260, H - 116, 520, 58);
+    txt(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, W/2, H - 98, 20, '#ffe7a0', 'center', 0, 900); txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, W/2, H - 74, 14, '#fff3dc', 'center', 0, 700);
   }
-  txt('🌾 field   🛒 shop   🍣 mini game   ❓ event   🐗 boss', W/2, H - 22, 15, 'rgba(255,243,220,.7)', 'center', 0, 800);
+  txt('🌾 field   🛒 shop   🍣 🍚 ♨️ mini games   ❓ event   🐗 boss', W/2, H - 22, 15, 'rgba(255,243,220,.7)', 'center', 0, 800);
 }
 
 // ---- events: two deals (a good thing with a catch) or walk away. Each player decides for themselves ----
@@ -2040,7 +2177,7 @@ function drawRunTrack(cx, cy, small = false){
     const rad = (boss ? 11 : 8)*(small ? .75 : 1)*(now ? 1.2 + Math.sin(G.t*6)*.08 : 1);
     ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, cy, rad + 2.5, 0, 7); ctx.fill();
     ctx.fillStyle = now ? '#fff' : n ? T.col : boss ? '#ff9a8a' : '#5a4636'; ctx.beginPath(); ctx.arc(x, cy, rad, 0, 7); ctx.fill();
-    if (T) txt(T.icon, x, cy + 1, small ? 9 : 12, '#fff', 'center', 0, 900);
+    if (T) txt(n && n.mg ? MINI[n.mg].icon : T.icon, x, cy + 1, small ? 9 : 12, '#fff', 'center', 0, 900);
   }
   if (loop) txt(`loop ${loop + 1}`, x0 + gap*RUN_BOSS - (small ? 6 : 0), cy, small ? 11 : 13, '#ffd2c8', 'left', 3, 900);
 }
