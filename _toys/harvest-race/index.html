@@ -1340,7 +1340,7 @@ function updateWaves(dt){
   // pests sneaking through tall rice make it rustle
   for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && Math.hypot(f.vx, f.vy) > 10) rustleAt(f.x, f.y, 20, .25);
 }
-const foeHidden = f => isEndless() && !f.big && f.kind !== 'boar' && f.spawnT <= 0 && f.z < 10 && !(f.daze > 0) && !(f.hitT > 0) && tallNear(f.x, f.y, 16);
+const foeHidden = f => !PESTSHEET && isEndless() && !f.big && f.kind !== 'boar' && f.spawnT <= 0 && f.z < 10 && !(f.daze > 0) && !(f.hitT > 0) && tallNear(f.x, f.y, 16);
 function drawNests(){
   if (!G.nests || !G.nests.length) return;
   base();
@@ -4676,10 +4676,65 @@ addEventListener('pointermove', wake);
 
 // ---- loop + test hook ---------------------------------------------------------------
 let last = performance.now();
+// ---- ?pests: a contact sheet of the pests (the real drawings, animated) and ideas for new ones ----
+const PESTSHEET = /[?&]pests\b/.test(location.search);
+const PEST_IDEAS = [
+  ['🐌', 'Golden apple snail', 'Lays pink egg clumps on the stalks. Bonk the eggs or they hatch.', 'Riverside'],
+  ['🦗', 'Locust swarm', 'A cloud of tiny ones. One spin hits a lot; they hop away together.', 'Late fields'],
+  ['🪲', 'Stink bug', 'Bonk it and it leaves a stink cloud. Walk in it and you get dizzy.', 'Village'],
+  ['🐀', 'Field rat', 'A big mouse that runs for your basket and steals fruit.', 'Village'],
+  ['🕳️', 'Mole', 'Only a moving mound. Throw when it pops up for air.', 'Home paddy'],
+  ['🦩', 'Heron', 'Wades in the water and stabs at the edge. Only reachable from a bridge.', 'Riverside'],
+  ['🐛', 'Armyworm', 'Eats a line through the rice. Hit the head; the tail splits off.', 'Late fields'],
+  ['🦟', 'Planthopper', 'Teleport-hops and leaves a circle of wilted rice.', 'Moonlit'],
+  ['🦝', 'Tanuki', 'Disguised as a sheaf. Walk close and it pops out and runs.', 'Village'],
+  ['🦗', 'Mantis', 'Parries a swing it can see coming. Hit it while it eats.', 'Boss helper'],
+  ['🎃', 'Rogue scarecrow', 'Boss: stands still, throws crows at you. Knock its hat off 3 times.', 'Boss'],
+  ['🐸', 'Giant toad', 'Boss: swallows a player for 3 s (friends bonk it to free them).', 'Boss'],
+];
+function drawPestSheet(dt){
+  G.t += dt;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#120e0b'; ctx.fillRect(0, 0, cv.width, cv.height);
+  OX = OX0; OY = OY0; SC = S*DPR; base();
+  txt('PADDY PANIC · pest contact sheet', 30, 34, 28, '#fff3dc', 'left', 0, 900);
+  txt('Top: the 8 in the game now (drawn by code, animated live). Bottom: 12 ideas for new ones.', 30, 62, 15, 'rgba(255,243,220,.65)', 'left', 0, 700);
+  const kinds = Object.keys(FOE), cw = 152;
+  const S0 = SC, X0s = OX0, Y0s = OY0;
+  kinds.forEach((kind, i) => {
+    const cx = 30 + i*cw + cw/2, cy = 186;
+    ctx.fillStyle = 'rgba(255,250,240,.07)'; rr(ctx, cx - cw/2 + 4, 84, cw - 8, 206, 16); ctx.fill();
+    const bs = kind === 'boar' ? .55 : 1, shown = [{big:false, dx:kind === 'boar' ? -30 : -26, s:kind === 'boar' ? 1.05 : 1.7}, {big:true, dx:kind === 'boar' ? 40 : 38, s:bs}];
+    for (const v of shown) {
+      const f = {kind, big:v.big, x:0, y:0, z:0, vx:0, vy:0, face:1, walk:G.t*2.2 + i, spawnT:0, flash:0, hitT:0,
+        state:kind === 'sparrow' ? 'land' : kind === 'crow' ? 'rest' : kind === 'frog' ? 'sit' : 'walk', t:1, hp:1, daze:(Math.floor(G.t/2.5) % 2 && v.big) ? 2 : 0};
+      SC = S0*v.s; OX = X0s + (cx + v.dx)*S0; OY = Y0s + cy*S0;
+      drawFoe(f);
+    }
+    SC = S0; OX = X0s; OY = Y0s; base();
+    txt(kind[0].toUpperCase() + kind.slice(1), cx, 222, 18, '#ffe7a0', 'center', 0, 900);
+    wrapTxt(PEST_INFO[kind] || '', cx, 244, cw - 22, 10, 'rgba(255,243,220,.72)');
+  });
+  txt('each pest: small + BIG (the big one blinks dazed)', 30 + 4*cw, 304, 12, 'rgba(255,243,220,.45)', 'center', 0, 700);
+  const pw = 300, ph = 118;
+  PEST_IDEAS.forEach(([icon, name, rule, where], i) => {
+    const x = 30 + (i % 4)*(pw + 10), y = 320 + Math.floor(i/4)*(ph + 10);
+    ctx.fillStyle = 'rgba(255,250,240,.09)'; rr(ctx, x, y, pw, ph, 16); ctx.fill();
+    txt(icon, x + 36, y + 46, 40, '#fff', 'center', 0, 900);
+    txt(`${i + 9}. ${name}`, x + 68, y + 28, 17, '#fff3dc', 'left', 0, 900);
+    txt(where, x + pw - 14, y + ph - 14, 11, '#ffd84a', 'right', 0, 800);
+    ctx.save(); ctx.textAlign = 'left';
+    const words = rule.split(' '); let line = '', yy = y + 56;
+    ctx.font = `700 12px ${FONT}`;
+    for (const w of words) { const t2 = line ? line + ' ' + w : w; if (ctx.measureText(t2).width > pw - 84 && line) { txt(line, x + 68, yy, 12, 'rgba(255,243,220,.75)', 'left', 0, 700); line = w; yy += 17; } else line = t2; }
+    if (line) txt(line, x + 68, yy, 12, 'rgba(255,243,220,.75)', 'left', 0, 700);
+    ctx.restore();
+  });
+}
 function frame(now){
   requestAnimationFrame(frame);
   if (cv.width !== Math.round(innerWidth*Math.min(2, devicePixelRatio || 1))) resize();
   const raw = (now - last)/1000, dt = Math.min(1/30, raw); last = now;
+  if (PESTSHEET) { drawPestSheet(dt); return; }
   idleT += dt; if (idleT > 3) document.body.classList.add('idle');
   if (!G.manual) update(dt);
   dbgTick(raw);
