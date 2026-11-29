@@ -40,7 +40,7 @@ const SKID = 5200;           // px/s² when you reverse at speed (skid + dust)
 const LEAN = .22;            // how far the body tips into a change of speed
 const PLAYER_SCALE = 1.1;    // how big the rice-ball farmers are drawn (1 = the original size)
 const PLAYER_SPEED = 0.8;    // multiplies every walking speed (0.8 = 20% slower than the original)
-const CHARGE_SLOW = 0.55;    // speed multiplier while winding up a throw
+const CHARGE_SLOW = 0.15;    // speed multiplier while winding up a throw: you all but stop, so the stick just aims (360°)
 const SLASH_R = 54, SLASH_CD = 0.18;   // the spin (3rd tap) waits 0.4 s
 const HOLD_MIN = 0.18, CHARGE_T = 0.75;     // hold longer than HOLD_MIN = throw
 const THROW_MIN = 170, THROW_MAX = 600, BOOM_SPEED = 640, BOOM_R = 24;
@@ -785,6 +785,7 @@ try { RUN_BEST = +localStorage.getItem('harvestEndlessBest') || 0; } catch(e) {}
 const isEndless = () => ADV && advIdx === ENDLESS;
 const ALV = () => {
   if (advIdx !== ENDLESS) return ADV_LEVELS[advIdx];
+  if (RUN.shop) return SHOP_LEVEL;
   const key = RUN.seed + ':' + RUN.n;
   if (!GEN || GEN.key !== key) {
     GEN = {key, ...genField(RUN.seed + RUN.n*7919, runDiff(RUN.n), runMod(RUN.n), 1.9, runForm(RUN.n))}; GEN.par += 6*(runWaves(RUN.n) - 1);
@@ -987,7 +988,7 @@ function paintAdv(rnd){
   const g = MAP.grid, at = (r, c) => (g[r] && g[r][c]) || '.';
   const isBridge = (r, c) => at(r, c) === '#' && ((at(r, c-1) === '.' && at(r, c+1) === '.') || (at(r-1, c) === '.' && at(r+1, c) === '.'));
   const land = (r, c) => at(r, c) !== '.' && !isBridge(r, c);
-  const R0 = 13;
+  const R0 = 13, SHOPF = isEndless() && RUN.shop;
   const corners = (r, c, e = 0) => [
     !land(r-1, c) && !land(r, c-1) ? R0 + e : e, !land(r-1, c) && !land(r, c+1) ? R0 + e : e,
     !land(r+1, c) && !land(r, c+1) ? R0 + e : e, !land(r+1, c) && !land(r, c-1) ? R0 + e : e];
@@ -1017,8 +1018,13 @@ function paintAdv(rnd){
   for (let r=0; r<18; r++) for (let c=0; c<32; c++) {
     if (!land(r, c)) continue;
     const t = g[r][c], x = c*TILE, y = r*TILE, cr = corners(r, c);
-    const top = t === 'R' ? '#d9b27a' : t === 'M' ? '#8a5638' : t === 'T' || t === 'H' ? '#bfe3a0' : '#f6e7c6';
+    const top = t === 'R' ? '#d9b27a' : t === 'M' ? '#8a5638' : t === 'T' || t === 'H' ? '#bfe3a0' : SHOPF ? '#f0c590' : '#f6e7c6';
     bg.fillStyle = top; rr(bg, x, y, TILE, TILE, cr); bg.fill();
+    if (SHOPF) {   // the shop: warm wooden floorboards with a little rug
+      bg.strokeStyle = 'rgba(150,95,50,.45)'; bg.lineWidth = 2; for (let k=1; k<4; k++) { bg.beginPath(); bg.moveTo(x, y + k*10); bg.lineTo(x + TILE, y + k*10); bg.stroke(); }
+      bg.beginPath(); bg.moveTo(x + ((r*17) % 4)*10 + 5, y); bg.lineTo(x + ((r*17) % 4)*10 + 5, y + TILE); bg.stroke();
+      continue;
+    }
     if (t === 'R') {   // polka-dot paddy soil (mostly hidden under the rice)
       bg.fillStyle = 'rgba(255,240,210,.45)';
       for (let k=0; k<4; k++) { bg.beginPath(); bg.arc(x + 6 + ((k % 2)*20) + rnd()*6, y + 6 + (k > 1 ? 20 : 0) + rnd()*6, 2.4, 0, 7); bg.fill(); }
@@ -1105,10 +1111,11 @@ const STATS = [
   {k:'pow',  name:'Power', icon:'💥', col:'#ff7b6b', what:'bigger daze bubble, dazes last longer; 3+ hits bosses twice'},
   {k:'rate', name:'Rate',  icon:'⚡', col:'#c49aff', what:'faster swings, quicker charge, the sickle flies back faster'},
   {k:'luck', name:'Luck',  icon:'🍀', col:'#6fd36a', what:'fruit worth more, longer chains, more power-ups and golden rice'},
+  {k:'mag',  name:'Magnet', icon:'🧲', col:'#ff9f5a', what:'fruit and rice fly to you from further away'},
 ];
 const STAT = Object.fromEntries(STATS.map(s => [s.k, s]));
 const RUN_BOSS = 10;   // the boss field; after it the run loops, harder, with a boss every 10
-const newRunStats = () => ({spd:0, rng:0, pow:0, rate:0, luck:0});
+const newRunStats = () => ({spd:0, rng:0, pow:0, rate:0, luck:0, mag:0});
 // this player's pips in a stat (0 outside a run)
 function sk(p, k){
   if (!p || !isEndless() || !RUN.stats) return 0;
@@ -1117,22 +1124,22 @@ function sk(p, k){
 const teamLuck = () => Math.max(0, ...G.players.map(p => sk(p, 'luck')));
 // the golden cards: big, and a few with a catch
 const BIG_CARDS = [
-  {name:'Zoomies',      add:{spd:3, pow:-1}},
-  {name:'Long arms',    add:{rng:3, luck:-1}},
-  {name:'Heavy hitter', add:{pow:3, spd:-1}},
-  {name:'Glass sickle', add:{rate:3, rng:-1}},
-  {name:'Four-leaf',    add:{luck:3, rate:-1}},
-  {name:'All-rounder',  add:{spd:1, rng:1, pow:1, rate:1, luck:1}},
-  {name:'Double speed', add:{spd:2}}, {name:'Double range', add:{rng:2}}, {name:'Double power', add:{pow:2}},
-  {name:'Double rate',  add:{rate:2}}, {name:'Double luck', add:{luck:2}},
-  {name:'Fast hands',   add:{rate:1, spd:1}}, {name:'Big swing', add:{rng:1, pow:1}},
+  {t:'trade', name:'Zoomies', add:{spd:3, pow:-1}}, {t:'trade', name:'Long arms', add:{rng:3, luck:-1}}, {t:'trade', name:'Heavy hitter', add:{pow:3, spd:-1}},
+  {t:'trade', name:'Glass sickle', add:{rate:3, rng:-1}}, {t:'trade', name:'Four-leaf', add:{luck:3, rate:-1}}, {t:'trade', name:'Black hole', add:{mag:3, spd:-1}},
+  {t:'mix', name:'All-rounder', add:{spd:1, rng:1, pow:1, rate:1, luck:1, mag:1}}, {t:'mix', name:'Fast hands', add:{rate:1, spd:1}},
+  {t:'mix', name:'Big swing', add:{rng:1, pow:1}}, {t:'mix', name:'Fruit bat', add:{luck:1, mag:1}},
+  ...STATS.map(st => ({t:'double', name:'Double ' + st.name.toLowerCase(), add:{[st.k]:2}})),
 ];
+// rarity: most cards are common; some are RARE (+25%) or LEGENDARY (+50%). Golden picks roll better odds
+const RARITY = {common:{x:1}, rare:{x:1.25, name:'RARE', col:'#3d9bff'}, legend:{x:1.5, name:'LEGENDARY', col:'#b45cff'}};
+function rollRarity(R, big){ const r = R(); return r < (big ? .12 : .05) ? 'legend' : r < (big ? .4 : .2) ? 'rare' : 'common'; }
+function withRarity(c, rar){ const x = RARITY[rar].x; return {...c, rar, add:Object.fromEntries(Object.entries(c.add).map(([k, v]) => [k, v > 0 ? Math.round(v*x*10)/10 : v]))}; }
 function cardsFor(R, big){
   const shuffle = a => { for (let i=a.length - 1; i>0; i--) { const j = Math.floor(R()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  if (!big) return shuffle(STATS.map(s => s.k)).slice(0, 3).map(k => ({name:STAT[k].name, add:{[k]:1}}));
-  // a golden pick: always one trade-off, one double, one mixed
-  const trade = shuffle(BIG_CARDS.slice(0, 5)), dbl = shuffle(BIG_CARDS.slice(6, 11)), mix = shuffle([BIG_CARDS[5], ...BIG_CARDS.slice(11)]);
-  return shuffle([trade[0], dbl[0], mix[0]]);
+  let cards;
+  if (!big) cards = shuffle(STATS.map(st => st.k)).slice(0, 3).map(k => ({name:STAT[k].name, add:{[k]:1}}));
+  else { const of = t => shuffle(BIG_CARDS.filter(c => c.t === t)); cards = shuffle([of('trade')[0], of('double')[0], of('mix')[0]]); }
+  return cards.map(c => withRarity(c, rollRarity(R, big)));
 }
 function openPick(){
   const n = RUN.n, big = n % 3 === 0 || n % RUN_BOSS === 0, R = seeded(RUN.seed + n*1013);
@@ -1177,7 +1184,8 @@ function updatePick(dt){
     }
   }
   if (P.doneT >= 0 && (P.doneT += dt) > .9) {
-    if (P.kind !== 'shop' && shopDue(RUN.n)) { openShop(); return; }
+    if (RUN.n % RUN_BOSS === 5 && !RUN.shopDone) { RUN.shop = true; G.pick = null; GEN = null; beginRound(); return; }   // the shop field
+    RUN.shopDone = false;
     RUN.n++; GEN = null; G.pick = null;
     tone(523, .1, 'triangle', .08); tone(784, .14, 'triangle', .08, null, .08);
     beginRound();
@@ -1200,8 +1208,37 @@ function statRow(s, x, y, size = 15, gap = 52, center = false){
   STATS.forEach((st, i) => {
     const v = s ? s[st.k] || 0 : 0, cx = x0 + i*gap;
     txt(st.icon, cx - size*.55, y, size, '#fff', 'center', 0, 700);
-    txt(v > 0 ? '+' + v : String(v), cx + size*.45, y, size, v > 0 ? st.col : v < 0 ? '#ff8a7a' : 'rgba(255,255,255,.45)', 'left', 0, 900);
+    const vv = Math.round(v*10)/10;
+    txt(vv > 0 ? '+' + vv : String(vv), cx + size*.45, y, size, v > 0 ? st.col : v < 0 ? '#ff8a7a' : 'rgba(255,255,255,.45)', 'left', 0, 900);
   });
+}
+function drawCardFace(c, b, o){
+  const {gold, sel, picked, rows, col, colD, showA} = o, main = Object.keys(c.add)[0];
+      ctx.fillStyle = gold ? (sel || picked ? '#fff4c8' : '#f6e6b0') : sel || picked ? '#fff6dc' : 'rgba(255,250,240,.9)'; rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.fill();
+      ctx.strokeStyle = picked ? col : sel ? (gold ? '#e0a400' : col) : gold ? 'rgba(176,125,16,.6)' : 'rgba(58,43,36,.35)'; ctx.lineWidth = sel || picked ? 6 : 2;
+      rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
+      if (c.rar && c.rar !== 'common') {   // rare / legendary: a coloured glow, a ribbon and a shimmer
+        const RY = RARITY[c.rar];
+        ctx.save(); ctx.shadowColor = RY.col; ctx.shadowBlur = 18 + Math.sin(G.t*5)*6; ctx.strokeStyle = RY.col; ctx.lineWidth = 4; rr(ctx, b.x + 3, b.y + 3, b.w - 6, b.h - 6, 15); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = RY.col; rr(ctx, b.x + b.w/2 - 52, b.y - 11, 104, 22, 11); ctx.fill();
+        txt(RY.name, b.x + b.w/2, b.y, 12, '#fff', 'center', 0, 900);
+        if (c.rar === 'legend') { const sx = b.x + ((G.t*160) % (b.w + 60)) - 30; ctx.save(); rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(sx, b.y); ctx.lineTo(sx + 26, b.y); ctx.lineTo(sx - 14, b.y + b.h); ctx.lineTo(sx - 40, b.y + b.h); ctx.fill(); ctx.restore(); }
+      }
+      const adds = Object.entries(c.add);
+      if (rows) {   // a row: icon on the left, name and changes on the right
+        txt(STAT[main].icon, b.x + 38, b.y + b.h/2, 34, '#3a2b24', 'center', 0, 900);
+        txt(c.name, b.x + 74, b.y + 30, 20, '#3a2b24', 'left', 0, 900);
+        adds.forEach(([k, v], q) => txt(`${STAT[k].icon}${v > 0 ? '+' : ''}${v}`, b.x + 74 + q*64, b.y + 64, 16, v > 0 ? '#2f7a2a' : '#c4473b', 'left', 0, 900));
+      } else {
+        txt(adds.length > 2 ? '🌟' : STAT[main].icon, b.x + b.w/2, b.y + 62, 54, '#3a2b24', 'center', 0, 900);
+        txt(c.name, b.x + b.w/2, b.y + 128, b.w < 200 ? 20 : 24, '#3a2b24', 'center', 0, 900);
+        const lines = adds.length > 2 ? [['all', adds[0][1]]] : adds;
+        if (adds.length === 1 && c.name === STAT[main].name) txt(`+${adds[0][1]}`, b.x + b.w/2, b.y + 172, 40, '#2f7a2a', 'center', 0, 900);   // a plain stat card: just the big +1
+        else lines.forEach(([k, v], q) => txt(k === 'all' ? `Every stat +${v}` : `${STAT[k].name} ${v > 0 ? '+' : ''}${v}`, b.x + b.w/2, b.y + 168 + q*30, b.w < 200 ? 20 : 23, v > 0 ? '#2f7a2a' : '#c4473b', 'center', 0, 900));
+        if (adds.length === 1) wrapTxt(STAT[main].what, b.x + b.w/2, b.y + 214, b.w - 26, 12, '#7a6650');
+      }
+      if (picked) txt('✓', b.x + b.w - 22, b.y + 22, 22, colD, 'center', 0, 900);
+      else if (showA) txt('A', b.x + b.w - 22, b.y + 22, 15, '#fff', 'center', 4, 900);
 }
 function drawPick(){
   const P = G.pick; if (!P) return;
@@ -1217,30 +1254,12 @@ function drawPick(){
     ctx.fillStyle = p.col.c; rr(ctx, r.x, r.y, r.w, 8, [20, 20, 0, 0]); ctx.fill();
     ctx.save(); ctx.translate(r.x + 36, r.y + 58); ctx.scale(.8, .8); drawRiceBody(p.col, 0, 0, false, l.locked >= 0, p.hat); ctx.restore();
     txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 34, 20, '#fff', 'left', 0, 900);
-    statRow(s, r.x + 80, r.y + 64, L.rows || L.n > 1 ? 13 : 15, L.rows ? Math.min(46, (r.w - 80)/5) : 52);
+    statRow(s, r.x + 80, r.y + 64, L.rows || L.n > 1 ? 13 : 15, L.rows ? Math.min(46, (r.w - 80)/6) : 48);
     l.cards.forEach((c, j) => {
       const b = L.card(i, j), sel = j === l.sel, picked = l.locked === j, dim = l.locked >= 0 && !picked;
       const lift = picked ? -6 - Math.max(0, .3 - l.lockT)*30 : sel && l.locked < 0 ? -8 - Math.sin(G.t*6)*3 : 0;
       ctx.save(); ctx.globalAlpha = dim ? .35 : 1; ctx.translate(0, lift);
-      const main = Object.keys(c.add)[0], gold = P.big;
-      ctx.fillStyle = gold ? (sel || picked ? '#fff4c8' : '#f6e6b0') : sel || picked ? '#fff6dc' : 'rgba(255,250,240,.9)'; rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.fill();
-      ctx.strokeStyle = picked ? p.col.c : sel ? (gold ? '#e0a400' : p.col.c) : gold ? 'rgba(176,125,16,.6)' : 'rgba(58,43,36,.35)'; ctx.lineWidth = sel || picked ? 6 : 2;
-      rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
-      const adds = Object.entries(c.add);
-      if (L.rows) {   // a row: icon on the left, name and changes on the right
-        txt(STAT[main].icon, b.x + 38, b.y + b.h/2, 34, '#3a2b24', 'center', 0, 900);
-        txt(c.name, b.x + 74, b.y + 30, 20, '#3a2b24', 'left', 0, 900);
-        adds.forEach(([k, v], q) => txt(`${STAT[k].icon}${v > 0 ? '+' : ''}${v}`, b.x + 74 + q*64, b.y + 64, 16, v > 0 ? '#2f7a2a' : '#c4473b', 'left', 0, 900));
-      } else {
-        txt(adds.length > 2 ? '🌟' : STAT[main].icon, b.x + b.w/2, b.y + 62, 54, '#3a2b24', 'center', 0, 900);
-        txt(c.name, b.x + b.w/2, b.y + 128, b.w < 200 ? 20 : 24, '#3a2b24', 'center', 0, 900);
-        const lines = adds.length > 2 ? [['all', 1]] : adds;
-        if (adds.length === 1 && c.name === STAT[main].name) txt(`+${adds[0][1]}`, b.x + b.w/2, b.y + 172, 40, '#2f7a2a', 'center', 0, 900);   // a plain stat card: just the big +1
-        else lines.forEach(([k, v], q) => txt(k === 'all' ? 'Every stat +1' : `${STAT[k].name} ${v > 0 ? '+' : ''}${v}`, b.x + b.w/2, b.y + 168 + q*30, b.w < 200 ? 20 : 23, v > 0 ? '#2f7a2a' : '#c4473b', 'center', 0, 900));
-        if (adds.length === 1) wrapTxt(STAT[main].what, b.x + b.w/2, b.y + 214, b.w - 26, 12, '#7a6650');
-      }
-      if (picked) txt('✓', b.x + b.w - 22, b.y + 22, 22, p.col.d, 'center', 0, 900);
-      else if (sel && l.locked < 0 && p.input.type !== 'bot') txt('A', b.x + b.w - 22, b.y + 22, 15, '#fff', 'center', 4, 900);
+      drawCardFace(c, b, {gold:P.big, sel, picked, rows:L.rows, col:p.col.c, colD:p.col.d, showA:sel && l.locked < 0 && p.input.type !== 'bot'});
       ctx.restore();
     });
     if (l.locked >= 0) txt('Ready!', r.x + r.w/2, r.y + r.h - 22, 18, p.col.c, 'center', 4, 900);
@@ -1250,17 +1269,176 @@ function drawPick(){
   if (P.doneT >= 0) txt(`Field ${RUN.n + 1}${(RUN.n + 1) % RUN_BOSS === 0 ? ': THE BOSS!' : ''}`, W/2, H - 24, 24, '#ffe7a0', 'center', 6, 900);
 }
 // the run so far: ten dots, the boss at the end
-function drawRunTrack(cx, cy, small = false){
-  const loop = Math.floor((RUN.n - 1)/RUN_BOSS), at = (RUN.n - 1) % RUN_BOSS, gap = small ? 20 : 30, x0 = cx - gap*(RUN_BOSS - 1)/2;
-  ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = small ? 2 : 3; ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x0 + gap*(RUN_BOSS - 1), cy); ctx.stroke();
-  for (let i=0; i<RUN_BOSS; i++) {
-    const x = x0 + i*gap, boss = i === RUN_BOSS - 1, done = i < at || (G.state === 'pick' && i === at), now = i === at && G.state !== 'pick';
-    const r = (boss ? 11 : (i + 1) % 3 === 0 ? 8 : 6)*(small ? .7 : 1);
-    ctx.fillStyle = done ? '#ffd84a' : now ? '#fff' : 'rgba(40,30,20,.85)'; ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill();
-    ctx.strokeStyle = (i + 1) % 3 === 0 && !boss ? '#ffd84a' : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
-    if (boss) txt('🐗', x, cy + 1, small ? 12 : 16, '#fff', 'center', 0, 900);
+// ---- hearts (Roguelite): 3 to start, a pest touch costs half (a big one a whole), soul hearts on top ----
+// Being hit costs you stars, not the run: you only faint at zero, a friend can revive you, and the run ends if everyone faints
+function starsFor(t, par, hits){ return clamp(3 - (t > par*1.6 ? 2 : t > par ? 1 : 0) - (hits === 0 ? 0 : hits <= 2 ? 1 : hits <= 4 ? 2 : 3), 0, 3); }
+function loadHearts(){
+  for (const p of G.players) {
+    p.down = false; p.reviveT = 0;
+    const h = isEndless() && RUN.hearts && RUN.hearts[p.slot];
+    p.maxHp = h ? h.max : 6; p.hp = h ? Math.max(h.hp, 2) : 6; p.soul = h ? h.soul : 0;
   }
-  if (loop) txt(`loop ${loop + 1}`, x0 + gap*RUN_BOSS - (small ? 4 : 0), cy, small ? 11 : 13, '#ffd2c8', 'left', 3, 900);
+}
+function saveHearts(){ RUN.hearts = RUN.hearts || {}; for (const p of G.players) RUN.hearts[p.slot] = {hp:p.down ? 2 : p.hp, max:p.maxHp, soul:p.soul}; }
+function hurt(p, n){
+  G.hits = (G.hits || 0) + 1;
+  if (!isEndless()) return;
+  const fromSoul = Math.min(p.soul, n); p.soul -= fromSoul; p.hp = Math.max(0, p.hp - (n - fromSoul));
+  addText(p.x + 18, p.y - 80, n > 1 ? '-♥' : '-½♥', '#ff8a9a', 20);
+  if (p.hp <= 0) faint(p);
+}
+function faint(p){
+  p.down = true; p.reviveT = 0; p.holding = p.charging = false; p.sack = null;
+  addText(p.x, p.y - 90, 'fainted!', '#ffd2c8', 24); tone(330, .4, 'triangle', .08, 160); rumble(p, 400, .8, .6);
+  if (G.players.every(q => q.down)) { G.fainted = true; setTimeout(() => { if (G.state === 'play') endRound(false); }, 900); }
+  else toast(`P${p.slot + 1} fainted! Stand next to them to revive`);
+}
+function updateRevive(dt){
+  for (const p of G.players) if (p.down) {
+    const helper = G.players.find(q => !q.down && dist(q, p) < 44);
+    p.reviveT = helper ? p.reviveT + dt : Math.max(0, p.reviveT - dt*.5);
+    if (p.reviveT >= 1.1) {
+      p.down = false; p.hp = 2; p.hurtCD = 2; p.reviveT = 0; helper.st.helps++;
+      addText(p.x, p.y - 90, 'back up!', '#d6ffb8', 24); confettiBurst(p.x, p.y - 40, 24); [0, 4, 7, 12].forEach((s, i) => tone(659*2**(s/12), .1, 'triangle', .08, null, i*.06));
+    }
+  }
+}
+function giveHeart(p, kind){
+  if (kind === 'soul') p.soul += 2; else p.hp = Math.min(p.maxHp, p.hp + (kind === 'red' ? 2 : 1));
+  addText(p.x, p.y - 80, kind === 'soul' ? '+soul ♥' : kind === 'red' ? '+♥' : '+½♥', kind === 'soul' ? '#b9d2ff' : '#ff9fb0', 20);
+  tone(880, .08, 'triangle', .08); tone(1320, .12, 'triangle', .07, null, .06); rumble(p, 80, .2, .4);
+}
+function drawHeart(x, y, s, fill, soul){
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const path = () => { ctx.beginPath(); ctx.moveTo(0, 6); ctx.bezierCurveTo(-11, -1, -8, -10, 0, -5); ctx.bezierCurveTo(8, -10, 11, -1, 0, 6); ctx.closePath(); };
+  path(); ctx.fillStyle = 'rgba(60,30,40,.55)'; ctx.fill();
+  if (fill > 0) { ctx.save(); path(); ctx.clip(); ctx.fillStyle = soul ? '#7fa8ff' : '#ff5a78'; ctx.fillRect(-12, -12, fill >= 1 ? 24 : 12, 24); ctx.restore(); }
+  path(); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.ellipse(-4, -4, 2, 1.3, -.6, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawHearts(p, x, y){
+  if (!isEndless() || p.maxHp === undefined) return;
+  const n = Math.ceil(p.maxHp/2), ns = Math.ceil(p.soul/2), w = (n + ns)*17 + 10;
+  ctx.fillStyle = 'rgba(40,26,16,.72)'; rr(ctx, x - 6, y - 10, Math.max(60, w), 20, 10); ctx.fill();
+  for (let i=0; i<n; i++) drawHeart(x + 6 + i*17, y, .9, clamp((p.hp - i*2)/2, 0, 1), false);
+  for (let i=0; i<ns; i++) drawHeart(x + 6 + (n + i)*17, y, .9, clamp((p.soul - i*2)/2, 0, 1), true);
+  if (p.down) txt('fainted', x + w + 4, y, 11, '#ffd2c8', 'left', 3, 900);
+}
+// ---- the dynamite keg: touch it, the fuse burns, then KABOOM: every small pest on the field pops, big ones get dazed ----
+function updateKegs(dt){
+  for (const k of G.kegs || []) {
+    k.t -= dt; if (Math.random() < dt*30) G.parts.push({x:k.x + 6, y:k.y, z:34, vx:rand(-40, 40), vy:rand(-30, 30), vz:rand(40, 120), life:0, max:.3, c:'#ffe066'});
+    if (k.t <= 0) {
+      k.dead = true; G.shake = 16; G.hitstop = Math.max(G.hitstop, .12); sfxThud(); noise(.5, 400, 120, .3, 1);
+      G.rings.push({x:k.x, y:k.y, r0:20, r1:900, life:0, max:.6, col:'#ffe7a0', w:14});
+      confettiBurst(k.x, k.y - 40, 70); addText(k.x, k.y - 80, 'KABOOM!', '#ffe7a0', 46);
+      for (const f of [...G.foes]) { if (f.spawnT > 0 || f.dead) continue; if (f.big || f.kind === 'boar') { f.daze = 3; if (f.kind === 'boar') { f.state = 'stun'; f.t = 3; } } else defeatFoe(f, k.by); }
+    }
+  }
+  if (G.kegs) G.kegs = G.kegs.filter(k => !k.dead);
+}
+function drawKeg(x, y, s){
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#c9804a'; ctx.strokeStyle = INK; ctx.lineWidth = 2; rr(ctx, -11, -14, 22, 26, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#8a5638'; ctx.fillRect(-11, -8, 22, 3); ctx.fillRect(-11, 5, 22, 3);
+  ctx.fillStyle = '#e2453c'; rr(ctx, -7, -3, 14, 7, 2); ctx.fill(); txt('TNT', 0, .5, 6, '#fff', 'center', 0, 900);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(5, -22, 9, -20); ctx.stroke();
+  ctx.restore();
+}
+function drawKegs(){
+  base();
+  for (const k of G.kegs || []) {
+    const shake = (1.5 - k.t)*3; drawKeg(k.x + rand(-shake, shake), k.y - 16, 1.4);
+    txt(String(Math.ceil(k.t)), k.x, k.y - 58, 20, '#ffd2c8', 'center', 4, 900);
+  }
+}
+// ---- the shop field (after field 5): a little market. Walk over a thing to buy it from the shared purse; walk out the gate ----
+const SHOP_LEVEL = {id:'shop', name:'The fruit stand', par:999, shop:true, world:0, num:0, map:[
+  '################',
+  '################',
+  '################',
+  '################',
+  '################',
+  '#######PP#######']};
+const SHOP_STOCK = [
+  {k:'stat', icon:'📈', name:'Stat +1', price:1500}, {k:'red', icon:'♥', name:'Heart', price:500}, {k:'soul', icon:'💙', name:'Soul heart', price:900},
+  {k:'max', icon:'💗', name:'Heart container', price:2200}, {k:'keg', icon:'🧨', name:'Keg, next field', price:700}, {k:'power', icon:'⚡', name:'Power-up, next field', price:800},
+];
+function buildShopRoom(){
+  const R = seeded(RUN.seed + RUN.n*733), up = 1 + .25*Math.floor((RUN.n - 1)/RUN_BOSS);
+  const stock = [...SHOP_STOCK]; for (let i=stock.length - 1; i>0; i--) { const j = Math.floor(R()*(i + 1)); [stock[i], stock[j]] = [stock[j], stock[i]]; }
+  const c0 = MAP.c0, r0 = MAP.r0, T = TILE;
+  G.shopRoom = {
+    items:stock.slice(0, 5).map((it, i) => ({...it, price:Math.round(it.price*up/100)*100, x:(c0 + 2 + i*3)*T + T/2, y:(r0 + 1)*T + T/2, sold:false, stat:STATS[Math.floor(R()*STATS.length)].k, nopeT:0})),
+    exit:{x:(c0 + 15)*T + T/2, y:(r0 + 3)*T + T/2}, wait:{x:(c0 + 4)*T, y:(r0 + 4)*T}};
+}
+function updateShopRoom(dt){
+  const S = G.shopRoom; if (!S) return;
+  for (const it of S.items) {
+    it.nopeT = Math.max(0, it.nopeT - dt); if (it.sold) continue;
+    for (const p of G.players) if (!p.down && dist(p, it) < 26) {
+      if ((RUN.bank || 0) < it.price) { if (!it.nopeT) { it.nopeT = 1.2; addText(it.x, it.y - 60, `need 🍒 ${it.price}`, '#ffd2c8', 16); tone(160, .1, 'square', .05); } break; }
+      RUN.bank -= it.price; it.sold = true;
+      if (it.k === 'stat') { RUN.stats[p.slot][it.stat] = (RUN.stats[p.slot][it.stat] || 0) + 1; addText(p.x, p.y - 80, `${STAT[it.stat].name} +1`, STAT[it.stat].col, 20); }
+      else if (it.k === 'red' || it.k === 'soul') giveHeart(p, it.k);
+      else if (it.k === 'max') { p.maxHp += 2; p.hp = Math.min(p.maxHp, p.hp + 2); addText(p.x, p.y - 80, '+♥ max', '#ff9fb0', 20); }
+      else if (it.k === 'keg') RUN.startKeg = 1;
+      else if (it.k === 'power') { RUN.startPow = RUN.startPow || {}; RUN.startPow[p.slot] = Object.keys(POWERS)[Math.floor(Math.random()*5)]; }
+      [0, 7, 12].forEach((s, i) => tone(988*2**(s/12), .1, 'triangle', .08, null, i*.05)); confettiBurst(it.x, it.y - 30, 20); rumble(p, 120, .4, .5);
+      break;
+    }
+  }
+  const humans = G.players.filter(q => q.input.type !== 'bot');
+  if (G.clock > 1 && G.players.some(p => !p.down && (humans.length ? p.input.type !== 'bot' : true) && dist(p, S.exit) < 34)) {
+    saveHearts(); RUN.shop = false; RUN.shopDone = true; RUN.n++; GEN = null; G.shopRoom = null;
+    tone(523, .1, 'triangle', .08); tone(784, .14, 'triangle', .08, null, .08); beginRound();
+  }
+}
+function drawShopRoom(){
+  const S = G.shopRoom; if (!S) return; base();
+  // an awning over the counter
+  const ax0 = S.items[0].x - 40, ax1 = S.items[S.items.length - 1].x + 40, ay = S.items[0].y - 46;
+  for (let i=0, n=Math.round((ax1 - ax0)/28); i<n; i++) { ctx.fillStyle = i % 2 ? '#fff6e4' : '#f48f8f'; ctx.beginPath(); ctx.moveTo(ax0 + i*28, ay); ctx.lineTo(ax0 + (i + 1)*28, ay); ctx.lineTo(ax0 + (i + 1)*28, ay + 14); ctx.arc(ax0 + i*28 + 14, ay + 14, 14, 0, Math.PI); ctx.closePath(); ctx.fill(); }
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.strokeRect(ax0, ay - 8, ax1 - ax0, 8); ctx.fillStyle = '#c98b5a'; ctx.fillRect(ax0, ay - 8, ax1 - ax0, 8);
+  for (const it of S.items) {
+    ctx.fillStyle = 'rgba(30,20,5,.25)'; ctx.beginPath(); ctx.ellipse(it.x, it.y + 12, 20, 6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e9b97f'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; rr(ctx, it.x - 18, it.y - 6, 36, 18, 6); ctx.fill(); ctx.stroke();
+    if (it.sold) { txt('SOLD', it.x, it.y - 20, 13, '#c4473b', 'center', 3, 900); continue; }
+    const by = it.y - 24 + Math.sin(G.t*3 + it.x)*3;
+    if (it.k === 'red' || it.k === 'soul' || it.k === 'max') drawHeart(it.x, by, 1.6, 1, it.k === 'soul');
+    else if (it.k === 'keg') drawKeg(it.x, by + 2, 1.1);
+    else if (it.k === 'stat') txt(STAT[it.stat].icon, it.x, by, 24, '#fff', 'center', 0, 900);
+    else txt(it.icon, it.x, by, 22, '#fff', 'center', 0, 900);
+    const label = it.k === 'stat' ? `${STAT[it.stat].name} +1` : it.name, can = (RUN.bank || 0) >= it.price;
+    txt(label, it.x, it.y + 26, 11, '#fff3dc', 'center', 3, 900);
+    txt(`🍒 ${it.price}`, it.x, it.y + 41, 12, can ? '#d6ffb8' : '#ffb0a8', 'center', 3, 900);
+  }
+  // the gate out
+  const ex = S.exit.x, ey = S.exit.y, glow = .6 + Math.sin(G.t*4)*.3;
+  ctx.fillStyle = `rgba(255,216,74,${glow*.4})`; ctx.beginPath(); ctx.ellipse(ex, ey + 6, 30, 10, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#c4473b'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; rr(ctx, ex - 22, ey - 50, 7, 54, 3); ctx.fill(); ctx.stroke(); rr(ctx, ex + 15, ey - 50, 7, 54, 3); ctx.fill(); ctx.stroke();
+  rr(ctx, ex - 30, ey - 58, 60, 9, 4); ctx.fill(); ctx.stroke();
+  txt('NEXT FIELD →', ex, ey - 70, 13, '#ffe7a0', 'center', 4, 900);
+}
+function drawRunTrack(cx, cy, small = false){
+  // 1 2 3 4 5 [shop] 6 7 8 9 [boss]: circles joined by lines; gold rings = golden picks
+  const loop = Math.floor((RUN.n - 1)/RUN_BOSS), at = (RUN.n - 1) % RUN_BOSS, nodes = [];
+  for (let f=1; f<=RUN_BOSS; f++) { nodes.push({f}); if (f === 5) nodes.push({shop:true}); }
+  const cur = RUN.shop ? 5 : at < 5 ? at : at + 1, gap = small ? 19 : 30, x0 = cx - gap*(nodes.length - 1)/2;
+  ctx.lineWidth = small ? 3 : 4; ctx.lineCap = 'round';
+  for (let i=0; i<nodes.length - 1; i++) { ctx.strokeStyle = i < cur ? '#ffd84a' : 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x0 + i*gap, cy); ctx.lineTo(x0 + (i + 1)*gap, cy); ctx.stroke(); }
+  nodes.forEach((n, i) => {
+    const x = x0 + i*gap, boss = n.f === RUN_BOSS, gold = n.f && n.f % 3 === 0 && !boss;
+    const done = i < cur || (G.state === 'pick' && i === cur), now = i === cur && G.state !== 'pick';
+    const r = (boss || n.shop ? 11 : gold ? 8 : 7)*(small ? .72 : 1)*(now ? 1.15 + Math.sin(G.t*6)*.08 : 1);
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, cy, r + 2.5, 0, 7); ctx.fill();
+    ctx.fillStyle = done ? '#ffd84a' : now ? '#fff' : n.shop ? '#7fcf86' : boss ? '#ff9a8a' : '#5a4636'; ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill();
+    if (gold) { ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, cy, r + 4, 0, 7); ctx.stroke(); }
+    if (boss) txt('🐗', x, cy + 1, small ? 11 : 15, '#fff', 'center', 0, 900);
+    if (n.shop) txt('🛒', x, cy + 1, small ? 10 : 14, '#fff', 'center', 0, 900);
+  });
+  if (loop) txt(`loop ${loop + 1}`, x0 + gap*nodes.length - (small ? 6 : 0), cy, small ? 11 : 13, '#ffd2c8', 'left', 3, 900);
 }
 function wrapTxt(s, x, y, maxW, size, col){
   ctx.font = `700 ${size}px ${FONT}`; const words = s.split(' '); let line = '', yy = y;
@@ -1648,13 +1826,13 @@ function updateFoes(dt){
     f.walk += Math.hypot(f.vx, f.vy)*dt*.08;
     // touching a pest: knocked back and dizzy for a moment (no lives to lose)
     if (foeHot(f)) for (const p of G.players) {
-      if (p.hurtCD > 0 || p.vault || dist(p, f) > foeR(f) + 12) continue;
+      if (p.hurtCD > 0 || p.vault || p.down || dist(p, f) > foeR(f) + 12) continue;
       if (p.power && p.power.kind === 'shield') { hitFoe(f, p, 'boom'); continue; }   // the shield dazes what it bumps
       const a = Math.atan2(p.y - f.y, p.x - f.x), big = (f.kind === 'boar' && f.state === 'charge') || f.big;
       const gentle = p.helper ? .4 : 1;
       p.vx += Math.cos(a)*(big ? 520 : 300)*gentle; p.vy += Math.sin(a)*(big ? 520 : 300)*gentle;
       if (!TIPS.hurt) tip('hurt', 'Ouch! Touching a pest makes you dizzy. Throw your sickle from a distance instead.', p);
-      p.dizzy = (big ? 1.3 : .8)*(p.helper ? .35 : 1); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++;
+      p.dizzy = (big ? 1.3 : .8)*(p.helper ? .35 : 1); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++; hurt(p, big ? 2 : 1);
       sfxBonk(); say('bonk', 1, 5); rumble(p, 220, .7, .5); G.shake = Math.max(G.shake, big ? 8 : 4);
       addText(p.x, p.y - 56, big ? 'OOF!' : 'ouch!', '#ffd2c8', big ? 26 : 18);
     }
@@ -1664,7 +1842,8 @@ function updateFoes(dt){
   if (isEndless() && G.clock > ALV().par + 45 + (RUN.extraT || 0) && G.clearT === undefined) { endRound(false); return; }
   if (!G.hurry && G.clock > ALV().par + 20) { G.hurry = true; say('hurry', 5, 0); toast('Hurry up! The pests are getting angry'); tone(220, .5, 'square', .06, 110); }
   // level clear: every pest bonked. Sweep up what's lying around, then the results
-  updateWaves(dt);
+  updateWaves(dt); if (isEndless()) updateRevive(dt);
+  if (isEndless() && RUN.shop) { updateShopRoom(dt); return; }
   if (!G.foes.length && G.clearT === undefined && !(G.waves && G.waves.length) && G.nextWaveT === undefined) {
     G.clearT = 2.2; G.clearTime = G.clock; say('clear', 5, 0); confettiRain(70);
     for (const p of G.players) rumble(p, 300, .5, .5);
@@ -1749,7 +1928,7 @@ function updateFruits(dt){
     }
     if (fr.t < .5) continue;
     let best = null, bd = 1e9;
-    for (const p of G.players) { const d = dist(p, fr), R = G.clearT !== undefined ? 2000 : 70*Math.max(.6, 1 + .25*sk(p, 'luck'))*(p.helper ? 1.6 : 1); if (d < R && d < bd) { bd = d; best = p; } }
+    for (const p of G.players) { const d = dist(p, fr), R = G.clearT !== undefined ? 2000 : 90*Math.max(.6, 1 + .35*sk(p, 'mag'))*(p.helper ? 1.6 : 1); if (d < R && d < bd) { bd = d; best = p; } }
     if (!best) continue;
     if (bd < 26) {
       fr.dead = true; best.score += fr.val; best.st.fruit++; bankFrom(best.x, best.y - 30, fr.val, 3);
@@ -1775,6 +1954,11 @@ const POWERS = {
 const RICE = ['R', 'I', 'C', 'E'];
 try { G.letters = (localStorage.getItem('harvestRiceLetters') || '').split('').filter(c => RICE.includes(c)); } catch(e) {}
 function dropItems(f, p){
+  if (isEndless()) {   // hearts and the odd dynamite keg
+    const lk = Math.max(0, sk(p, 'luck')), r = Math.random();
+    if (r < .07 + .015*lk) { const q = Math.random(); G.items.push({x:f.x - 12, y:f.y, z:20, vz:280, heart:q < .55 ? 'half' : q < .85 ? 'red' : 'soul', t:0}); }
+    else if (r < .1 + .015*lk && !G.items.some(i => i.keg)) G.items.push({x:f.x - 12, y:f.y, z:20, vz:280, keg:true, t:0});
+  }
   const power = !G.items.some(i => i.power) && (G.chain >= 3 || Math.random() < .13 + .04*Math.max(0, sk(p, 'luck')));
   if (power) { const kinds = Object.keys(POWERS); G.items.push({x:f.x, y:f.y, z:20, vz:300, power:kinds[(Math.random()*kinds.length)|0], t:0}); }
   const missing = RICE.filter(c => !G.letters.includes(c) && !G.items.some(i => i.letter === c));
@@ -1783,7 +1967,8 @@ function dropItems(f, p){
 function updateItems(dt){
   if (!ADV || G.state !== 'play') return;
   // bonus fruit on a timer
-  if (G.clearT === undefined) {
+  updateKegs(dt);
+  if (G.clearT === undefined && !(isEndless() && RUN.shop)) {
     G.bonusT -= dt;
     if (G.bonusT <= 0) {
       G.bonusT = rand(13, 18);
@@ -1798,7 +1983,11 @@ function updateItems(dt){
     if (it.t > 14) { it.dead = true; continue; }
     if (it.t < .4) continue;
     for (const p of G.players) if (dist(p, it) < 28) {
+      if (p.down) continue;
+      if (it.heart && it.heart !== 'soul' && p.hp >= p.maxHp) continue;   // full up: leave it for a friend
       it.dead = true;
+      if (it.heart) { giveHeart(p, it.heart); break; }
+      if (it.keg) { G.kegs.push({x:it.x, y:it.y, t:1.5, by:p}); addText(it.x, it.y - 50, 'fuse lit! run!', '#ffd2c8', 18); tone(1400, .5, 'sawtooth', .03, 700); break; }
       if (it.power) {
         const P = POWERS[it.power]; p.power = {kind:it.power, t:P.t, n:P.n || 0}; p.st.powers++;
         say(it.power, 4, 0); toast(`P${p.slot + 1}: ${P.name}! (${P.desc})`);
@@ -1847,10 +2036,12 @@ function drawItems(){
     if (it.t > 11 && Math.floor(it.t*8) % 2) continue;   // blinking: about to go
     base(); const y = it.y - it.z - 22 + Math.sin(it.t*4)*3;
     ctx.fillStyle = 'rgba(30,20,5,.25)'; ctx.beginPath(); ctx.ellipse(it.x, it.y, 12, 4, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = it.power ? 'rgba(255,220,120,.85)' : 'rgba(200,235,255,.8)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.fillStyle = it.heart ? (it.heart === 'soul' ? 'rgba(170,200,255,.85)' : 'rgba(255,200,210,.85)') : it.keg ? 'rgba(255,190,140,.85)' : it.power ? 'rgba(255,220,120,.85)' : 'rgba(200,235,255,.8)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(it.x, y, 16, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(it.x - 6, y - 7, 4, 2.5, -.6, 0, 7); ctx.fill();
-    if (it.power) txt(POWERS[it.power].icon, it.x, y + 1, 18, '#3a2b24', 'center', 0, 900);
+    if (it.heart) drawHeart(it.x, y + 1, 1.1, it.heart === 'half' ? .5 : 1, it.heart === 'soul');
+    else if (it.keg) drawKeg(it.x, y + 3, .8);
+    else if (it.power) txt(POWERS[it.power].icon, it.x, y + 1, 18, '#3a2b24', 'center', 0, 900);
     else txt(it.letter, it.x, y + 1, 20, '#c4473b', 'center', 3, 900);
   }
   for (const c of G.crackers) {
@@ -2071,7 +2262,13 @@ function botAdv(p, a){
 }
 function drawAdvHud(){
   const L = ALV(), t = G.clearTime ?? G.clock, par = L.par;
-  const stars = t <= par ? 3 : t <= par*1.6 ? 2 : 1;
+  if (L.shop) {
+    txt('🛒 The fruit stand', W/2, 26, 22, '#fff', 'center', 5, 900);
+    txt(`🍒 ${RUN.bank || 0} in the purse`, W/2, 60, 22, '#ffd84a', 'center', 5, 900);
+    txt('Walk over something to buy it. Walk out the gate when you are done.', W/2, 88, 14, '#fff', 'center', 4, 800);
+    return;
+  }
+  const stars = starsFor(t, par, G.hits || 0);
   txt(isEndless() ? `Field ${RUN.n}${RUN.n % RUN_BOSS === 0 ? ' · THE BOSS' : ''}: ${L.name}` : `World ${L.world}-${L.num}: ${L.name}`, W/2, 26, 22, '#fff', 'center', 5, 900);
   const m = Math.floor(t/60), s = Math.floor(t) % 60;
   txt(`${m}:${String(s).padStart(2, '0')}`, W/2 - 70, 60, 26, G.hurry ? '#ffd2c8' : '#fff', 'center', 5, 900);
@@ -2639,6 +2836,7 @@ function land(p){
   rustleAt(p.x, p.y, 40, .8);
 }
 function updatePlayer(p, dt, canAct){
+  if (p.down) canAct = false;   // fainted: wait for a friend
   if (!canAct || !p.connected) { p.mx = p.my = 0; }
   const pressed = p.btn && !p.prev, released = !p.btn && p.prev; p.prev = p.btn; p.tap = pressed;
   p.cd = Math.max(0, p.cd-dt); p.slashT = Math.max(0, p.slashT-dt);
@@ -2849,11 +3047,12 @@ function updateSheaves(dt){
       if (s.z <= 0) { s.z = 0; if (s.vz < -140) { s.vz *= -.3; s.vx *= .5; s.vy *= .5; } else { s.landed = true; s.vz = 0; } }
     }
     if (s.t < .18 || s.z > 14) continue;
-    let best = null, bd = MAGNET_R*(1 + .25*teamLuck());
+    let best = null, bd = 1e9; const sweep = ADV && G.clearT !== undefined;   // level clear: everything flies to you
     for (const p of G.players) {
       if (p.tier !== s.tier && !p.onStair) continue;   // not through a wall
       if (F.carry && p.loadN >= CARRY_MAX) { if (p.fullT <= 0 && Math.hypot(p.x - s.x, p.y - s.y) < PICK_R) { p.fullT = 1.5; addText(p.x, p.y - 80, 'full! drop it off', '#ffd2c8', 15); } continue; }
-      const d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd) { bd = d; best = p; }
+      const d = Math.hypot(p.x - s.x, p.y - s.y), R = sweep ? 2000 : MAGNET_R*(ADV ? 1.5 : 1)*Math.max(.6, 1 + .35*sk(p, 'mag'));
+      if (d < R && d < bd) { bd = d; best = p; }
     }
     if (!best) continue;
     if (bd < PICK_R) { collect(best, s); continue; }
@@ -3035,6 +3234,14 @@ function bestDrop(p){
 }
 // special jobs for CPUs on the co-op days (returns true when it has one this frame)
 function botRole(p, a, dt){
+  if (isEndless()) {
+    const d = G.players.find(q => q.down && q !== p);
+    if (d) { a.tx = d.x; a.ty = d.y; a.b = false; return true; }
+    if (RUN.shop && G.shopRoom) {
+      const solo = !G.players.some(q => q.input.type !== 'bot');
+      a.tx = solo && G.clock > 1.5 ? G.shopRoom.exit.x : G.shopRoom.wait.x + p.slot*30; a.ty = solo && G.clock > 1.5 ? G.shopRoom.exit.y : G.shopRoom.wait.y; a.b = false; return true;
+    }
+  }
   if (ADV) return botAdv(p, a);
   if (!COOP) return false;
   if (F.plant) { botPlant(p, a); return true; }
@@ -3321,6 +3528,9 @@ function beginRound(){
     for (const p of G.players) { const k = RUN.startPow && RUN.startPow[p.slot]; if (k) { const PW = POWERS[k]; p.power = {kind:k, t:PW.t + 6, n:PW.n || 0}; delete RUN.startPow[p.slot]; } }
   }
   G.intro = levelIntro(); G.countLen = COUNT + (G.intro.length ? 2.4 + G.intro.length*.8 : 0); G.tip = null; G.thrown = false;
+  G.hits = 0; G.fainted = false; G.kegs = []; loadHearts();
+  if (isEndless() && RUN.shop) { G.countLen = .8; G.intro = []; buildShopRoom(); }
+  if (isEndless() && RUN.startKeg) { const p0 = G.players[0]; if (p0) G.items.push({x:p0.x + 50, y:p0.y - 30, z:30, vz:200, keg:true, t:.5}); RUN.startKeg = 0; }
 }
 // co-op targets: a share of all the rice in the field (a lower bar when you play alone; each day sets its own)
 function starT(){
@@ -3441,10 +3651,11 @@ function endRound(cleared){
     for (const f of G.flyers) G.team += f.v;
     G.flyers = []; G.fever = 0; G.team = Math.round(G.team);
     const L = ALV(), t = G.clearTime ?? G.clock;
-    G.starsGot = !cleared ? 0 : t <= L.par ? 3 : t <= L.par*1.6 ? 2 : 1;
+    G.starsGot = !cleared ? 0 : starsFor(t, L.par, G.hits || 0);
     if (isEndless()) {
       if (cleared) RUN.bank = (RUN.bank || 0) + Math.round(G.team);
       RUN.extraT = 0;
+      saveHearts(); RUN.stars = (RUN.stars || 0) + G.starsGot;
       G.runDone = cleared ? RUN.n : RUN.n - 1; G.newRunBest = G.runDone > RUN_BEST;
       if (G.newRunBest) { RUN_BEST = G.runDone; try { localStorage.setItem('harvestEndlessBest', RUN_BEST); } catch(e) {} }
       G.newHats = []; G.worldDone = false; G.newBest = false;
@@ -4130,7 +4341,7 @@ function drawBoom(b){
   drawSickle(b.x, b.y-18, b.spin, b.full ? 1.9 : 1.6);
 }
 function drawAim(p){
-  const ch = clamp((p.holdT-HOLD_MIN)/chargeT(p), 0, 1), dist = THROW_MIN + (THROW_MAX-THROW_MIN)*ch;
+  const ch = clamp((p.holdT-HOLD_MIN)/chargeT(p), 0, 1), dist = (THROW_MIN + (THROW_MAX-THROW_MIN)*ch)*(p.sack ? .8 : Math.max(.6, 1 + .15*sk(p, 'rng')));
   base();
   const ex = clamp(p.x + p.fx*dist, BUND.x0, BUND.x1), ey = clamp(p.y + p.fy*dist, BUND.y0, BUND.y1);
   ctx.setLineDash([8, 10]); ctx.lineDashOffset = -G.t*40;
@@ -4195,7 +4406,8 @@ function drawHUD(){
     const sc = String(Math.round(p.score)); txt(sc, x+178, y+35, sc.length >= 4 ? 27 : 38, '#3a2b24', 'right', 0, 900);
     if (isEndless() && RUN.stats && RUN.stats[p.slot]) {   // a run: this player's stats under the card
       ctx.fillStyle = 'rgba(40,26,16,.72)'; rr(ctx, x, y + 70, 190, 22, 11); ctx.fill();
-      statRow(RUN.stats[p.slot], x + 20, y + 81, 11, 36);
+      statRow(RUN.stats[p.slot], x + 16, y + 81, 11, 30);
+      drawHearts(p, x + 6, y + 104);
     }
   }
   if (isEndless() && G.state !== 'lobby') drawRunTrack(W/2, 112, true);
@@ -4358,7 +4570,7 @@ function drawEnd(){
   const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52 + 70;   // + room for the big Continue button
   const LX = x + 24, LW = 540, lc = LX + LW/2, RX = x + 594, RW = 402;
   panel(x, y, w, h);
-  txt(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 34 : 44, '#ffe7a0', 'center', 0, 900);
+  txt(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : G.fainted ? 'Everyone fainted!' : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 34 : 44, '#ffe7a0', 'center', 0, 900);
   if (COOP) drawCoopResult(LX, LW, y);
   else {
     const top = ranked[0].score, max = Math.max(1, top);
@@ -4451,8 +4663,8 @@ function drawCoopResult(LX, LW, y){
     const L = ALV(), tt = Math.round(G.clearTime ?? G.clock);
     txt(`Score: ${G.team}`, lc, y + 206, 32, '#fff', 'center', 0, 900);
     if (isEndless()) {
-      txt(`Run: ${G.runDone} ${G.runDone === 1 ? 'field' : 'fields'}${G.newRunBest ? ' (new best!)' : `   best ${RUN_BEST}`}      field seed ${RUN.seed}-${RUN.n}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
-    } else txt(`Cleared in ${tt} s      ★★★ under ${L.par} s      ★★ under ${Math.round(L.par*1.6)} s`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+      txt(`★ ${RUN.stars || 0}   ·   ${G.hits ? G.hits + ' hits' : 'no hits'}   ·   Run: ${G.runDone} ${G.runDone === 1 ? 'field' : 'fields'}${G.newRunBest ? ' (new best!)' : `   best ${RUN_BEST}`}      field seed ${RUN.seed}-${RUN.n}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+    } else txt(`Cleared in ${tt} s, ${G.hits ? G.hits + ' hits' : 'no hits!'}      ★★★ under ${L.par} s with no hits`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
   } else {
     txt(`${F.plant ? 'Planted' : 'Basket'}: ${G.team} ${F.plant ? 'points' : 'rice'}`, lc, y + 206, 32, '#fff', 'center', 0, 900);
     txt(`Day ${dayIdx + 1}: ${DAY.name}      ★ ${t[0]}      ★★ ${t[1]}      ★★★ ${t[2]}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
@@ -4581,7 +4793,7 @@ function draw(){
   }
   while (ei < ents.length) drawEnt(ents[ei++]);
   for (const fr of G.fruits) drawFruit(fr);
-  if (ADV) drawItems();
+  if (ADV) { drawItems(); drawKegs(); if (isEndless() && RUN.shop) drawShopRoom(); }
   if (ADV) for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18)) {   // eyes peeking out over the rice
     base(); const y = f.y - 48 + Math.sin(G.t*4 + f.x)*2, red = G.hurry || f.angry > 0;
     for (const dx of [-4, 4]) { ctx.fillStyle = red ? '#ffd2c8' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x + dx, y, 3.6, 4.4, 0, 0, 7); ctx.fill(); ctx.stroke();
@@ -4631,7 +4843,7 @@ function draw(){
     txt('Get ready', W/2, intro ? H/2 - 190 : H/2 - 70, 30, '#fff', 'center', 6, 800);
     drawIntro();
   } else if (G.state === 'play') {
-    if (G.goT < .9) { base(); ctx.globalAlpha = 1 - G.goT/.9; txt('Harvest!', W/2, H/2, 110, '#ffe7a0', 'center', 12, 900); ctx.globalAlpha = 1; }
+    if (G.goT < .9 && !(isEndless() && RUN.shop)) { base(); ctx.globalAlpha = 1 - G.goT/.9; txt('Harvest!', W/2, H/2, 110, '#ffe7a0', 'center', 12, 900); ctx.globalAlpha = 1; }
     const left = roundLen() - G.clock;
     if (left <= 5 && left > 0) { base(); txt(String(Math.ceil(left)), W/2, SKY_H + 70, 70, '#fff0c0', 'center', 10, 900); }
   } else if (G.state === 'paused') drawPauseMenu();
@@ -4754,6 +4966,55 @@ addEventListener('pointermove', wake);
 let last = performance.now();
 // ---- ?pests: a contact sheet of the pests (the real drawings, animated) and ideas for new ones ----
 const PESTSHEET = /[?&]pests\b/.test(location.search);
+const SHEET = PESTSHEET ? 'pests' : /[?&]items\b/.test(location.search) ? 'items' : /[?&]cards\b/.test(location.search) ? 'cards' : null;
+function sheetStart(title, sub){
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#120e0b'; ctx.fillRect(0, 0, cv.width, cv.height);
+  OX = OX0; OY = OY0; SC = S*DPR; base();
+  txt(title, 30, 34, 28, '#fff3dc', 'left', 0, 900); txt(sub, 30, 62, 15, 'rgba(255,243,220,.65)', 'left', 0, 700);
+}
+// draw something from the game at screen (cx, cy), scaled s, with a world-coords draw function
+function atScale(cx, cy, s, fn){ const S0 = SC, X0 = OX, Y0 = OY; SC = S0*s; OX = X0 + cx*S0; OY = Y0 + cy*S0; base(); fn(); SC = S0; OX = X0; OY = Y0; base(); }
+function drawItemSheet(dt){
+  G.t += dt;
+  sheetStart('PADDY PANIC · item contact sheet', 'Everything you can pick up or buy, drawn live by the game.');
+  const rows = [
+    ['Power-ups (drop from pests, last a few seconds)', Object.keys(POWERS).map(k => [POWERS[k].name, () => { G.items = [{x:0, y:22, z:0, power:k, t:1}]; drawItems(); }])],
+    ['Hearts, the keg, R-I-C-E letters', [
+      ['Half heart', () => drawHeart(0, 0, 2.2, .5, false)], ['Heart', () => drawHeart(0, 0, 2.2, 1, false)], ['Soul heart', () => drawHeart(0, 0, 2.2, 1, true)],
+      ['Heart container (shop)', () => { drawHeart(0, 0, 2.6, 1, false); txt('+', 14, -12, 16, '#fff', 'center', 3, 900); }], ['Dynamite keg', () => drawKeg(0, 4, 1.6)],
+      ...RICE.map(c => [`Letter ${c}`, () => { G.items = [{x:0, y:22, z:0, letter:c, t:1}]; drawItems(); }])]],
+    ['Fruit (pests pop into it; worth more in a chain; bonus fruit sits in a ring)', Object.keys(FRUIT_COL).map(k => [k[0].toUpperCase() + k.slice(1), () => drawFruit({x:0, y:12, z:0, kind:k, size:1.3, t:1, bonus:['strawberry', 'pineapple', 'goldapple', 'onigiri'].includes(k), life:9})])],
+    ['Other things you carry or buy', [['Seed sack (Sowing day)', () => drawSack(0, 14, 1.4, 10)], ...STATS.map(st => [`${st.name} +1 (shop)`, () => txt(st.icon, 0, 0, 30, '#fff', 'center', 0, 900)])]],
+  ];
+  let y = 104;
+  for (const [label, things] of rows) {
+    txt(label, 30, y, 15, '#ffd84a', 'left', 0, 900);
+    const gap = Math.min(110, (W - 60)/things.length);
+    things.forEach(([name, fn], i) => {
+      const cx = 30 + gap/2 + i*gap, cy = y + 58;
+      ctx.fillStyle = 'rgba(255,250,240,.07)'; rr(ctx, cx - gap/2 + 4, y + 14, gap - 8, 110, 14); ctx.fill();
+      atScale(cx, cy, 1.3, fn);
+      wrapTxt(name, cx, y + 104, gap - 14, 11, 'rgba(255,243,220,.8)');
+    });
+    y += 150;
+  }
+  G.items = [];
+}
+function drawCardSheet(dt){
+  G.t += dt;
+  sheetStart('PADDY PANIC · card templates', 'Top: the pick after every field. Bottom: the golden pick every 3rd field. Same drawing code as the game.');
+  const cw = 230, chh = 262, gx = (W - 4*cw)/5;
+  const C = (name, add, rar) => withRarity({name, add}, rar);
+  const rows = [
+    [[C('Speed', {spd:1}, 'common'), 'Common', {}], [C('Range', {rng:1}, 'rare'), 'Rare (+25%)', {}], [C('Magnet', {mag:1}, 'legend'), 'Legendary (+50%)', {}], [C('Power', {pow:1}, 'common'), 'Selected', {sel:true, showA:true}]],
+    [[C('Zoomies', {spd:3, pow:-1}, 'common'), 'Trade-off', {gold:true}], [C('Double luck', {luck:2}, 'rare'), 'Double', {gold:true}], [C('All-rounder', {spd:1, rng:1, pow:1, rate:1, luck:1, mag:1}, 'legend'), 'Mixed, legendary', {gold:true}], [C('Fast hands', {rate:1, spd:1}, 'common'), 'Picked', {gold:true, picked:true}]],
+  ];
+  rows.forEach((row, ri) => row.forEach(([card, label, o], i) => {
+    const x = gx + i*(cw + gx), y = 106 + ri*(chh + 46);
+    txt(label, x + cw/2, y - 22, 14, ri ? '#ffd84a' : '#fff3dc', 'center', 0, 900);
+    drawCardFace(card, {x, y, w:cw, h:chh}, {rows:false, col:'#ff7b6b', colD:'#c4473b', ...o});
+  }));
+}
 const PEST_IDEAS = [
   ['🐌', 'Golden apple snail', 'Lays pink egg clumps on the stalks. Bonk the eggs or they hatch.', 'Riverside'],
   ['🦗', 'Locust swarm', 'A cloud of tiny ones. One spin hits a lot; they hop away together.', 'Late fields'],
@@ -4810,7 +5071,7 @@ function frame(now){
   requestAnimationFrame(frame);
   if (cv.width !== Math.round(innerWidth*Math.min(2, devicePixelRatio || 1))) resize();
   const raw = (now - last)/1000, dt = Math.min(1/30, raw); last = now;
-  if (PESTSHEET) { drawPestSheet(dt); return; }
+  if (SHEET) { (SHEET === 'items' ? drawItemSheet : SHEET === 'cards' ? drawCardSheet : drawPestSheet)(dt); return; }
   idleT += dt; if (idleT > 3) document.body.classList.add('idle');
   if (!G.manual) update(dt);
   dbgTick(raw);
@@ -4858,7 +5119,7 @@ function drawDebug(){
     ['Controllers', G.padsSeen.length ? G.padsSeen.map(p => `${p.index + 1}`).join(', ') + ' seen' : 'none seen yet'],
   ];
   base();
-  const lh = 15, h = L.length*lh + 26, w = 520, x = 8, y = 100;   // top left, under the score cards
+  const lh = 15, h = L.length*lh + 26, w = 520, x = 8, y = 124;   // top left, under the score cards
   ctx.fillStyle = 'rgba(10,8,6,.72)'; rr(ctx, x, y, w, h, 10); ctx.fill();
   L.forEach(([k, v], i) => {
     txt(k, x + 12, y + 14 + i*lh, 11, '#ffd84a', 'left', 0, 800);
