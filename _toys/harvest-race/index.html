@@ -786,7 +786,7 @@ const isEndless = () => ADV && advIdx === ENDLESS;
 const ALV = () => {
   if (advIdx !== ENDLESS) return ADV_LEVELS[advIdx];
   const key = RUN.seed + ':' + RUN.n;
-  if (!GEN || GEN.key !== key) GEN = {key, ...genField(RUN.seed + RUN.n*7919, runDiff(RUN.n), runMod(RUN.n))};
+  if (!GEN || GEN.key !== key) { GEN = {key, ...genField(RUN.seed + RUN.n*7919, runDiff(RUN.n), runMod(RUN.n), 1.5)}; GEN.par += 6*(runWaves(RUN.n) - 1); }
   return GEN;
 };
 const runDiff = n => n + Math.floor(n/3);
@@ -800,14 +800,14 @@ function seeded(seed){ let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0
 const GEN_ADJ = ['Muddy', 'Breezy', 'Sleepy', 'Golden', 'Windy', 'Quiet', 'Crooked', 'Lucky', 'Soggy', 'Sunny', 'Misty', 'Humble', 'Wobbly', 'Heron'];
 const GEN_NOUN = {one:['Paddy', 'Patch', 'Plot'], blocks:['Banks', 'Fields', 'Squares'], ring:['Ring', 'Pond', 'Moat'], shape:['Bend', 'Corner', 'Elbow'], islands:['Islands', 'Stepping Stones', 'Hops']};
 // d = difficulty (the field number). Returns {id, name, par, boss, map, kind}
-function genField(seed, d, mod = 'plain'){
+function genField(seed, d, mod = 'plain', more = 1){
   for (let tries = 0; tries < 12; tries++) {
-    const f = genTry(seed + tries*104729, d, mod);
+    const f = genTry(seed + tries*104729, d, mod, tries < 6 ? more : 1);
     if (f) return f;
   }
   return {...ADV_LEVELS[0], id:'gen-fallback', name:'Plain Paddy'};
 }
-function genTry(seed, d, mod = 'plain'){
+function genTry(seed, d, mod = 'plain', more = 1){
   const R = seeded(seed), ri = (a, b) => a + Math.floor(R()*(b - a + 1)), pick = a => a[Math.floor(R()*a.length)];
   const big = mod === 'big' ? 1 : 0;
   const w = Math.min(MAP_W, ri(11, 14) + Math.floor(d*1.3) + big*4), h = Math.min(MAP_H, ri(7, 9) + Math.floor(d*.55) + big*2);
@@ -903,7 +903,7 @@ function genTry(seed, d, mod = 'plain'){
   // pests: a budget that grows with the field number; every 5th field is a boar field
   const boss = mod === 'boss', far = riceT.filter(([x, y]) => starts.every(([sx, sy]) => Math.abs(x - sx) + Math.abs(y - sy) > 4));
   if (far.length < 4) return null;
-  let budget = (Math.min(13, 2.2 + d*.9) - (boss ? 3 : 0))*(mod === 'calm' ? .6 : mod === 'big' ? 1.25 : 1), pests = 0;
+  let budget = (Math.min(13, 2.2 + d*.9) - (boss ? 3 : 0))*(mod === 'calm' ? .6 : mod === 'big' ? 1.25 : 1)*more, pests = 0;
   let kinds = [['w', 1]]; if (d >= 2) kinds.push(['m', 1.5]); if (d >= 4) kinds.push(['s', 1.5]);
   if (d >= 6) kinds.push(['c', 1.5]); if (d >= 8) kinds.push(['f', 1.5]); if (d >= 10) kinds.push(['n', 1.5]); if (d >= 12) kinds.push(['k', 2]);
   if (mod === 'nest') kinds = [['m', 1.3], ['m', 1.3], ['w', 1]];
@@ -914,7 +914,7 @@ function genTry(seed, d, mod = 'plain'){
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (g[y][x] !== '.') { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const map = g.slice(y0, y1 + 1).map(r => r.slice(x0, x1 + 1).join(''));
-  if (riceT.length < pests*(kind === 'islands' ? 5 : 7)) return null;   // room to move: about 7 rice squares per pest (islands: 5)
+  if (riceT.length < pests*(kind === 'islands' ? 5 : 7)/Math.sqrt(more)) return null;   // room to move: about 7 rice squares per pest (islands: 5)
   const par = Math.round(10 + pests*3.5 + riceT.length/45 + (boss ? 10 : 0));
   const tw = TWISTS[mod] || TWISTS.plain;
   return {night:mod !== 'boss' && d % 7 === 0, id:'gen-' + seed, name:`${pick(GEN_ADJ)} ${pick(GEN_NOUN[kind])}`, par:par + (mod === 'big' ? 8 : 0), boss:boss || mod === 'boar', map, kind, gen:true, mod, fruitX:tw.fruit, goldX:tw.gold || 1};
@@ -1077,6 +1077,7 @@ function pickMove(lane, d){
 }
 function pickChoose(lane, i = lane && lane.sel){
   const P = G.pick; if (!P || !lane || lane.locked >= 0 || P.t < .45) return;   // a beat first, so a held A isn't a pick
+  if (P.kind === 'shop') { if (shopBuy(lane, i)) { lane.locked = i; lane.lockT = 0; rumble(lane.p, 100, .3, .5); if (P.lanes.every(l => l.locked >= 0)) P.doneT = 0; } return; }
   lane.locked = i; lane.lockT = 0;
   const c = lane.cards[i], s = RUN.stats[lane.p.slot];
   for (const [k, v] of Object.entries(c.add)) s[k] = (s[k] || 0) + v;
@@ -1090,13 +1091,17 @@ function updatePick(dt){
   const P = G.pick; P.t += dt; updateConfetti(dt);
   for (const l of P.lanes) {
     l.lockT += dt;
-    if (l.locked < 0 && l.p.input.type === 'bot' && P.t > l.botT) {   // a CPU leans to what it has least of... or whatever looks shiny
+    if (P.kind === 'shop' && l.locked < 0 && l.p.input.type === 'bot' && P.t > l.botT) {   // a CPU buys a stat if the purse allows, else saves
+      const i = l.cards[0].price <= (RUN.bank || 0) && Math.random() < .7 ? 0 : 3; l.sel = i; pickChoose(l, i); continue;
+    }
+    if (P.kind !== 'shop' && l.locked < 0 && l.p.input.type === 'bot' && P.t > l.botT) {   // a CPU leans to what it has least of... or whatever looks shiny
       const s = RUN.stats[l.p.slot], score = c => Object.entries(c.add).reduce((a, [k, v]) => a + v*(1.5 - Math.min(1.4, (s[k] || 0)*.3)), 0) + Math.random()*.8;
       let bi = 0; l.cards.forEach((c, i) => { if (score(c) > score(l.cards[bi])) bi = i; });
       l.sel = bi; pickChoose(l, bi);
     }
   }
   if (P.doneT >= 0 && (P.doneT += dt) > .9) {
+    if (P.kind !== 'shop' && shopDue(RUN.n)) { openShop(); return; }
     RUN.n++; GEN = null; G.pick = null;
     tone(523, .1, 'triangle', .08); tone(784, .14, 'triangle', .08, null, .08);
     beginRound();
@@ -1109,8 +1114,9 @@ function pickLayout(){
     lane: i => ({x:20 + i*(lw + gap), y:top, w:lw, h:H - top - 60}),
     card: (i, j) => {
       const x0 = 20 + i*(lw + gap) + 14, w0 = lw - 28;
-      if (rows) return {x:x0, y:top + 92 + j*104, w:w0, h:94};
-      const cw = Math.min(250, (w0 - 2*14)/3); return {x:x0 + (w0 - 3*cw - 28)/2 + j*(cw + 14), y:top + 104, w:cw, h:290};
+      const m = P.lanes[i].cards.length;
+      if (rows) { const ch = Math.min(94, (H - top - 60 - 140)/m - 10); return {x:x0, y:top + 92 + j*(ch + 10), w:w0, h:ch}; }
+      const cw = Math.min(250, (w0 - (m - 1)*14)/m); return {x:x0 + (w0 - m*cw - (m - 1)*14)/2 + j*(cw + 14), y:top + 104, w:cw, h:290};
     }};
 }
 function statRow(s, x, y, size = 15, gap = 52, center = false){
@@ -1123,6 +1129,7 @@ function statRow(s, x, y, size = 15, gap = 52, center = false){
 }
 function drawPick(){
   const P = G.pick; if (!P) return;
+  if (P.kind === 'shop') return drawShop();
   base(); ctx.fillStyle = 'rgba(18,12,26,.78)'; ctx.fillRect(0, 0, W, H);
   txt(P.big ? '✨ Golden pick! ✨' : `Field ${RUN.n} cleared!`, W/2, 62, P.big ? 48 : 44, P.big ? '#ffd84a' : '#ffe7a0', 'center', 8, 900);
   txt(P.big ? 'Every 3rd field: a big upgrade. Some come with a catch.' : 'Everyone picks an upgrade. It lasts the whole run, and they stack.', W/2, 104, 17, '#fff3dc', 'center', 4, 700);
@@ -1285,11 +1292,139 @@ const FOE = {
 const PEST_LETTERS = {w:'weevil', m:'mouse', s:'sparrow', b:'boar', c:'crab', f:'frog', n:'snail', k:'crow'};
 const foeR = f => FOE[f.kind].r*(f.big ? 1.7 : 1);
 function spawnFoes(){
-  G.foes = MAP.foes.map((f, i) => ({kind:f.kind, big:f.big, x:f.x, y:f.y, vx:0, vy:0, hp:f.big ? (f.kind === 'crab' ? 4 : f.kind === 'boar' ? 5 : 3) : FOE[f.kind].hp,
-    state:f.kind === 'sparrow' ? 'land' : f.kind === 'crow' ? 'circle' : f.kind === 'frog' ? 'sit' : 'walk', dirx:Math.random() < .5 ? -1 : 1,
-    t:rand(.5, 1.5), dir:rand(0, 6.28), face:1, z:0, spawnT:.6 + i*.12, walk:0, hitT:0, eatT:0}));
-  if (ALV().boss) setTimeout(() => say('boss', 5, 0), 900);
+  G.waves = []; G.nests = []; G.nextWaveT = undefined; G.waveN = 1;
+  if (isEndless()) { G.waves = splitWaves(MAP.foes.map(f => ({...f}))); G.waveTotal = G.waves.length; G.foes = (G.waves.shift() || []).map(makeFoe); }
+  else { G.waveTotal = 1; G.foes = MAP.foes.map(makeFoe); }
+  if (ALV().boss && G.foes.some(f => f.big || f.kind === 'boar')) setTimeout(() => say('boss', 5, 0), 900);
 }
+// ---- Roguelite fields: pests come in waves out of nests, hide in the tall rice, and arrows point to the last few ----
+const runWaves = n => n <= 2 ? 2 : 3;
+function makeFoe(f, i){
+  return {kind:f.kind, big:f.big, x:f.x, y:f.y, vx:0, vy:0, hp:f.big ? (f.kind === 'crab' ? 4 : f.kind === 'boar' ? 5 : 3) : FOE[f.kind].hp,
+    state:f.kind === 'sparrow' ? 'land' : f.kind === 'crow' ? 'circle' : f.kind === 'frog' ? 'sit' : 'walk', dirx:Math.random() < .5 ? -1 : 1,
+    t:rand(.5, 1.5), dir:rand(0, 6.28), face:1, z:0, spawnT:.6 + i*.12, walk:0, hitT:0, eatT:0};
+}
+function splitWaves(defs){
+  const nW = runWaves(RUN.n), boss = defs.filter(f => f.big), rest = defs.filter(f => !f.big);
+  for (let i=rest.length - 1; i>0; i--) { const j = Math.floor(Math.random()*(i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const waves = Array.from({length:nW}, () => []);
+  rest.forEach((f, i) => waves[Math.min(nW - 1, Math.floor(i*nW/Math.max(1, rest.length)))].push(f));
+  waves[nW - 1].push(...boss);
+  return waves.filter(w => w.length);
+}
+// the next wave: mounds of earth push up where they'll come out (away from the players), then out they pop
+function prepWave(){
+  const defs = G.waves.shift();
+  G.nests = defs.map(f => {
+    let s = {x:f.x, y:f.y};
+    for (let k=0; k<30 && G.players.some(p => dist(p, s) < 170); k++) s = riceSpot();
+    return {...f, x:s.x, y:s.y, t:0};
+  });
+  G.nextWaveT = 1.8; G.waveN++;
+  G.callout = {txt:G.waves.length ? `Wave ${G.waveN}!` : `Last wave!`, t:0, col:'#ffd84a', lvl:3};
+  [0, 3, 7].forEach((s, k) => tone(330*2**(s/12), .16, 'square', .05, null, k*.12));
+}
+function updateWaves(dt){
+  if (!isEndless() || G.state !== 'play' || G.clearT !== undefined) return;
+  if (G.nextWaveT === undefined && !G.foes.length && G.waves && G.waves.length) prepWave();
+  if (G.nextWaveT !== undefined) {
+    G.nextWaveT -= dt;
+    for (const n of G.nests) { n.t += dt; if (Math.random() < dt*10) puff(n.x + rand(-10, 10), n.y, 1, '#a08050'); }
+    if (G.nextWaveT <= 0) {
+      G.foes.push(...G.nests.map((n, i) => makeFoe(n, i)));
+      for (const n of G.nests) { puff(n.x, n.y, 10, '#c4a06a'); G.rings.push({x:n.x, y:n.y, r0:6, r1:40, life:0, max:.35, col:'#fff', w:4}); }
+      G.nests = []; G.nextWaveT = undefined; G.shake = Math.max(G.shake, 4); sfxThud();
+      if (G.foes.some(f => f.big)) setTimeout(() => say('boss', 5, 0), 300);
+    }
+  }
+  // pests sneaking through tall rice make it rustle
+  for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && Math.hypot(f.vx, f.vy) > 10) rustleAt(f.x, f.y, 20, .25);
+}
+const foeHidden = f => isEndless() && !f.big && f.kind !== 'boar' && f.spawnT <= 0 && f.z < 10 && !(f.daze > 0) && !(f.hitT > 0) && tallNear(f.x, f.y, 16);
+function drawNests(){
+  if (!G.nests || !G.nests.length) return;
+  base();
+  for (const n of G.nests) {
+    const k = clamp(n.t/1.6, 0, 1), r = 8 + k*12, wob = Math.sin(G.t*30)*k*2;
+    ctx.fillStyle = '#7a5a34'; ctx.beginPath(); ctx.ellipse(n.x + wob, n.y, r, r*.45, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a08050'; ctx.beginPath(); ctx.ellipse(n.x + wob, n.y - r*.2, r*.7, r*.35, 0, 0, 7); ctx.fill();
+    if (k > .3) txt('!', n.x, n.y - 30 - k*6, 22, '#ffd84a', 'center', 4, 900);
+  }
+}
+// the hunt: once only a couple are left, arrows round each player point at them
+function drawHunt(){
+  if (!isEndless() || G.state !== 'play' || G.clearT !== undefined || (G.waves && G.waves.length) || G.nextWaveT !== undefined || G.foes.length > 2) return;
+  base();
+  for (const p of G.players) if (p.input.type !== 'bot') for (const f of G.foes) {
+    const d = dist(p, f); if (d < 150) continue;
+    const a = Math.atan2(f.y - p.y, f.x - p.x), r = 52 + Math.sin(G.t*6)*4, x = p.x + Math.cos(a)*r, y = p.y - 18 + Math.sin(a)*r;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+}
+
+// ---- the fruit stand: after fields 2, 5, 8... fruit is money. One shared purse; each player buys one thing (or skips) ----
+const shopDue = n => n % 3 === 2;
+function openShop(){
+  const n = RUN.n, R = seeded(RUN.seed + n*577), up = 1 + .15*Math.max(0, n - 2);
+  const lanes = G.players.map(p => {
+    const st = STATS[Math.floor(R()*STATS.length)], pw = Object.keys(POWERS)[Math.floor(R()*Object.keys(POWERS).length)];
+    return {p, sel:0, locked:-1, lockT:0, botT:rand(.8, 1.6), cards:[
+      {kind:'stat', k:st.k, name:`${st.name} +1`, icon:st.icon, price:Math.round(1500*up/100)*100, desc:st.what},
+      {kind:'power', k:pw, name:POWERS[pw].name, icon:POWERS[pw].icon, price:Math.round(900*up/100)*100, desc:'you start the next field with it'},
+      {kind:'time', name:'Long evening', icon:'🌇', price:Math.round(700*up/100)*100, desc:'sunset 20 s later next field, for everyone'},
+      {kind:'skip', name:'Save it', icon:'👛', price:0, desc:'keep the fruit for later'},
+    ]};
+  });
+  G.pick = {kind:'shop', lanes, t:0, doneT:-1};
+  G.state = 'pick'; tone(880, .08, 'triangle', .08); tone(1320, .1, 'triangle', .07, null, .07);
+}
+function shopBuy(lane, i){
+  const c = lane.cards[i], bank = RUN.bank || 0;
+  if (c.price > bank) { tone(160, .12, 'square', .05); addText(W/2, H - 90, 'not enough fruit!', '#ffd2c8', 20); return false; }
+  RUN.bank = bank - c.price; const s = lane.p.slot;
+  if (c.kind === 'stat') RUN.stats[s][c.k] = (RUN.stats[s][c.k] || 0) + 1;
+  else if (c.kind === 'power') { RUN.startPow = RUN.startPow || {}; RUN.startPow[s] = c.k; }
+  else if (c.kind === 'time') RUN.extraT = (RUN.extraT || 0) + 20;
+  if (c.price) { [0, 7, 12].forEach((st, k) => tone(988*2**(st/12), .1, 'triangle', .08, null, k*.05)); }
+  return true;
+}
+function drawShop(){
+  const P = G.pick;
+  base(); ctx.fillStyle = 'rgba(18,12,26,.8)'; ctx.fillRect(0, 0, W, H);
+  txt('🍉 The fruit stand 🍑', W/2, 62, 46, '#ffe7a0', 'center', 8, 900);
+  txt('Fruit is money here. One purse for everyone; each player buys one thing, or saves it.', W/2, 104, 17, '#fff3dc', 'center', 4, 700);
+  txt(`🍒 ${RUN.bank || 0}`, W/2, 146, 30, '#ffd84a', 'center', 6, 900);
+  const L = pickLayout();
+  P.lanes.forEach((l, i) => {
+    const r = L.lane(i), p = l.p;
+    ctx.fillStyle = 'rgba(255,250,240,.07)'; rr(ctx, r.x, r.y, r.w, r.h, 20); ctx.fill();
+    ctx.fillStyle = p.col.c; rr(ctx, r.x, r.y, r.w, 8, [20, 20, 0, 0]); ctx.fill();
+    ctx.save(); ctx.translate(r.x + 36, r.y + 58); ctx.scale(.8, .8); drawRiceBody(p.col, 0, 0, false, l.locked >= 0, p.hat); ctx.restore();
+    txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 34, 20, '#fff', 'left', 0, 900);
+    statRow(RUN.stats[p.slot], r.x + 80, r.y + 64, 13, L.rows ? Math.min(46, (r.w - 80)/5) : 52);
+    l.cards.forEach((c, j) => {
+      const b = L.card(i, j), sel = j === l.sel, got = l.locked === j, dim = (l.locked >= 0 && !got) || c.price > (RUN.bank || 0);
+      ctx.save(); ctx.globalAlpha = dim && !sel ? .4 : 1; ctx.translate(0, sel && l.locked < 0 ? -6 : 0);
+      ctx.fillStyle = sel || got ? '#fff6dc' : 'rgba(255,250,240,.9)'; rr(ctx, b.x, b.y, b.w, b.h, 16); ctx.fill();
+      ctx.strokeStyle = got || sel ? p.col.c : 'rgba(58,43,36,.35)'; ctx.lineWidth = sel || got ? 5 : 2; rr(ctx, b.x, b.y, b.w, b.h, 16); ctx.stroke();
+      if (L.rows) {
+        txt(c.icon, b.x + 32, b.y + b.h/2, 28, '#3a2b24', 'center', 0, 900);
+        txt(c.name, b.x + 60, b.y + b.h*.36, 17, '#3a2b24', 'left', 0, 900);
+        txt(c.price ? `🍒 ${c.price}` : 'free', b.x + 60, b.y + b.h*.72, 15, c.price > (RUN.bank || 0) ? '#c4473b' : '#2f7a2a', 'left', 0, 900);
+      } else {
+        txt(c.icon, b.x + b.w/2, b.y + 56, 46, '#3a2b24', 'center', 0, 900);
+        wrapTxt(c.name, b.x + b.w/2, b.y + 112, b.w - 16, 18, '#3a2b24');
+        txt(c.price ? `🍒 ${c.price}` : 'free', b.x + b.w/2, b.y + 168, 22, c.price > (RUN.bank || 0) ? '#c4473b' : '#2f7a2a', 'center', 0, 900);
+        wrapTxt(c.desc, b.x + b.w/2, b.y + 204, b.w - 18, 12, '#7a6650');
+      }
+      if (got) txt('✓', b.x + b.w - 18, b.y + 18, 20, p.col.d, 'center', 0, 900);
+      ctx.restore();
+    });
+    txt(l.locked >= 0 ? 'Done!' : p.input.type === 'bot' ? 'browsing...' : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, 15, l.locked >= 0 ? p.col.c : 'rgba(255,240,210,.8)', 'center', 4, 900);
+  });
+}
+
 const foeHot = f => f.spawnT <= 0 && !(f.daze > 0) && !(f.kind === 'boar' && f.state === 'stun') && !(f.z > 10) && !(f.kind === 'crow' && f.state === 'rest');
 const foeSoft = (f, src) => f.spawnT <= 0 && (f.kind === 'boar' ? f.state === 'stun' : (f.kind === 'sparrow' || f.kind === 'crow' || f.kind === 'frog') ? (src === 'boom' || f.z < 10) : true);
 // the centre of the nearest square you can walk on
@@ -1450,10 +1585,11 @@ function updateFoes(dt){
   }
   G.foes = G.foes.filter(f => !f.dead);
   // hurry: too long on a level and the pests turn red and fast
-  if (isEndless() && G.clock > ALV().par + 45 && G.clearT === undefined) { endRound(false); return; }
+  if (isEndless() && G.clock > ALV().par + 45 + (RUN.extraT || 0) && G.clearT === undefined) { endRound(false); return; }
   if (!G.hurry && G.clock > ALV().par + 20) { G.hurry = true; say('hurry', 5, 0); toast('Hurry up! The pests are getting angry'); tone(220, .5, 'square', .06, 110); }
   // level clear: every pest bonked. Sweep up what's lying around, then the results
-  if (!G.foes.length && G.clearT === undefined) {
+  updateWaves(dt);
+  if (!G.foes.length && G.clearT === undefined && !(G.waves && G.waves.length) && G.nextWaveT === undefined) {
     G.clearT = 2.2; G.clearTime = G.clock; say('clear', 5, 0); confettiRain(70);
     for (const p of G.players) rumble(p, 300, .5, .5);
   }
@@ -1703,6 +1839,7 @@ function drawFruit(fr){
   ctx.restore();
 }
 function drawFoe(f){
+  if (foeHidden(f)) return;   // in the tall rice: only the eyes peek out (drawn later)
   base(); const k = f.spawnT > 0 ? clamp(1 - f.spawnT/.6, 0, 1) : 1;
   if (k <= 0) return;
   ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f), foeR(f)*.35, 0, 0, 7); ctx.fill();
@@ -1863,13 +2000,14 @@ function drawAdvHud(){
   const m = Math.floor(t/60), s = Math.floor(t) % 60;
   txt(`${m}:${String(s).padStart(2, '0')}`, W/2 - 70, 60, 26, G.hurry ? '#ffd2c8' : '#fff', 'center', 5, 900);
   for (let i=0; i<3; i++) drawStar(W/2 + 10 + i*26, 60, 10, i < stars ? '#ffd84a' : '#7a6a52', INK);
-  if (isEndless() && G.hurry && G.clearT === undefined) txt(`sunset in ${Math.max(0, Math.ceil(par + 45 - t))}s`, W/2 + 96, 60, 14, '#ffd2c8', 'left', 3, 900);
+  if (isEndless() && G.hurry && G.clearT === undefined) txt(`sunset in ${Math.max(0, Math.ceil(par + 45 + (RUN.extraT || 0) - t))}s`, W/2 + 96, 60, 14, '#ffd2c8', 'left', 3, 900);
   else txt(`par ${par}s`, W/2 + 96, 60, 13, '#fff', 'left', 3, 800);
   RICE.forEach((c, i) => { const x = W/2 - 196 + i*25, y = 60, got = G.letters.includes(c);
     ctx.fillStyle = got ? 'rgba(255,224,102,.95)' : 'rgba(255,255,255,.18)'; ctx.strokeStyle = got ? '#b07d10' : 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.stroke(); txt(c, x, y + 1, 13, got ? '#c4473b' : 'rgba(255,255,255,.5)', 'center', 0, 900); });
   ctx.save(); ctx.translate(W/2, 88); const pop = 1 + G.barPulse*.18; ctx.scale(pop, pop);
-  txt(`🍒 ${Math.round(G.team)}   ·   pests left ${G.foes.length}`, 0, 0, 16, '#fff', 'center', 4, 900); ctx.restore();
+  const wv = (G.waveTotal || 1) > 1 ? `   ·   wave ${Math.min(G.waveN, G.waveTotal)}/${G.waveTotal}` : '';
+  txt(`🍒 ${Math.round(G.team)}${isEndless() ? ` (purse ${RUN.bank || 0})` : ''}   ·   pests left ${G.foes.length + (G.waves || []).reduce((a, w) => a + w.length, 0) + (G.nests || []).length}${wv}`, 0, 0, 16, '#fff', 'center', 4, 900); ctx.restore();
 }
 function advPick(d){   // LB / RB in the lobby: Adventure = any level you've reached; Roguelite = a fresh run
   if (MODE === 'run') { RUN = {seed:(Math.random()*1e9)|0, n:1, stats:{}}; GEN = null; return; }
@@ -3102,7 +3240,10 @@ function beginRound(){
   G.roundPlayers = G.players.length;
   resetWorld(); G.state = 'count'; G.countT = 0; G.clock = 0; G.cleared = false; G.lastBeep = -1; G.confetti = []; say('ready', 3, 0);
   if (ADV) spawnFoes();
-  if (isEndless()) { RUN.stats = RUN.stats || {}; for (const p of G.players) RUN.stats[p.slot] = RUN.stats[p.slot] || newRunStats(); }
+  if (isEndless()) {
+    RUN.stats = RUN.stats || {}; for (const p of G.players) RUN.stats[p.slot] = RUN.stats[p.slot] || newRunStats();
+    for (const p of G.players) { const k = RUN.startPow && RUN.startPow[p.slot]; if (k) { const PW = POWERS[k]; p.power = {kind:k, t:PW.t + 6, n:PW.n || 0}; delete RUN.startPow[p.slot]; } }
+  }
   G.intro = levelIntro(); G.countLen = COUNT + (G.intro.length ? 2.4 + G.intro.length*.8 : 0); G.tip = null; G.thrown = false;
 }
 // co-op targets: a share of all the rice in the field (a lower bar when you play alone; each day sets its own)
@@ -3226,6 +3367,8 @@ function endRound(cleared){
     const L = ALV(), t = G.clearTime ?? G.clock;
     G.starsGot = !cleared ? 0 : t <= L.par ? 3 : t <= L.par*1.6 ? 2 : 1;
     if (isEndless()) {
+      if (cleared) RUN.bank = (RUN.bank || 0) + Math.round(G.team);
+      RUN.extraT = 0;
       G.runDone = cleared ? RUN.n : RUN.n - 1; G.newRunBest = G.runDone > RUN_BEST;
       if (G.newRunBest) { RUN_BEST = G.runDone; try { localStorage.setItem('harvestEndlessBest', RUN_BEST); } catch(e) {} }
       G.newHats = []; G.worldDone = false; G.newBest = false;
@@ -4368,7 +4511,7 @@ function draw(){
     for (const dx of [-4, 4]) { ctx.fillStyle = red ? '#ffd2c8' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x + dx, y, 3.6, 4.4, 0, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(f.x + dx + f.face*1.2, y + .5, 1.8, 0, 7); ctx.fill(); }
   }
-  drawRopes(); drawRings(); drawTosses(); if (F.sow) drawSacks(); drawFlocks();
+  drawRopes(); drawRings(); drawTosses(); if (F.sow) drawSacks(); drawFlocks(); if (ADV) { drawNests(); drawHunt(); }
   for (const p of G.players) { drawLoad(p); drawPower(p); if (F.plant && (G.state === 'play' || G.state === 'lobby')) { base(); beatRing(p.x, p.y, false); } }
   base();
   for (const q of G.parts) {
