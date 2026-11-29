@@ -62,6 +62,15 @@ LINES = {
     'sandals':   'Zoom sandals!',
     'shield':    'Rice ball shield!',
     'allclear':  'Every world, cleared! You did it!',
+    # title screen, the roguelite run
+    'title':     'Bed of Rice!',
+    'p1':        'Player one!',
+    'p2':        'Player two!',
+    'p3':        'Player three!',
+    'p4':        'Player four!',
+    'pick':      'Choose an upgrade!',
+    'bigpick':   'Golden pick!',
+    'runwin':    'Boss down! Run complete!',
 }
 
 

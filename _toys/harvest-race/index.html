@@ -4471,7 +4471,9 @@ const sfxBonk = () => tone(240, .2, 'square', .07, 80);
 const sfxHop = () => tone(520, .09, 'triangle', .06, 780);
 // ---- the announcer: ElevenLabs lines in voice/ (made by voice/make_voice.py), loaded once the sound is on ----
 const VOICE_IDS = ['nice','double','mega','ricestorm','unstop','ready','harvest','fever','together','perfect','handoff','shoo','penned','delivered',
-  'golden','goldgot','boar','bonk','star1','star2','star3','cleared','sunset','winner','newhat','milestone','daily'];
+  'golden','goldgot','boar','bonk','star1','star2','star3','cleared','sunset','winner','newhat','milestone','daily',
+  'hurry','clear','boss','world','yum','worldx','power','bonus','rice','triple','giant','cracker','sandals','shield','allclear',
+  'title','p1','p2','p3','p4','pick','bigpick','runwin'];
 const VOX = {}, voxLast = {};
 let voxLoading = false, voxUntil = 0, voxPri = 0;
 function loadVoice(){
