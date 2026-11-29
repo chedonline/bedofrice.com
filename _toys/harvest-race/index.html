@@ -38,6 +38,8 @@ const ACCEL = 2600;          // px/s² speeding up: high = snappy start (top spe
 const FRICTION = 1900;       // px/s² slowing down with the stick let go: a short slide = weight
 const SKID = 5200;           // px/s² when you reverse at speed (skid + dust)
 const LEAN = .22;            // how far the body tips into a change of speed
+const PLAYER_SCALE = 1.1;    // how big the rice-ball farmers are drawn (1 = the original size)
+const PLAYER_SPEED = 0.8;    // multiplies every walking speed (0.8 = 20% slower than the original)
 const CHARGE_SLOW = 0.55;    // speed multiplier while winding up a throw
 const SLASH_R = 54, SLASH_CD = 0.18;   // the spin (3rd tap) waits 0.4 s
 const HOLD_MIN = 0.18, CHARGE_T = 0.75;     // hold longer than HOLD_MIN = throw
@@ -2214,7 +2216,7 @@ function updatePlayer(p, dt, canAct){
     return;
   }
   p.inRice = p.z <= 0 && tallNear(p.x, p.y, 16);
-  let sp = p.inRice ? SPEED_RICE : SPEED_OPEN;
+  let sp = (p.inRice ? SPEED_RICE : SPEED_OPEN)*PLAYER_SPEED;
   if (p.onStair) sp *= STAIR_SLOW;
   if (p.ropeDrag > 0) sp *= ROPE_DRAG;   // the rope drags through the rice it's cutting
   if (p.loadN) sp *= 1 - CARRY_SLOW*p.loadN;   // a heavy load slows you down
@@ -3277,7 +3279,7 @@ function drawSickle(x, y, ang, s){
   ctx.restore();
 }
 function drawPlayer(p){
-  base(); ctx.translate(p.x, p.y);
+  base(); ctx.translate(p.x, p.y); ctx.scale(PLAYER_SCALE, PLAYER_SCALE);
   ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 5, 0, 0, 7); ctx.fill();
   const moving = Math.hypot(p.vx, p.vy) > 20;
   let bob = moving ? Math.abs(Math.sin(p.walk*Math.PI))*4 : 0;
@@ -3317,7 +3319,7 @@ function drawPlayer(p){
   if (p.slashT > 0) {
     // the swoosh: a thick crescent that trails the blade
     const k = 1 - p.slashT/p.slashDur, ease = 1 - (1-k)**3, a0 = Math.atan2(p.fy, p.fx);
-    const R = (p.swing === 2 ? SLASH_R*1.35 : SLASH_R)*(p.power && p.power.kind === 'giant' ? 1.8 : 1);
+    const R = (p.swing === 2 ? SLASH_R*1.35 : SLASH_R)*(p.power && p.power.kind === 'giant' ? 1.8 : 1)/PLAYER_SCALE;   // the swoosh shows the real reach
     let from, to;
     if (p.swing === 2) { from = a0 + Math.max(0, ease - .55)*Math.PI*2; to = a0 + ease*Math.PI*2; }
     else if (p.swing === 1) { to = a0 + 1.4 - Math.max(0, ease - .45)*2.8; from = a0 + 1.4 - ease*2.8; }
@@ -4216,10 +4218,61 @@ let last = performance.now();
 function frame(now){
   requestAnimationFrame(frame);
   if (cv.width !== Math.round(innerWidth*Math.min(2, devicePixelRatio || 1))) resize();
-  const dt = Math.min(1/30, (now - last)/1000); last = now;
+  const raw = (now - last)/1000, dt = Math.min(1/30, raw); last = now;
   idleT += dt; if (idleT > 3) document.body.classList.add('idle');
   if (!G.manual) update(dt);
+  dbgTick(raw);
   draw();
+  if (DBG.on) drawDebug();
+  else if (G.state === 'lobby') drawDebugStrip();
+}
+// ---- debug: a one-line strip in the lobby; ` (backquote) opens the full panel anywhere ----
+function drawDebugStrip(){
+  base();
+  const s = `${VERSION} · updated ${UPDATED} · ${Math.round(DBG.fps)} fps · played ${hms(DBG.play)} in ${DBG.rounds} rounds · \` (backquote): debug panel`;
+  ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(s).width + 28;
+  ctx.fillStyle = 'rgba(10,8,6,.6)'; rr(ctx, W/2 - w/2, H - 30, w, 22, 11); ctx.fill();
+  txt(s, W/2, H - 19, 12, '#f2ead8', 'center', 0, 700);
+}
+const DBG = {on:false, fps:0, fAcc:0, fN:0, worst:0, worstShow:0, session:0, play:0, rounds:0, prevState:'', saveT:0};
+try { DBG.on = localStorage.getItem('harvestDebug') === '1'; DBG.play = +localStorage.getItem('harvestPlayTime') || 0; DBG.rounds = +localStorage.getItem('harvestRounds') || 0; } catch(e) {}
+const UPDATED = (() => { const d = new Date(document.lastModified); return isNaN(d) ? '?' : d.toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); })();
+addEventListener('keydown', e => { if (e.code === 'Backquote') { DBG.on = !DBG.on; try { localStorage.setItem('harvestDebug', DBG.on ? '1' : '0'); } catch(err) {} } });
+function dbgTick(raw){
+  if (raw > 0 && raw < 1) { DBG.fAcc += raw; DBG.fN++; DBG.worst = Math.max(DBG.worst, raw); }
+  if (DBG.fAcc >= .5) { DBG.fps = DBG.fN/DBG.fAcc; DBG.worstShow = DBG.worst; DBG.fAcc = DBG.fN = DBG.worst = 0; }
+  const t = Math.min(raw, .1); DBG.session += t;
+  if (G.state === 'play') DBG.play += t;
+  if (G.state === 'count' && DBG.prevState !== 'count') DBG.rounds++;
+  DBG.prevState = G.state;
+  if ((DBG.saveT += t) > 5) { DBG.saveT = 0; try { localStorage.setItem('harvestPlayTime', Math.round(DBG.play)); localStorage.setItem('harvestRounds', DBG.rounds); } catch(e) {} }
+}
+const hms = s => { s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s/60) % 60; return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+function drawDebug(){
+  const n = a => a ? a.length : 0;
+  const things = n(G.foes) + n(G.fruits) + n(G.parts) + n(G.sheaves) + n(G.booms) + n(G.texts) + n(G.confetti) + n(G.flyers) + n(G.ducks) + n(G.items) + n(G.tosses);
+  const where = ADV ? (isEndless() ? `Endless field ${RUN.n}` : `${ALV().world}-${ALV().num} ${ALV().name}`) : COOP ? `Day ${dayIdx + 1} ${DAY.name}` : LV.name;
+  const L = [
+    ['Harvest Race', `${VERSION} · updated ${UPDATED}`],
+    ['Mode', `${ADV ? 'Adventure' : COOP ? 'Co-op' : 'Race'} · ${where}`],
+    ['State', `${G.state}${G.state === 'play' ? ' · ' + G.clock.toFixed(1) + ' s' : ''}`],
+    ['Frame rate', `${Math.round(DBG.fps)} fps · slowest ${Math.round(DBG.worstShow*1000)} ms`],
+    ['Screen', `${cv.width}×${cv.height} · DPR ${(devicePixelRatio || 1).toFixed(1)}`],
+    ['On screen', `${things} things · ${G.players.length} players · ${n(G.foes)} pests · ${n(G.fruits)} fruit · ${n(G.parts)} bits · ${tallCount} rice`],
+    ['Played', `this visit ${hms(DBG.session)} · in rounds ${hms(DBG.play)} · ${DBG.rounds} rounds`],
+    ['Farmer', `size ×${PLAYER_SCALE} · walk ${Math.round(SPEED_OPEN*PLAYER_SPEED)} px/s, in rice ${Math.round(SPEED_RICE*PLAYER_SPEED)} · swing ${SLASH_R} · throw ${THROW_MIN}-${THROW_MAX} · charge ${CHARGE_T} s`],
+    ...G.players.map(p => [`P${p.slot + 1} ${p.col.n}`, `${p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys ' + p.input.set : 'pad ' + (p.input.index + 1)} · ${Math.round(Math.hypot(p.vx, p.vy))} px/s${p.helper ? ' · helper' : ''}${p.power ? ' · ' + p.power.kind : ''} · hat ${p.hat || 'none'}`]),
+    ['Controllers', G.padsSeen.length ? G.padsSeen.map(p => `${p.index + 1}`).join(', ') + ' seen' : 'none seen yet'],
+  ];
+  base();
+  const lh = 15, h = L.length*lh + 26, w = 520, x = W - w - 8, y = H - h - 8;   // bottom right: clear of the score cards
+  ctx.fillStyle = 'rgba(10,8,6,.72)'; rr(ctx, x, y, w, h, 10); ctx.fill();
+  L.forEach(([k, v], i) => {
+    txt(k, x + 12, y + 14 + i*lh, 11, '#ffd84a', 'left', 0, 800);
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 100, y + 4 + i*lh, w - 110, lh); ctx.clip();
+    txt(v, x + 100, y + 14 + i*lh, 11, '#f2ead8', 'left', 0, 600); ctx.restore();
+  });
+  txt('` (backquote) hides this', x + 12, y + h - 8, 10, 'rgba(255,240,210,.6)', 'left', 0, 600);
 }
 applyMode(); resize(); toLobby();
 requestAnimationFrame(frame);
