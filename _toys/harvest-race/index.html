@@ -407,6 +407,7 @@ function join(input){
     swing:0, lastSlash:-9, slashDur:.2, hop:0, full:false, z:0, vz:0, tier:tierAt(x, y), onStair:false, stairK:-1, stairX:0,
     st:newStats(), ping:false, pingPrev:false, pingT:0, pushT:0, wantUp:0, vault:null, ropeDrag:0, syncT:-9,
     load:0, loadN:0, handCD:0, fullT:0, seeds:SEEDS, rowStreak:0, lastPlant:null, pedCD:0};
+  p.joinT = G.t; if (G.state === 'title' || G.state === 'lobby') setTimeout(() => say('p' + (slot + 1), 4, 0), 150);
   p.hat = startHat(p); p.helper = p.input.type !== 'bot' && !!HELP_PICKS[inputKey(p.input)];
   G.players.push(p); G.players.sort((a,b) => a.slot - b.slot);
   toast(`P${slot+1} ${p.col.n} joined (${deviceLabel(p)})`);
@@ -417,7 +418,7 @@ function join(input){
 const newStats = () => ({cut:0, picked:0, gold:0, bonked:0, bonks:0, hops:0, climbs:0, ducks:0, pings:0, helps:0, syncs:0, dist:0,
   birds:0, penned:0, delivered:0, handoffs:0, perfects:0, planted:0, drove:0, cranks:0, foes:0, fruit:0, powers:0, letters:0});
 // co-op: you can drop in while the day is on
-const canJoinNow = () => G.state === 'lobby' || (COOP && (G.state === 'play' || G.state === 'count'));
+const canJoinNow = () => G.state === 'lobby' || G.state === 'title' || (COOP && (G.state === 'play' || G.state === 'count'));
 function deviceLabel(p){
   const i = p.input;
   if (i.type === 'bot') return 'CPU';
@@ -2274,7 +2275,7 @@ function updatePlayer(p, dt, canAct){
   p.cd = Math.max(0, p.cd-dt); p.slashT = Math.max(0, p.slashT-dt);
   p.dizzy = Math.max(0, p.dizzy-dt); p.catchT = Math.max(0, p.catchT-dt);
   p.pingT = Math.max(0, p.pingT - dt); p.ropeDrag = Math.max(0, p.ropeDrag - dt);
-  if (p.ping && !p.pingPrev && p.connected) { if (G.state === 'lobby') cycleHat(p); else doPing(p); }
+  if (p.ping && !p.pingPrev && p.connected) { if (G.state === 'lobby' || G.state === 'title') cycleHat(p); else doPing(p); }
   p.pingPrev = p.ping;
   p.pedCD = Math.max(0, p.pedCD - dt); p.handCD = Math.max(0, p.handCD - dt);
   if (p.power) { p.power.t -= dt; if (p.power.t <= 0 || (p.power.kind === 'cracker' && p.power.n <= 0)) { p.power = null; tone(600, .15, 'triangle', .05, 300); } } p.fullT = Math.max(0, p.fullT - dt);
@@ -2794,7 +2795,7 @@ addEventListener('keydown', e => {
   else if (c === 'KeyT') switchLevel(1);
   else if (c === 'KeyO') switchMode();
   else if (c === 'KeyH' && G.state === 'lobby') { for (const p of G.players) if (p.input.type === 'key') setHelper(p, !p.helper); }
-  else if (c === 'KeyQ') { if (G.state === 'paused' || G.state === 'end') toLobby(); }
+  else if (c === 'KeyQ') { if (G.state === 'paused' || G.state === 'end') toLobby(); else if (G.state === 'lobby') toTitle(); }
   else if (c === 'KeyM') { muted = !muted; if (windGain) windGain.gain.value = muted ? 0 : .025; toast(muted ? 'Sound off (M)' : 'Sound on'); }
   else if (canJoinNow()) {
     for (const set of ['A','B']) if (KEYSETS[set].b.includes(c) && !G.players.some(p => p.input.type === 'key' && p.input.set === set)) {
@@ -2887,6 +2888,7 @@ function rumble(p, ms, strong, weak){
 
 // ---- game flow -----------------------------------------------------------------
 function startPressed(){
+  if (G.state === 'title') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } G.state = 'lobby'; tone(784, .1, 'triangle', .09); tone(1175, .14, 'triangle', .08, null, .07); return; }
   if (G.state === 'lobby') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); }
   else if (G.state === 'play' || G.state === 'count') pause(true);
   else if (G.state === 'paused') pause(false);
@@ -2898,11 +2900,11 @@ function startPressed(){
   }
 }
 function backPressed(){
-  if (G.state === 'lobby') addBot();
+  if (G.state === 'lobby' || G.state === 'title') addBot();
   else if (G.state === 'paused' || (G.state === 'end' && G.endT > END0() + 1.2)) toLobby();
 }
 function addBot(){
-  if (G.state !== 'lobby') return;
+  if (G.state !== 'lobby' && G.state !== 'title') return;
   if (G.players.length < 4) join({type:'bot'});
   else if (G.players.some(p => p.input.type === 'bot')) { G.players = G.players.filter(p => p.input.type !== 'bot'); toast('CPUs removed'); }
 }
@@ -3168,6 +3170,10 @@ function update(dt){
   if (!g.on) { g.next -= dt; if (g.next <= 0) { g.on = true; g.x = -160; gustSound(); } }
   else { g.x += 420*dt; if (g.x > W+160) { g.on = false; g.next = rand(5, 11); } }
 
+  if (G.state === 'title') {
+    G.titleT = (G.titleT || 0) + dt;
+    if (!G.titleSaid && AC && AC.state === 'running') { G.titleSaid = true; say('title', 6, 0); }
+  }
   if (G.state === 'lobby') {
     if (!F.plant && tallCount < TOTAL*.45 && !G.booms.length) { resetField(); G.sheaves = []; toast('The rice grew back'); }
     if (F.plant && PLANT.filter(c => c.s).length > PLANT.length*.5) { resetField(); toast('Fresh mud'); }
@@ -3830,6 +3836,50 @@ function pill(cx, cy, l, r, label){
   txt(r, cx + 150, cy, 14, 'rgba(255,240,210,.8)', 'center', 0, 800);
   txt(label, cx, cy, 20, '#ffe7a0', 'center', 0, 900);
 }
+// ---- title screen: the big wordmark, and everyone who has joined standing underneath ----
+function toTitle(){ toLobby(); G.state = 'title'; G.titleT = 0; }
+function drawTitle(){
+  base(); const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1);
+  ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
+  // rice stalks swaying along the bottom
+  for (let i=0; i<72; i++) {
+    const x = i*18.5 - 10, h0 = 30 + (i*37 % 24), sw = Math.sin(t*1.3 + i*.55)*7;
+    ctx.strokeStyle = `rgba(214,170,74,${.16 + (i % 3)*.07})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, H + 10); ctx.quadraticCurveTo(x + sw*.3, H - h0*.5, x + sw, H - h0); ctx.stroke();
+    ctx.fillStyle = `rgba(232,190,90,${.22 + (i % 3)*.08})`; ctx.beginPath(); ctx.ellipse(x + sw + 2, H - h0 - 6, 3.5, 9, .25 + sw*.02, 0, 7); ctx.fill();
+  }
+  // the wordmark
+  ctx.save(); ctx.translate(W/2, 196); const s = .7 + .3*(1 - (1 - k)**3); ctx.scale(s, s); ctx.globalAlpha = k;
+  txt('BED OF RICE', 0, 0, 152, '#fff3dc', 'center', 0, 900);
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = k; if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
+  txt('HARVEST RACE', W/2 + 5, 296, 26, '#ffd84a', 'center', 0, 900);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.restore();
+  // four player slots
+  const sw = 236, gap = 24, x0 = W/2 - (4*sw + 3*gap)/2, y0 = 340, sh = 224;
+  for (let sl=0; sl<4; sl++) {
+    const p = G.players.find(q => q.slot === sl), x = x0 + sl*(sw + gap);
+    if (p) {
+      ctx.fillStyle = p.col.c + '33'; rr(ctx, x, y0, sw, sh, 24); ctx.fill();
+      ctx.strokeStyle = p.col.c; ctx.lineWidth = 5; rr(ctx, x, y0, sw, sh, 24); ctx.stroke();
+      const jt = G.t - (p.joinT ?? -9), drop = jt < .3 ? -((1 - jt/.3)**2)*170 : -Math.abs(Math.sin((jt - .3)*9))*26*Math.exp(-(jt - .3)*4);
+      const idle = Math.abs(Math.sin(t*3 + sl))*4;
+      ctx.save(); ctx.translate(x + sw/2, y0 + 138 + drop - idle); ctx.scale(1.9, 1.9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
+      txt(`P${sl + 1} ${p.col.n}`, x + sw/2, y0 + 172, 26, '#fff3dc', 'center', 0, 900);
+      txt(deviceLabel(p) + (p.helper ? ' · helper' : ''), x + sw/2, y0 + 200, 14, 'rgba(255,243,220,.7)', 'center', 0, 700);
+    } else {
+      ctx.save(); ctx.setLineDash([12, 10]); ctx.strokeStyle = 'rgba(255,243,220,.3)'; ctx.lineWidth = 4; rr(ctx, x, y0, sw, sh, 24); ctx.stroke(); ctx.restore();
+      txt(`P${sl + 1}`, x + sw/2, y0 + 86, 54, 'rgba(255,243,220,.16)', 'center', 0, 900);
+      ctx.globalAlpha = .45 + .35*Math.sin(t*3 + sl); txt('Press A', x + sw/2, y0 + 148, 24, '#fff3dc', 'center', 0, 900); ctx.globalAlpha = 1;
+    }
+  }
+  const go = G.players.length > 0;
+  ctx.globalAlpha = .65 + .35*Math.sin(t*4);
+  txt(go ? 'Press Start to play' : 'Press A to join', W/2, 604, 38, go ? '#ffd84a' : '#fff3dc', 'center', 0, 900);
+  ctx.globalAlpha = 1;
+  txt('More players: press A on each controller.   View: add a CPU.   Y: change hat.   Keys: Space or Enter joins, G plays', W/2, 640, 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
+  txt(VERSION, W - 20, 20, 13, 'rgba(255,243,220,.4)', 'right', 0, 800);
+}
 function drawLobby(){
   const {x, y, w, h} = LOBBY;
   panel(x, y, w, h);
@@ -4186,7 +4236,8 @@ function draw(){
   ctx.globalAlpha = 1;
   drawHUD();
   drawFx();
-  if (G.state === 'lobby') drawLobby();
+  if (G.state === 'title') drawTitle();
+  else if (G.state === 'lobby') drawLobby();
   else if (G.state === 'count') {
     const pre = (G.countLen || COUNT) - COUNT, n = 3 - Math.floor(Math.max(0, G.countT - pre)/(COUNT/3));
     const intro = G.intro && G.intro.length;
@@ -4373,7 +4424,7 @@ function drawDebug(){
   });
   txt('` (backquote) hides this', x + 12, y + h - 8, 10, 'rgba(255,240,210,.6)', 'left', 0, 600);
 }
-applyMode(); resize(); toLobby();
+applyMode(); resize(); toTitle();
 requestAnimationFrame(frame);
 
 window.__harvest = {
