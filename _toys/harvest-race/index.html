@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Harvest Race · Bed of Rice</title>
+<title>Harvest Race v0.1 · Bed of Rice</title>
 <style>
   html,body{margin:0;height:100%;background:#6f8d3c;overflow:hidden;touch-action:none}
   canvas{display:block;width:100vw;height:100vh}
@@ -24,7 +24,7 @@
    tap while it's out = call it back. Start = begin / pause. */
 
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-const W = 1280, H = 720;
+const W = 1280, H = 720, VERSION = 'v0.1';
 const FONT = "ui-rounded,'SF Pro Rounded','Nunito','Segoe UI',system-ui,sans-serif";
 
 // ---- tuning knobs -------------------------------------------------------
@@ -52,7 +52,7 @@ const STARS_DUO = [.6, .85, 1.05], STARS_SOLO = [.4, .6, .8], STARS_CREW = [.65,
 const CREW_DUCKS = 2;   // co-op: extra ducks for each player past two
 // co-op days: each day is a field plus one or two new things to deal with
 const CARRY_MAX = 12, CARRY_SLOW = .032, HANDOFF_BONUS = 1.25;  // carry days: what you pick up rides on your back
-const BEAT = .5, PERFECT_W = .08, GOOD_W = .16;   // the rhythm for the thresher pedal and for planting (120 bpm)
+const BEAT = .5, PERFECT_W = .1, GOOD_W = .2;   // the rhythm for the thresher pedal and for planting (120 bpm)
 const THRESH_AUTO = 1.2;                           // s per sheaf when nobody is on the pedal
 const CART_MAX = 40, CART_SPEED = 95, PULLEY_MAX = 30, PULLEY_AUTO = 30, PULLEY_CRANK = 26;
 const PEN_BONUS = 10, FLOCK_EVERY = [7, 12], FLOCK_EAT = .32, FLOCK_STAY = 12, SEEDS = 12;
@@ -403,7 +403,7 @@ function join(input){
     swing:0, lastSlash:-9, slashDur:.2, hop:0, full:false, z:0, vz:0, tier:tierAt(x, y), onStair:false, stairK:-1, stairX:0,
     st:newStats(), ping:false, pingPrev:false, pingT:0, pushT:0, wantUp:0, vault:null, ropeDrag:0, syncT:-9,
     load:0, loadN:0, handCD:0, fullT:0, seeds:SEEDS, rowStreak:0, lastPlant:null, pedCD:0};
-  p.hat = startHat(p);
+  p.hat = startHat(p); p.helper = p.input.type !== 'bot' && !!HELP_PICKS[inputKey(p.input)];
   G.players.push(p); G.players.sort((a,b) => a.slot - b.slot);
   toast(`P${slot+1} ${p.col.n} joined (${deviceLabel(p)})`);
   sfxJoin(); rumble(p, 120, .4, .4);
@@ -1083,6 +1083,92 @@ function wrapTxt(s, x, y, maxW, size, col){
   if (line) txt(line, x, yy, size, col, 'center', 0, 700);
 }
 
+// ---- teaching: first-time prompts (once per browser; "Show the tips again" in the pause menu) ----
+let TIPS = {};
+try { TIPS = JSON.parse(localStorage.getItem('harvestTips') || '{}') || {}; } catch(e) {}
+function tip(id, text, at){
+  if (!ADV || TIPS[id] || (G.tip && G.tip.t < 3.5) || !G.players.some(p => p.input.type !== 'bot')) return;
+  TIPS[id] = 1; try { localStorage.setItem('harvestTips', JSON.stringify(TIPS)); } catch(e) {}
+  G.tip = {text, at, t:0}; tone(988, .08, 'sine', .06); tone(1480, .1, 'sine', .05, null, .07);
+}
+function drawTip(){
+  const T = G.tip; if (!T) return;
+  const a = clamp(Math.min(T.t/.2, (5.5 - T.t)/.4), 0, 1); if (a <= 0) return;
+  const at = T.at && !T.at.dead ? T.at : null, z = ADV && MAP ? MAP.cam.z : 1;
+  base(); ctx.save(); ctx.globalAlpha = a;
+  ctx.font = `800 ${16/z}px ${FONT}`;
+  const words = T.text.split(' '), lines = []; let line = '';
+  for (const w of words) { const t2 = line ? line + ' ' + w : w; if (ctx.measureText(t2).width > 300/z && line) { lines.push(line); line = w; } else line = t2; }
+  lines.push(line);
+  const bw = 330/z, lh = 21/z, bh = lines.length*lh + 18/z;
+  let x = at ? at.x : (MAP ? MAP.cam.cx : W/2), y = at ? at.y - 80 - bh : (MAP ? MAP.cam.cy + 60 : H/2);
+  let below = false;
+  if (MAP) {
+    const c = MAP.cam, hw = W/2/c.z - 10, hh = H/2/c.z - 10, top = c.cy - hh + 140/c.z;
+    x = clamp(x, c.cx - hw + bw/2, c.cx + hw - bw/2);
+    if (at && y < top) { y = at.y + 26; below = true; }   // no room above (the HUD): put it under the target
+    y = clamp(y, top, c.cy + hh - bh);
+  }
+  const pop = T.t < .15 ? .8 + T.t/.15*.2 : 1; ctx.translate(x, y + bh/2); ctx.scale(pop, pop); ctx.translate(-x, -(y + bh/2));
+  ctx.fillStyle = 'rgba(255,250,235,.96)'; rr(ctx, x - bw/2, y, bw, bh, 14/z); ctx.fill();
+  ctx.strokeStyle = '#ffb84a'; ctx.lineWidth = 3/z; rr(ctx, x - bw/2, y, bw, bh, 14/z); ctx.stroke();
+  if (at) { const ax = clamp(at.x, x - bw/2 + 20, x + bw/2 - 20), ey = below ? y + 1 : y + bh - 1, ty = below ? y - 12/z : y + bh + 12/z;
+    ctx.fillStyle = 'rgba(255,250,235,.96)'; ctx.beginPath(); ctx.moveTo(ax - 9/z, ey); ctx.lineTo(ax, ty); ctx.lineTo(ax + 9/z, ey); ctx.fill(); }
+  lines.forEach((l, i) => txt(l, x, y + 9/z + lh*(i + .5), 16/z, '#3a2b24', 'center', 0, 800));
+  ctx.restore();
+}
+// the first level a pest (or mud, or night) turns up in, it gets a little card during the countdown
+const PEST_INFO = {
+  weevil:  'It runs away. Hold A and let go to throw your sickle: it dazes it. Then walk into it.',
+  mouse:   'It darts about and steals sheaves. Bonk it and you get the sheaf back.',
+  sparrow: 'It flies between spots. Hit it when it lands, or throw your sickle at it.',
+  boar:    'It charges along a red line: step aside! When it runs into water it gets dazed. Bonk it 3 times.',
+  crab:    'It walks sideways and its claws block a swing from the side. Hit it from above or below.',
+  frog:    'It hops about, even over water. Hit it when it lands, or throw.',
+  snail:   'Its shell is at the front: hit it from behind. Its slime slows you down.',
+  crow:    'It circles up high, then swoops at you. When it rests on the ground, bonk it!',
+};
+function levelIntro(){
+  if (!ADV || isEndless()) return [];
+  const L = ALV(), seen = new Set(), seenMud = ADV_LEVELS.slice(0, advIdx).some(l => l.map.join('').includes('M')), seenNight = ADV_LEVELS.slice(0, advIdx).some(l => l.night);
+  for (const l of ADV_LEVELS.slice(0, advIdx)) for (const ch of l.map.join('')) if (PEST_LETTERS[ch.toLowerCase()] && !'RHTPM'.includes(ch)) seen.add(PEST_LETTERS[ch.toLowerCase()]);
+  const out = [];
+  for (const ch of new Set(L.map.join(''))) { const k = PEST_LETTERS[ch.toLowerCase()]; if (k && !'RHTPM'.includes(ch) && !seen.has(k)) { out.push({kind:k, text:PEST_INFO[k]}); seen.add(k); } }
+  if (L.map.join('').includes('M') && !seenMud) out.push({icon:'🟫', name:'Mud', text:'Mud squares slow you down. Go round them if you can.'});
+  if (L.night && !seenNight) out.push({icon:'🏮', name:'Night', text:'You only see what your lantern lights up. Look for the shining eyes.'});
+  return out.slice(0, 2);
+}
+function drawIntro(){
+  const I = G.intro; if (!I || !I.length || G.state !== 'count') return;
+  const bw = 620, bh = 96, x = W/2 - bw/2, y0 = H - 40 - I.length*(bh + 10);
+  I.forEach((it, i) => {
+    const y = y0 + i*(bh + 10);
+    ctx.setTransform(SC, 0, 0, SC, OX, OY);
+    ctx.fillStyle = 'rgba(255,250,235,.96)'; rr(ctx, x, y, bw, bh, 18); ctx.fill(); ctx.strokeStyle = '#ffb84a'; ctx.lineWidth = 4; rr(ctx, x, y, bw, bh, 18); ctx.stroke();
+    if (it.kind) {   // a live drawing of the pest
+      const keep = [SC, OX, OY]; SC = keep[0]*1.6; OX = keep[1] + keep[0]*(x + 60); OY = keep[2] + keep[0]*(y + 72);
+      drawFoe({kind:it.kind, x:0, y:0, z:0, face:1, spawnT:0, walk:G.t*4, state:it.kind === 'crow' ? 'rest' : 'walk', hp:1, dirx:1, t:1});
+      [SC, OX, OY] = keep; ctx.setTransform(SC, 0, 0, SC, OX, OY);
+    } else txt(it.icon, x + 60, y + bh/2, 40, '#3a2b24', 'center', 0, 900);
+    txt(`New: ${it.kind ? it.kind[0].toUpperCase() + it.kind.slice(1) : it.name}`, x + 120, y + 26, 22, '#c4473b', 'left', 0, 900);
+    ctx.font = `700 14px ${FONT}`; const words = it.text.split(' '); let line = '', yy = y + 52;
+    for (const w of words) { const t2 = line ? line + ' ' + w : w; if (ctx.measureText(t2).width > bw - 140 && line) { txt(line, x + 120, yy, 14, '#3a2b24', 'left', 0, 700); line = w; yy += 19; } else line = t2; }
+    txt(line, x + 120, yy, 14, '#3a2b24', 'left', 0, 700);
+  });
+}
+// ---- helper mode: per player, so a little one and a grown-up play the same game ----
+// auto-aimed throws, a bigger and longer daze bubble, longer swings, a quicker charge, gentle bumps,
+// no bonks from friends' sickles, fruit comes from further, wider rhythm windows
+let HELP_PICKS = {};
+try { HELP_PICKS = JSON.parse(localStorage.getItem('harvestHelpers') || '{}') || {}; } catch(e) {}
+function setHelper(p, on){
+  p.helper = on; const key = inputKey(p.input);
+  if (key) { HELP_PICKS[key] = on; try { localStorage.setItem('harvestHelpers', JSON.stringify(HELP_PICKS)); } catch(e) {} }
+  toast(`P${p.slot + 1} helper ${on ? 'on: auto-aim, bigger bubbles, gentle bumps' : 'off'}`);
+  tone(on ? 784 : 523, .08, 'triangle', .07); tone(on ? 1175 : 392, .1, 'triangle', .06, null, .06);
+}
+const chargeT = p => p && p.helper ? .45 : CHARGE_T;
+
 // ---- pests: each with one simple behaviour; bonk one and it pops into fruit ----
 const FOE = {
   weevil: {hp:1, r:13, fruit:['cherry'], val:100, sp:38},
@@ -1104,6 +1190,20 @@ function spawnFoes(){
 }
 const foeHot = f => f.spawnT <= 0 && !(f.daze > 0) && !(f.kind === 'boar' && f.state === 'stun') && !(f.z > 10) && !(f.kind === 'crow' && f.state === 'rest');
 const foeSoft = (f, src) => f.spawnT <= 0 && (f.kind === 'boar' ? f.state === 'stun' : (f.kind === 'sparrow' || f.kind === 'crow' || f.kind === 'frog') ? (src === 'boom' || f.z < 10) : true);
+// the centre of the nearest square you can walk on
+function nearestWalk(x, y){
+  const c0 = Math.floor(x/TILE), r0 = Math.floor(y/TILE);
+  for (let rad=0; rad<20; rad++) {
+    let best = null, bd = 1e9;
+    for (let dr=-rad; dr<=rad; dr++) for (let dc=-rad; dc<=rad; dc++) {
+      if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+      const r = r0 + dr, c = c0 + dc; if (r < 0 || r > 17 || c < 0 || c > 31 || !walkT(MAP.grid[r][c])) continue;
+      const cx = c*TILE + TILE/2, cy = r*TILE + TILE/2, d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = {x:cx, y:cy}; }
+    }
+    if (best) return best;
+  }
+  return {x, y};
+}
 function randomWalkSpot(near, rad){
   for (let k=0; k<40; k++) { const x = near.x + rand(-rad, rad), y = near.y + rand(-rad, rad); if (walkable(x, y) && walkable(x + 10, y) && walkable(x - 10, y)) return {x, y}; }
   return {x:near.x, y:near.y};
@@ -1124,6 +1224,13 @@ function updateFoes(dt){
     const D = FOE[f.kind];
     f.spawnT -= dt; f.hitT -= dt;
     if (f.spawnT > 0) continue;
+    // safety net: a pest that ends up on water or a house (and isn't flying) floats back to land,
+    // so a level can always be finished
+    const flying = f.z > 5 && (f.state === 'circle' || f.state === 'aim' || f.state === 'swoop' || f.state === 'fly' || f.state === 'hop');
+    if (!flying && !walkable(f.x, f.y)) {
+      const to = nearestWalk(f.x, f.y), dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), st = Math.min(d, 260*dt);
+      f.x += dx/(d || 1)*st; f.y += dy/(d || 1)*st;
+    }
     if (f.daze > 0) {   // dazed by a thrown sickle: spinning stars, and walking into it pops it
       f.daze -= dt; f.vx = f.vy = 0; f.z = Math.max(0, f.z - 200*dt);
       for (const p of G.players) if (p.dizzy <= 0 && dist(p, f) < foeR(f) + 16) { popDazed(f, p); break; }
@@ -1210,7 +1317,7 @@ function updateFoes(dt){
     } else if (f.kind === 'boar') {
       if (f.state === 'walk') {
         if (near) { const a = Math.atan2(near.y - f.y, near.x - f.x); f.vx = Math.cos(a)*D.sp*hm; f.vy = Math.sin(a)*D.sp*hm; moveTile(f, dt, 18, 8); }
-        if (f.t <= 0 && near) { f.state = 'wind'; f.t = .85/hm; f.aim = Math.atan2(near.y - f.y, near.x - f.x); say('boar', 2, 7); tone(160, .4, 'sawtooth', .06, 90); }
+        if (f.t <= 0 && near) { f.state = 'wind'; f.t = .85/hm; f.aim = Math.atan2(near.y - f.y, near.x - f.x); say('boar', 2, 7); tone(160, .4, 'sawtooth', .06, 90); tip('boar', 'The boar will charge along the red line: step aside!', f); }
       } else if (f.state === 'wind') {   // pawing the ground, the "!" and the line it will charge along
         f.vx = f.vy = 0; if (Math.random() < dt*12) puff(f.x - Math.cos(f.aim)*14, f.y, 1, '#e0d2a6');
         if (f.t <= 0) { f.state = 'charge'; f.t = 3; }
@@ -1231,8 +1338,10 @@ function updateFoes(dt){
       if (p.hurtCD > 0 || p.vault || dist(p, f) > foeR(f) + 12) continue;
       if (p.power && p.power.kind === 'shield') { hitFoe(f, p, 'boom'); continue; }   // the shield dazes what it bumps
       const a = Math.atan2(p.y - f.y, p.x - f.x), big = (f.kind === 'boar' && f.state === 'charge') || f.big;
-      p.vx += Math.cos(a)*(big ? 520 : 300); p.vy += Math.sin(a)*(big ? 520 : 300);
-      p.dizzy = (big ? 1.3 : .8)*.5**bn('tough'); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++;
+      const gentle = p.helper ? .4 : 1;
+      p.vx += Math.cos(a)*(big ? 520 : 300)*gentle; p.vy += Math.sin(a)*(big ? 520 : 300)*gentle;
+      if (!TIPS.hurt) tip('hurt', 'Ouch! Touching a pest makes you dizzy. Throw your sickle from a distance instead.', p);
+      p.dizzy = (big ? 1.3 : .8)*.5**bn('tough')*(p.helper ? .35 : 1); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++;
       sfxBonk(); say('bonk', 1, 5); rumble(p, 220, .7, .5); G.shake = Math.max(G.shake, big ? 8 : 4);
       addText(p.x, p.y - 56, big ? 'OOF!' : 'ouch!', '#ffd2c8', big ? 26 : 18);
     }
@@ -1273,13 +1382,14 @@ function hitFoe(f, p, src){
   if (f.hitT > 0 || f.spawnT > 0) return;
   if (f.daze > 0) return popDazed(f, p);   // anything that touches a dazed pest pops it
   if (src === 'boom' && f.kind !== 'boar') {
-    f.daze = 2.6 + 1.5*bn('bubble'); f.hitT = .2; f.state = f.kind === 'sparrow' ? 'land' : f.state; f.t = 2.6;
+    f.daze = 2.6 + 1.5*bn('bubble') + (p.helper ? 2 : 0); f.hitT = .2; f.state = f.kind === 'sparrow' ? 'land' : f.state; f.t = 2.6;
     addText(f.x, f.y - 40, 'dazed!', '#ffe7a0', 16); tone(700, .12, 'triangle', .07, 1100); rumble(p, 60, .2, .3);
+    tip('pop', 'Dazed! Walk into it to pop it into fruit.', f);
     return;
   }
   const blocked = f.daze > 0 ? null : foeBlocks(f, p, src);
-  if (blocked) { f.hitT = .3; tone(1700, .05, 'triangle', .07); tone(1300, .05, 'triangle', .05, null, .05); addText(f.x, f.y - 44, blocked, '#fff', 14); const a = Math.atan2(p.y - f.y, p.x - f.x); p.vx += Math.cos(a)*180; p.vy += Math.sin(a)*180; return; }
-  if (!foeSoft(f, src)) { f.hitT = .3; tone(1500, .05, 'triangle', .06); addText(f.x, f.y - 40, f.kind === 'boar' ? 'too tough!' : 'missed!', '#fff', 14); return; }
+  if (blocked) { tip('block-' + f.kind, f.kind === 'crab' ? 'The claws block from the side! Hit the crab from above or below.' : 'The shell blocks from the front! Hit the snail from behind.', f); f.hitT = .3; tone(1700, .05, 'triangle', .07); tone(1300, .05, 'triangle', .05, null, .05); addText(f.x, f.y - 44, blocked, '#fff', 14); const a = Math.atan2(p.y - f.y, p.x - f.x); p.vx += Math.cos(a)*180; p.vy += Math.sin(a)*180; return; }
+  if (!foeSoft(f, src)) { tip(f.kind === 'boar' ? 'boarhit' : 'air', f.kind === 'boar' ? 'Too tough while it charges! Make it run into water, then bonk it while it is dazed.' : 'It is in the air! Wait till it lands, or throw your sickle.', f); f.hitT = .3; tone(1500, .05, 'triangle', .06); addText(f.x, f.y - 40, f.kind === 'boar' ? 'too tough!' : 'missed!', '#fff', 14); return; }
   f.hp--; f.hitT = .3; f.flash = .15;
   if (f.hp > 0) {
     const a = Math.atan2(f.y - p.y, f.x - p.x); f.vx = Math.cos(a)*200; f.vy = Math.sin(a)*200; moveTile(f, .08, 18, 8);
@@ -1291,6 +1401,7 @@ function hitFoe(f, p, src){
 }
 function defeatFoe(f, p){
   f.dead = true; p.st.foes++;
+  tip('fruit', 'Walk over the fruit to grab it. Pop pests quickly one after another for bigger fruit!', f);
   G.chain = G.t - (G.chainT ?? -9) < 2.5 + bn('lucky') ? G.chain + 1 : 1; G.chainT = G.t;
   const mult = Math.min(G.chain, 5), D = FOE[f.kind];
   const fruitList = f.big ? [...D.fruit, ...D.fruit, ...D.fruit, 'goldapple'] : D.fruit;
@@ -1322,8 +1433,8 @@ function updateFruits(dt){
       if (fr.z <= 0) { fr.z = 0; if (fr.vz < -150) { fr.vz *= -.45; fr.vx *= .6; fr.vy *= .6; tone(900, .03, 'sine', .03); } else { fr.landed = true; fr.vz = 0; } }
     }
     if (fr.t < .5) continue;
-    let best = null, bd = G.clearT !== undefined ? 2000 : 70*(1 + bn('magnet'));
-    for (const p of G.players) { const d = dist(p, fr); if (d < bd) { bd = d; best = p; } }
+    let best = null, bd = 1e9;
+    for (const p of G.players) { const d = dist(p, fr), R = G.clearT !== undefined ? 2000 : 70*(1 + bn('magnet'))*(p.helper ? 1.6 : 1); if (d < R && d < bd) { bd = d; best = p; } }
     if (!best) continue;
     if (bd < 26) {
       fr.dead = true; best.score += fr.val; best.st.fruit++; bankFrom(best.x, best.y - 30, fr.val, 3);
@@ -1352,7 +1463,7 @@ function dropItems(f, p){
   const power = !G.items.some(i => i.power) && (G.chain >= 3 || Math.random() < .13);
   if (power) { const kinds = Object.keys(POWERS); G.items.push({x:f.x, y:f.y, z:20, vz:300, power:kinds[(Math.random()*kinds.length)|0], t:0}); }
   const missing = RICE.filter(c => !G.letters.includes(c) && !G.items.some(i => i.letter === c));
-  if (missing.length && Math.random() < .16) G.items.push({x:f.x + 14, y:f.y, z:20, vz:260, letter:missing[(Math.random()*missing.length)|0], t:0});
+  if (missing.length && Math.random() < .16) G.items.push({x:walkable(f.x + 14, f.y) ? f.x + 14 : f.x, y:f.y, z:20, vz:260, letter:missing[(Math.random()*missing.length)|0], t:0});
 }
 function updateItems(dt){
   if (!ADV || G.state !== 'play') return;
@@ -1392,8 +1503,8 @@ function updateItems(dt){
   for (const c of G.crackers) {
     if (!c.boom) {
       c.x += c.dx*420*dt; c.y += c.dy*420*dt; c.trav += 420*dt; c.spin += dt*20;
-      const hitFoe = G.foes.some(f => dist(f, c) < foeR(f) + 10);
-      if (c.trav >= c.dist || hitFoe || c.x < 0 || c.x > W || c.y < 0 || c.y > H) {
+      const touching = G.foes.some(f => dist(f, c) < foeR(f) + 10);
+      if (c.trav >= c.dist || touching || c.x < 0 || c.x > W || c.y < 0 || c.y > H) {
         c.boom = .4; G.shake = Math.max(G.shake, 9); G.hitstop = Math.max(G.hitstop, .06);
         noise(.5, 1800, 120, .3, .8); tone(70, .35, 'sine', .2, 40);
         for (const f of G.foes) if (dist(f, c) < 120 + foeR(f)) {
@@ -1599,7 +1710,8 @@ function drawFoe(f){
 }
 // CPUs on a grid: walk square to square around the water (breadth-first over the squares)
 function tileStep(p, tx, ty){
-  const c0 = Math.floor(p.x/TILE), r0 = Math.floor(p.y/TILE), c1 = Math.floor(tx/TILE), r1 = Math.floor(ty/TILE);
+  const cl = (v, hi) => Math.max(0, Math.min(hi, v));   // targets just off the grid (a circling crow) stay in range
+  const c0 = cl(Math.floor(p.x/TILE), 31), r0 = cl(Math.floor(p.y/TILE), 17), c1 = cl(Math.floor(tx/TILE), 31), r1 = cl(Math.floor(ty/TILE), 17);
   if (c0 === c1 && r0 === r1) return [tx, ty];
   const key = (c, r) => r*32 + c, prev = new Int16Array(32*18).fill(-1), q = [key(c0, r0)]; prev[q[0]] = q[0];
   for (let i=0; i<q.length; i++) {
@@ -1612,7 +1724,8 @@ function tileStep(p, tx, ty){
     }
   }
   let k = key(c1, r1); if (prev[k] === -1) return [tx, ty];
-  const path = []; while (k !== key(c0, r0)) { path.push(k); k = prev[k]; }
+  const path = []; while (k !== key(c0, r0) && path.length < 600) { path.push(k); k = prev[k]; if (k === undefined || k < 0) return [tx, ty]; }
+  if (!path.length) return [tx, ty];
   const nx = path[path.length - 1], step2 = path[path.length - 2];
   const use = step2 !== undefined && path.length > 2 ? nx : nx;
   return [(use % 32)*TILE + TILE/2, ((use/32)|0)*TILE + TILE/2];
@@ -1649,7 +1762,7 @@ function drawAdvHud(){
   for (let i=0; i<3; i++) drawStar(W/2 + 10 + i*26, 60, 10, i < stars ? '#ffd84a' : '#7a6a52', INK);
   if (isEndless() && G.hurry && G.clearT === undefined) txt(`sunset in ${Math.max(0, Math.ceil(par + 45 + 15*bn('time') - t))}s`, W/2 + 96, 60, 14, '#ffd2c8', 'left', 3, 900);
   else txt(`par ${par}s`, W/2 + 96, 60, 13, '#fff', 'left', 3, 800);
-  RICE.forEach((c, i) => { const x = W/2 - 39 + i*26, y = 114, got = G.letters.includes(c);
+  RICE.forEach((c, i) => { const x = W/2 - 196 + i*25, y = 60, got = G.letters.includes(c);
     ctx.fillStyle = got ? 'rgba(255,224,102,.95)' : 'rgba(255,255,255,.18)'; ctx.strokeStyle = got ? '#b07d10' : 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.stroke(); txt(c, x, y + 1, 13, got ? '#c4473b' : 'rgba(255,255,255,.5)', 'center', 0, 900); });
   ctx.save(); ctx.translate(W/2, 88); const pop = 1 + G.barPulse*.18; ctx.scale(pop, pop);
@@ -1731,7 +1844,7 @@ function updateConfetti(dt){
 }
 // Harvest Fever: picking up fast fills the meter; full = 6 s of double rice
 function feverAdd(a){
-  if (!COOP || G.state !== 'play' || G.fever > 0 || G.feverCD > 0) return;
+  if (!COOP || ADV || G.state !== 'play' || G.fever > 0 || G.feverCD > 0) return;
   G.feverM += a;
   if (G.feverM < 100) return;
   G.feverM = 100; G.fever = FEVER_T; G.feverNote = 0; say('fever', 4, 1);
@@ -1803,7 +1916,7 @@ function pedal(p){
   const T = ST.thresher; if (p.pedCD > 0) return; p.pedCD = .18;
   T.pedT = .18; p.squash = .3;
   if (!T.qN) { tone(180, .05, 'triangle', .05); return; }
-  const off = beatOff();
+  const off = beatOff()/(p.helper ? 1.6 : 1);
   if (off < PERFECT_W) {
     T.combo++; threshOne(T, 2); p.st.perfects++; feverAdd(8); if (T.combo % 4 === 0) say('perfect', 1, 1);
     addText(T.ped.x, T.ped.y - 72, T.combo >= 3 ? `Perfect x${T.combo}` : 'Perfect!', '#ffe066', 20 + Math.min(10, T.combo));
@@ -1991,7 +2104,7 @@ function plantPress(p){
   let best = null, bd = 30;
   for (const c of PLANT) if (!c.s) { const d = Math.hypot(c.x - tx, c.y - ty); if (d < bd) { bd = d; best = c; } }
   if (!best) { tone(240, .04, 'triangle', .04); return; }
-  const off = beatOff(), q = off < PERFECT_W ? 3 : off < GOOD_W ? 2 : 1;
+  const off = beatOff()/(p.helper ? 1.6 : 1), q = off < PERFECT_W ? 3 : off < GOOD_W ? 2 : 1;
   const last = p.lastPlant, row = last && last.r === best.r && Math.abs(last.c - best.c) === 1;
   p.rowStreak = row ? p.rowStreak + 1 : 0;
   const v = (q + (p.rowStreak >= 3 ? 1 : 0))*feverX();
@@ -2065,7 +2178,7 @@ function land(p){
 }
 function updatePlayer(p, dt, canAct){
   if (!canAct || !p.connected) { p.mx = p.my = 0; }
-  const pressed = p.btn && !p.prev, released = !p.btn && p.prev; p.prev = p.btn;
+  const pressed = p.btn && !p.prev, released = !p.btn && p.prev; p.prev = p.btn; p.tap = pressed;
   p.cd = Math.max(0, p.cd-dt); p.slashT = Math.max(0, p.slashT-dt);
   p.dizzy = Math.max(0, p.dizzy-dt); p.catchT = Math.max(0, p.catchT-dt);
   p.pingT = Math.max(0, p.pingT - dt); p.ropeDrag = Math.max(0, p.ropeDrag - dt);
@@ -2084,7 +2197,7 @@ function updatePlayer(p, dt, canAct){
     if (p.buffer > 0 && p.cd <= 0 && p.hasSickle && !p.charging) { p.buffer = 0; slash(p); }
     if (p.holding && p.btn && p.hasSickle) {
       p.holdT += dt; if (p.holdT > HOLD_MIN) p.charging = true;
-      if (p.charging && !p.full && p.holdT - HOLD_MIN >= CHARGE_T) { p.full = true; tone(1568, .14, 'triangle', .09); tone(2349, .12, 'sine', .05, null, .04); rumble(p, 70, .2, .5); }
+      if (p.charging && !p.full && p.holdT - HOLD_MIN >= chargeT(p)) { p.full = true; tone(1568, .14, 'triangle', .09); tone(2349, .12, 'sine', .05, null, .04); rumble(p, 70, .2, .5); }
     }
     if (released && p.holding) { if (p.charging && p.hasSickle) throwSickle(p); p.holding = p.charging = false; p.holdT = 0; p.full = false; }
   } else { p.holding = p.charging = false; p.holdT = 0; p.full = false; }
@@ -2153,7 +2266,7 @@ function slash(p){
   const chain = G.t - p.lastSlash < .5; p.lastSlash = G.t;
   p.swing = chain ? (p.swing + 1) % 3 : 0;
   const spin = p.swing === 2;
-  const R = (spin ? SLASH_R*1.35 : SLASH_R)*(1 + .2*bn('sickle'))*(p.power && p.power.kind === 'giant' ? 1.8 : 1);
+  const R = (spin ? SLASH_R*1.35 : SLASH_R)*(1 + .2*bn('sickle'))*(p.power && p.power.kind === 'giant' ? 1.8 : 1)*(p.helper ? 1.25 : 1);
   p.cd = spin ? .4 : SLASH_CD;
   p.slashT = p.slashDur = spin ? .3 : .2;
   p.squash = spin ? -.22 : .25;
@@ -2189,7 +2302,13 @@ function puff(x, y, n, c){
     G.parts.push({dust:true, x:x + rand(-6,6), y:y + rand(-2,2), z:2, vx:rand(-60,60), vy:rand(-25,25), vz:rand(20,60), life:0, max:rand(.3,.5), c});
 }
 function throwSickle(p){
-  const ch = clamp((p.holdT-HOLD_MIN)/CHARGE_T, 0, 1), full = ch >= 1;
+  const ch = clamp((p.holdT-HOLD_MIN)/chargeT(p), 0, 1), full = ch >= 1;
+  G.thrown = true;
+  if (p.helper && ADV) {   // helper: aim at the nearest pest that isn't dazed yet
+    let best = null, bd = 560;
+    for (const f of G.foes) if (f.spawnT <= 0 && !(f.daze > 0)) { const d = dist(p, f); if (d < bd) { bd = d; best = f; } }
+    if (best) { const d = Math.max(1, bd); p.fx = (best.x - p.x)/d; p.fy = (best.y - p.y)/d; }
+  }
   if (p.power && p.power.kind === 'cracker' && p.power.n > 0) {   // a firecracker instead: you keep the sickle
     p.power.n--; p.squash = -.3; sfxThrow(ch);
     G.crackers.push({x:p.x + p.fx*12, y:p.y + p.fy*12, dx:p.fx, dy:p.fy, dist:(THROW_MIN + (THROW_MAX - THROW_MIN)*ch)*(1 + .3*bn('throw')), trav:0, spin:0, owner:p});
@@ -2198,7 +2317,7 @@ function throwSickle(p){
   p.hasSickle = false; p.squash = -.3;
   p.vx -= p.fx*70; p.vy -= p.fy*70;   // recoil
   G.booms.push({owner:p, x:p.x+p.fx*12, y:p.y+p.fy*12, dx:p.fx, dy:p.fy, dist:(THROW_MIN+(THROW_MAX-THROW_MIN)*ch)*(1 + .3*bn('throw')),
-                r: (full ? BOOM_R*1.4 : BOOM_R)*(1 + .3*bn('bubble')), full, trav:0, back:false, bsp:140, spin:0, whirr:0, rt:0, trail:[]});
+                r: (full ? BOOM_R*1.4 : BOOM_R)*(1 + .3*bn('bubble'))*(p.helper ? 1.5 : 1), full, trav:0, back:false, bsp:140, spin:0, whirr:0, rt:0, trail:[]});
   if (p.power && p.power.kind === 'triple') {   // two more sickles fanned out either side
     const main = G.booms[G.booms.length - 1];
     for (const a of [-.38, .38]) { const c = Math.cos(a), s = Math.sin(a); G.booms.push({...main, x:main.x, y:main.y, dx:main.dx*c - main.dy*s, dy:main.dx*s + main.dy*c, trail:[], extra:true}); }
@@ -2243,7 +2362,7 @@ function updateBoom(b, dt){
   b.trail.push([b.x, b.y]); if (b.trail.length > 10) b.trail.shift();
   b.whirr -= dt; if (b.whirr <= 0) { b.whirr = .09; noise(.05, 1900, 1300, .035, 3); }
   for (const q of G.players) {
-    if (q === b.owner || q.hitBy === b || q.dizzy > 0 || b.extra) continue;
+    if (q === b.owner || q.hitBy === b || q.dizzy > 0 || b.extra || q.helper || b.owner.helper) continue;
     if (Math.hypot(q.x-b.x, q.y-b.y) < 24) {
       q.hitBy = b; q.dizzy = DIZZY; q.squash = .35; sfxBonk(); rumble(q, 220, .6, .6);
       addText(q.x, q.y-56, 'bonk!', '#fff', 22); say('bonk', 1, 5);
@@ -2572,10 +2691,11 @@ addEventListener('keydown', e => {
   }
   if (c === 'KeyF') toggleFullscreen();
   else if (c === 'KeyG') startPressed();
-  else if (c === 'KeyP' || c === 'Escape') { if (G.state === 'play') pause(true); else if (G.state === 'paused') pause(false); }
+  else if (c === 'KeyP' || c === 'Escape') { if (G.state === 'play' || G.state === 'count') pause(true); else if (G.state === 'paused') pause(false); }
   else if (c === 'KeyC') addBot();
   else if (c === 'KeyT') switchLevel(1);
   else if (c === 'KeyO') switchMode();
+  else if (c === 'KeyH' && G.state === 'lobby') { for (const p of G.players) if (p.input.type === 'key') setHelper(p, !p.helper); }
   else if (c === 'KeyQ') { if (G.state === 'paused' || G.state === 'end') toLobby(); }
   else if (c === 'KeyM') { muted = !muted; if (windGain) windGain.gain.value = muted ? 0 : .025; toast(muted ? 'Sound off (M)' : 'Sound on'); }
   else if (canJoinNow()) {
@@ -2629,6 +2749,7 @@ function pollPads(){
     if (edge(4)) switchLevel(-1);
     if (edge(5)) switchLevel(1);
     if (edge(6) || edge(7)) switchMode();
+    if ((edge(10) || edge(11)) && owner && G.state === 'lobby') setHelper(owner, !owner.helper);
     if (!owner && canJoinNow() && ACTION_BTNS.some(edge)) {
       const p = join({type:'pad', index:pad.index, id:pad.id});
       if (p) p.prev = true;   // the join press is not also a swing
@@ -2668,7 +2789,7 @@ function rumble(p, ms, strong, weak){
 // ---- game flow -----------------------------------------------------------------
 function startPressed(){
   if (G.state === 'lobby') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); }
-  else if (G.state === 'play') pause(true);
+  else if (G.state === 'play' || G.state === 'count') pause(true);
   else if (G.state === 'paused') pause(false);
   else if (G.state === 'end' && G.endT > END0() + 1.2) {
     if (isEndless() && G.cleared) { openPick(); return; }
@@ -2720,6 +2841,7 @@ function beginRound(){
   G.roundPlayers = G.players.length;
   resetWorld(); G.state = 'count'; G.countT = 0; G.clock = 0; G.cleared = false; G.lastBeep = -1; G.confetti = []; say('ready', 3, 0);
   if (ADV) spawnFoes();
+  G.intro = levelIntro(); G.countLen = COUNT + (G.intro.length ? 2.4 + G.intro.length*.8 : 0); G.tip = null; G.thrown = false;
 }
 // co-op targets: a share of all the rice in the field (a lower bar when you play alone; each day sets its own)
 function starT(){
@@ -2806,21 +2928,27 @@ function pickAwards(){
 }
 function toLobby(){ resetWorld(); G.state = 'lobby'; }
 function pause(on){
-  if (on && G.state === 'play') { G.state = 'paused'; G.menuSel = 0; tone(440, .1, 'triangle', .08); }
+  if (on && (G.state === 'play' || G.state === 'count')) { G.pausedFrom = G.state; G.state = 'paused'; G.menuSel = 0; tone(440, .1, 'triangle', .08); }
   else if (!on && G.state === 'paused') {
-    G.state = 'play';
+    G.state = G.pausedFrom || 'play';
     // a button still held from the menu must not count as a fresh swing
     for (const p of G.players) { p.prev = true; p.holding = p.charging = false; p.holdT = 0; p.buffer = 0; }
   }
 }
 // pause menu: stick/d-pad or arrows to move, A/Space/Enter/click to choose, B/Backspace closes
-const PAUSE_ITEMS = ['Resume', 'Restart', 'Back to lobby'];
-function menuMove(d){ G.menuSel = (G.menuSel + d + PAUSE_ITEMS.length) % PAUSE_ITEMS.length; tone(660, .05, 'triangle', .06); }
+// the items change with who's playing: a helper switch for each person, and "show the tips again"
+function pauseItems(){
+  const items = [{label:'Resume', act:() => pause(false)}, {label:'Restart', act:() => beginRound()}];
+  for (const p of G.players) if (p.input.type !== 'bot')
+    items.push({label:`Helper for P${p.slot + 1}: ${p.helper ? 'ON' : 'off'}`, act:() => setHelper(p, !p.helper), stay:true});
+  if (ADV) items.push({label:'Show the tips again', act:() => { TIPS = {}; try { localStorage.removeItem('harvestTips'); } catch(e) {} toast('Tips will show again'); }, stay:true});
+  items.push({label:'Back to lobby', act:() => toLobby()});
+  return items;
+}
+function menuMove(d){ const n = pauseItems().length; G.menuSel = (G.menuSel + d + n) % n; tone(660, .05, 'triangle', .06); }
 function menuChoose(i = G.menuSel){
   tone(880, .08, 'triangle', .08);
-  if (i === 0) pause(false);
-  else if (i === 1) beginRound();
-  else toLobby();
+  const it = pauseItems()[i]; if (it) it.act();
 }
 function endRound(cleared){
   G.state = 'end'; G.endT = 0; G.cleared = !!cleared;
@@ -2918,6 +3046,15 @@ function update(dt){
   updateSheaves(dt);
   updateFlyers(dt); updateFever(dt); updateConfetti(dt);
   if (G.starFx) { G.starFx.t += dt; if (G.starFx.t > 1.6) G.starFx = null; }
+  if (G.tip) { G.tip.t += dt; if (G.tip.t > 5.5) G.tip = null; }
+  if (ADV && G.state === 'play') {
+    const me = G.players.find(p => p.input.type !== 'bot');
+    if (me && !G.thrown && G.clock > 3 && G.foes.some(f => dist(f, me) > 120)) tip('throw', 'Hold A (or Space), then let go: your sickle flies out and dazes pests!', me);
+    if (me && tileAt(me.x, me.y) === 'M') tip('mud', 'Mud slows you down.', me);
+    if (G.hurry) tip('hurry', 'Hurry up! The pests got angry and faster.', me);
+    const it = G.items[0]; if (it) tip(it.power ? 'power' : 'letter', it.power ? 'A power-up! Walk into it to grab it.' : 'A letter! Collect R, I, C and E for a big bonus.', it);
+    const bf = G.fruits.find(x => x.bonus); if (bf) tip('bonus', 'Bonus fruit! Grab it before it disappears.', bf);
+  }
   if (G.callout) G.callout.t += dt;
   for (const r of G.rings) r.life += dt;
   G.rings = G.rings.filter(r => r.life < r.max);
@@ -2937,9 +3074,11 @@ function update(dt){
     if (F.plant && PLANT.filter(c => c.s).length > PLANT.length*.5) { resetField(); toast('Fresh mud'); }
   } else if (G.state === 'count') {
     G.countT += dt;
-    const n = Math.floor(G.countT/(COUNT/3));
-    if (n !== G.lastBeep && n < 3) { G.lastBeep = n; tone(660, .12, 'triangle', .14); }
-    if (G.countT >= COUNT) { G.state = 'play'; G.goT = 0; say('harvest', 3, 0); tone(990, .35, 'triangle', .16); tone(1320, .35, 'sine', .08, null, .05); }
+    let pre = (G.countLen || COUNT) - COUNT;
+    if (pre > 0 && G.countT < pre - .3 && G.countT > .4 && G.players.some(p => p.tap && p.input.type !== 'bot')) G.countT = pre - .3;   // A skips the card
+    const n = G.countT < pre ? -1 : Math.floor((G.countT - pre)/(COUNT/3));
+    if (n >= 0 && n !== G.lastBeep && n < 3) { G.lastBeep = n; tone(660, .12, 'triangle', .14); }
+    if (G.countT >= (G.countLen || COUNT)) { G.state = 'play'; G.goT = 0; say('harvest', 3, 0); tone(990, .35, 'triangle', .16); tone(1320, .35, 'sine', .08, null, .05); }
   } else if (G.state === 'play') {
     G.clock += dt; G.goT += dt;
     const left = Math.ceil(roundLen() - G.clock);
@@ -3141,7 +3280,7 @@ function drawPlayer(p){
   if (p.hop > 0) bob += Math.sin(Math.PI*(1 - p.hop/.2))*10;
   bob += p.z;   // hopping down a terrace
   let sx = 1 + p.squash*.6, sy = 1 - p.squash*.6;
-  const ch = p.charging ? clamp((p.holdT-HOLD_MIN)/CHARGE_T, 0, 1) : 0;
+  const ch = p.charging ? clamp((p.holdT-HOLD_MIN)/chargeT(p), 0, 1) : 0;
   sx += ch*.12; sy -= ch*.12;
   if (p.full) { const w = Math.sin(G.t*50)*.03; sx += w; sy -= w; }
   ctx.save(); ctx.translate(0, -bob); ctx.scale(sx, sy);
@@ -3505,7 +3644,7 @@ function drawBoom(b){
   drawSickle(b.x, b.y-18, b.spin, b.full ? 1.9 : 1.6);
 }
 function drawAim(p){
-  const ch = clamp((p.holdT-HOLD_MIN)/CHARGE_T, 0, 1), dist = THROW_MIN + (THROW_MAX-THROW_MIN)*ch;
+  const ch = clamp((p.holdT-HOLD_MIN)/chargeT(p), 0, 1), dist = THROW_MIN + (THROW_MAX-THROW_MIN)*ch;
   base();
   const ex = clamp(p.x + p.fx*dist, BUND.x0, BUND.x1), ey = clamp(p.y + p.fy*dist, BUND.y0, BUND.y1);
   ctx.setLineDash([8, 10]); ctx.lineDashOffset = -G.t*40;
@@ -3523,6 +3662,7 @@ function drawMarker(p){
   ctx.beginPath(); ctx.moveTo(x - 9*s, y - 9*s); ctx.lineTo(x + 9*s, y - 9*s); ctx.lineTo(x, y + 2*s); ctx.closePath(); ctx.fill(); ctx.stroke();
   txt(p.connected ? `P${p.slot+1}` : `P${p.slot+1}?`, x, y - 20*s, 15*s, '#fff', 'center', 4);
   if (!p.connected) txt('controller off', x, y - 36, 12, '#ffd2c8', 'center', 3, 700);
+  if (p.helper) txt('🌱', x - 22*s, y - 20*s, 12*s, '#fff', 'center', 0, 900);
   if (p.pingT > 0) {   // the "!" ping
     const age = 1.1 - p.pingT, sc = age < .1 ? age/.1*1.2 : Math.max(1, 1.2 - (age - .1)*2);
     ctx.save(); ctx.globalAlpha = Math.min(1, p.pingT/.25); ctx.translate(x, y - 52); ctx.scale(sc, sc);
@@ -3590,6 +3730,7 @@ function drawLobby(){
   const {x, y, w, h} = LOBBY;
   panel(x, y, w, h);
   txt('Harvest Race', W/2, y+56, 60, '#ffe7a0', 'center', 0, 900);
+  txt(VERSION, x + w - 22, y + 24, 14, 'rgba(255,240,210,.6)', 'right', 0, 800);
   if (isEndless()) {
     txt(`Endless fields: a new random field each time, harder as you go. Best run: ${RUN_BEST} fields`, W/2, y+104, 18, '#fff3dc', 'center', 0, 700);
   } else if (ADV) {
@@ -3607,7 +3748,7 @@ function drawLobby(){
       ctx.save(); ctx.translate(cx+34, cy+76); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
       txt(`P${s+1}`, cx+64, cy+30, 24, '#fff', 'left', 0, 900);
       txt(hatById(p.hat).name, cx+64, cy+54, 13, '#fff', 'left', 0, 700);
-      txt(deviceLabel(p), cx+80, cy+80, 12, '#fff', 'center', 0, 700);
+      txt(deviceLabel(p) + (p.helper ? '  ·  helper' : ''), cx+80, cy+80, 12, '#fff', 'center', 0, 700);
     } else {
       ctx.setLineDash([7, 7]); ctx.strokeStyle = 'rgba(255,240,210,.6)'; ctx.lineWidth = 2.5;
       rr(ctx, cx+2, cy+2, 156, 92, 14); ctx.stroke(); ctx.setLineDash([]);
@@ -3769,13 +3910,15 @@ function drawCoopResult(LX, LW, y){
     txt(String(Math.round(p.score)), cx + cw - 12, cy + 33, 24, '#fff', 'right', 0, 900);
   });
 }
-const MENU = {x:440, y:190, w:400, itemY:300, itemH:64, itemW:320};
+const MENU = {x:350, y:150, w:580, itemY:250, itemH:64, itemW:380};
+function menuLayout(){ const n = pauseItems().length, ih = n > 5 ? 50 : 60; return {n, ih, y0:MENU.y + 100, h:120 + n*ih + 40}; }
 function drawPauseMenu(){
-  base(); ctx.fillStyle = 'rgba(20,14,30,.35)'; ctx.fillRect(0, SKY_H, W, H-SKY_H);
-  const h = 130 + PAUSE_ITEMS.length*MENU.itemH + 50;
+  base(); ctx.fillStyle = 'rgba(20,14,30,.35)'; ctx.fillRect(0, 0, W, H);
+  const L = menuLayout(), items = pauseItems(); MENU.itemY = L.y0; MENU.itemH = L.ih;
+  const h = L.h;
   panel(MENU.x, MENU.y, MENU.w, h);
-  txt('Paused', W/2, MENU.y + 62, 52, '#ffe7a0', 'center', 0, 900);
-  PAUSE_ITEMS.forEach((label, i) => {
+  txt('Paused', W/2, MENU.y + 56, 48, '#ffe7a0', 'center', 0, 900);
+  items.map(it => it.label).forEach((label, i) => {
     const y = MENU.itemY + i*MENU.itemH, x = W/2 - MENU.itemW/2, sel = i === G.menuSel;
     if (sel) {
       const pulse = 1 + Math.sin(G.t*6)*.015;
@@ -3783,9 +3926,9 @@ function drawPauseMenu(){
       ctx.fillStyle = '#ffe7a0'; rr(ctx, -MENU.itemW/2, -26, MENU.itemW, 52, 26); ctx.fill(); ctx.restore();
       txt('▶', x + 30, y + 26, 20, '#3a2b24', 'center', 0, 900);
     }
-    txt(label, W/2, y + 26, 28, sel ? '#3a2b24' : '#fff3dc', 'center', 0, sel ? 900 : 700);
+    txt(label, W/2, y + 26, label.length > 18 ? 22 : 28, sel ? '#3a2b24' : '#fff3dc', 'center', 0, sel ? 900 : 700);
   });
-  txt('A: choose      B: back to the game', W/2, MENU.y + h - 30, 16, 'rgba(255,240,210,.75)', 'center', 0, 700);
+  txt('A: choose      B: back to the game      Helper: auto-aim, bigger bubbles, gentler bumps', W/2, MENU.y + h - 24, 13, 'rgba(255,240,210,.75)', 'center', 0, 700);
 }
 // mouse / touch on the pause menu
 addEventListener('pointerdown', e => {
@@ -3795,7 +3938,7 @@ addEventListener('pointerdown', e => {
     if (Math.abs(lx - (W/2 + 190)) < 180) return switchMode();
   }
   if (G.state !== 'paused') return;
-  PAUSE_ITEMS.forEach((_, i) => {
+  pauseItems().forEach((_, i) => {
     const y = MENU.itemY + i*MENU.itemH;
     if (Math.abs(lx - W/2) < MENU.itemW/2 && ly > y && ly < y + 52) { G.menuSel = i; menuChoose(i); }
   });
@@ -3906,6 +4049,7 @@ function draw(){
   }
   if (!winZoom()) for (const p of G.players) drawMarker(p);
   if (ADV && MAP && ALV().night) drawNight();
+  drawTip();
   OX = OX0; OY = OY0; SC = SC0;   // HUD and panels don't shake (or zoom)
   base();
   for (const tx of G.texts) { ctx.globalAlpha = 1 - tx.life; txt(tx.txt, tx.x, tx.y - tx.life*30, tx.size, tx.col, 'center', 4); }
@@ -3914,9 +4058,11 @@ function draw(){
   drawFx();
   if (G.state === 'lobby') drawLobby();
   else if (G.state === 'count') {
-    const n = 3 - Math.floor(G.countT/(COUNT/3));
-    txt(String(Math.max(1, n)), W/2, H/2 + 20, 120, '#ffe7a0', 'center', 12, 900);
-    txt('Get ready', W/2, H/2 - 70, 30, '#fff', 'center', 6, 800);
+    const pre = (G.countLen || COUNT) - COUNT, n = 3 - Math.floor(Math.max(0, G.countT - pre)/(COUNT/3));
+    const intro = G.intro && G.intro.length;
+    if (G.countT >= pre) txt(String(Math.max(1, n)), W/2, intro ? H/2 - 110 : H/2 + 20, intro ? 90 : 120, '#ffe7a0', 'center', 12, 900);
+    txt('Get ready', W/2, intro ? H/2 - 190 : H/2 - 70, 30, '#fff', 'center', 6, 800);
+    drawIntro();
   } else if (G.state === 'play') {
     if (G.goT < .9) { base(); ctx.globalAlpha = 1 - G.goT/.9; txt('Harvest!', W/2, H/2, 110, '#ffe7a0', 'center', 12, 900); ctx.globalAlpha = 1; }
     const left = roundLen() - G.clock;
@@ -4053,7 +4199,7 @@ window.__harvest = {
   join, addBot, start: beginRound, lobby: toLobby, startPressed, switchLevel, switchMode, tierAt, wallTop, wallBot,
   get level(){ return LV.id; }, get walls(){ return WALLS; }, get coop(){ return COOP; }, ropePairs, starT, endRound,
   get day(){ return DAY.id; }, genField, get run(){ return RUN; },
-  endless(n = 1, seed){ while (MODE !== 'adv') switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n, boons:{}}; GEN = null; toLobby(); }, openPick, pickChoose, get pick(){ return G.pick; }, get st(){ return ST; }, get plant(){ return PLANT; },
+  endless(n = 1, seed){ toLobby(); for (let k=0; k<3 && MODE !== 'adv'; k++) switchMode(); advIdx = ENDLESS; RUN = {seed:seed ?? (Math.random()*1e9)|0, n, boons:{}}; GEN = null; toLobby(); }, openPick, pickChoose, get pick(){ return G.pick; }, get st(){ return ST; }, get plant(){ return PLANT; },
   setDay(i){ if (G.state !== 'lobby') return; dayIdx = i; applyMode(); resetWorld(); },
   manual(on){ G.manual = !!on; },
   step(n=1){ for (let k=0; k<n; k++) update(1/60); draw(); },
