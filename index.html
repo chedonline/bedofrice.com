@@ -128,6 +128,45 @@
       @media (prefers-reduced-motion: reduce) {
         .rice, .pill .dot { animation: none; }
       }
+      /* featured game: high contrast, like the game's title screen */
+      .featured {
+        margin-top: 40px;
+        width: min(560px, 94vw);
+        background: #120e0b;
+        color: #fff3dc;
+        border-radius: 28px;
+        padding: 30px 24px 28px;
+        box-shadow: 0 18px 40px rgba(60, 40, 20, 0.28);
+        position: relative;
+        overflow: hidden;
+      }
+      .featured .kicker {
+        font-size: 13px; font-weight: 800; letter-spacing: 0.32em; text-transform: uppercase; color: #ffd84a;
+      }
+      .featured .game {
+        margin-top: 8px;
+        font-size: clamp(46px, 13vw, 76px); font-weight: 900; line-height: 0.92; letter-spacing: -0.01em;
+        animation: wobble 4s ease-in-out infinite;
+      }
+      @keyframes wobble { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+      .featured .blurb {
+        margin: 14px auto 0; max-width: 34ch; font-size: 16px; font-weight: 600; color: rgba(255, 243, 220, 0.78); text-wrap: balance;
+      }
+      .featured .play {
+        margin-top: 20px; display: inline-flex; align-items: center; gap: 10px;
+        background: #ffd84a; color: #3a2b24; text-decoration: none;
+        font-weight: 900; font-size: 18px; padding: 13px 26px; border-radius: 999px;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+      }
+      .featured .play:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+      .featured .play .a {
+        width: 28px; height: 28px; border-radius: 50%; background: #3fae3a; color: #fff;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
+      }
+      .featured .note { margin-top: 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: rgba(255, 243, 220, 0.5); }
+      .featured .stalks { position: absolute; left: 0; right: 0; bottom: -6px; height: 34px; opacity: 0.35; pointer-events: none;
+        background: repeating-linear-gradient(90deg, transparent 0 9px, #d6aa4a 9px 11px, transparent 11px 19px); -webkit-mask: linear-gradient(transparent, #000); mask: linear-gradient(transparent, #000); }
+      @media (prefers-reduced-motion: reduce) { .featured .game { animation: none; } }
     </style>
   </head>
   <body>
@@ -145,6 +184,15 @@
     <span class="pill"><span class="dot"></span> Coming Soon</span>
 
     <div class="lineup" aria-hidden="true">🍙 🍘 🍚 🍡 🍢 🍣 🍥</div>
+
+    <section class="featured" aria-labelledby="game">
+      <div class="kicker">Featured game</div>
+      <h2 class="game" id="game">PADDY PANIC</h2>
+      <p class="blurb">Couch co-op for 1 to 4 rice friends. Cut the rice, bonk the pests, grab the fruit, beat the big boar.</p>
+      <a class="play" href="/paddy-panic/"><span class="a">A</span> Play the early build</a>
+      <div class="note">BEST ON A BIG SCREEN WITH CONTROLLERS · KEYBOARD WORKS TOO</div>
+      <div class="stalks" aria-hidden="true"></div>
+    </section>
 
     <footer>bed of rice · est. 2026</footer>
   </body>

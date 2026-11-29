@@ -1,0 +1,15 @@
+# GitHub Pages (Jekyll). Folders starting with _ are skipped by default; publish only the game (Paddy Panic) and the shared controller script.
+include:
+  - _toys
+exclude:
+  - _toys/README.md
+  - _toys/sushi-ladder
+  - _toys/look-test
+  - _toys/nigiri-drop
+  - _toys/harvest-race/levels
+  - __pycache__
+  - "*.py"
+  - "*.cjs"
+  - "*.csv"
+  - "*.xlsx"
+  - PLAN.md
