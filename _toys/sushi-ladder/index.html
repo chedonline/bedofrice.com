@@ -6,7 +6,10 @@
 <style>
 html,body{margin:0;height:100%;background:#2F3B5C;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
-</style></head><body><canvas id="c"></canvas><script>
+</style></head><body><canvas id="c"></canvas>
+<script src="../padkit.js"></script>
+<script>/* controller pill + check (shared PadKit, see projects/_slate/padkit) */ PadKit.mount({ shield: true, at: "top-right" });</script>
+<script>
 'use strict';
 // Bed of Rice: a cozy one-button kitchen toy (Sushi Ladder, kaiten shift). Grey-box prototype.
 // One button: tap = pick up / put down / serve, hold = work a station, tap with nothing in reach = dash (empty) or throw (carrying).

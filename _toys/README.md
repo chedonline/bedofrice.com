@@ -87,3 +87,7 @@ One-button simplified Overcooked: one 4-minute "day" (11 AM to 9 PM) at a convey
 - **Tips:** 20 + speed bonus. Hand-off ×1.5 when two cooks contributed to the plate. Stars at 150 / 300 / 450, scaled up for more players.
 - **Tuning knobs:** the constants near the top of the script (`SPEED`, `DAY`, `COOK`, `OKOGE`, `SLICE`, `STEP`, `PATIENCE`).
 - **Testing:** `window.__toy.step(frames)` advances the sim by hand, which is handy when the tab is in the background.
+
+## Controllers: PadKit (shared)
+
+`_toys/padkit.js` is the shared controller layer (canonical copy: `projects/_slate/padkit/`). Nigiri Drop, Sushi Ladder and the look test load it: a small pill in the top-right corner shows whether a controller is connected, and the **View** button on the pad (two squares), or a click on the pill, opens a controller check with live sticks, triggers and buttons. While the check is open the toy sees no controllers, so testing a button never plays the game. View is reserved for the check on every game. Harvest Race does not load it yet (it has its own controller list in the lobby). Check: `node _tests/padkit-check.js`.

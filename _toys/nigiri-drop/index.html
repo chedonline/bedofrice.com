@@ -11,6 +11,8 @@ canvas{display:block}
 </head>
 <body>
 <canvas id="c"></canvas>
+<script src="../padkit.js"></script>
+<script>/* controller pill + check (shared PadKit, see projects/_slate/padkit) */ PadKit.mount({ shield: true, at: "top-right" });</script>
 <script>
 'use strict';
 // Nigiri Drop: one button. Rice beds roll by on the belt; tap to drop the topping square on the rice.

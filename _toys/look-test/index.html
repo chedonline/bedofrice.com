@@ -25,6 +25,8 @@ Look (soft / cel): Start / T</div>
 <div id="btns"><button data-a="style">Look</button><button data-a="skin">Skin</button><button data-a="cam">Camera</button><button data-a="bonk">Bonk</button><button data-a="yay">Yay</button><button data-a="carry">Carry</button><button data-a="dash">Dash</button></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="toast"></div>
+<script src="../padkit.js"></script>
+<script>/* controller pill + check (shared PadKit, see projects/_slate/padkit) */ PadKit.mount({ shield: true, at: "top-right" });</script>
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -310,7 +312,7 @@ const KEYACT = { Space: 'dash', KeyJ: 'dash', KeyE: 'carry', KeyK: 'carry', Digi
 addEventListener('keydown', e => { audio(); if (KEYACT[e.code]) e.preventDefault(); if (e.repeat) return; keys.add(e.code); if (KEYACT[e.code]) act(KEYACT[e.code]); });
 addEventListener('keyup', e => keys.delete(e.code));
 const prevB = {};
-const PADACT = { 0: 'dash', 1: 'bonk', 2: 'carry', 3: 'yay', 4: 'skin', 5: 'cam', 8: 'style', 9: 'style' };
+const PADACT = { 0: 'dash', 1: 'bonk', 2: 'carry', 3: 'yay', 4: 'skin', 5: 'cam', 9: 'style' };
 function pollPads() {
   for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) {
     if (!gp) continue; const pb = prevB[gp.index] || (prevB[gp.index] = []);
