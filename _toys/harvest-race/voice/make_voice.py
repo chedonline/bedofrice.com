@@ -22,7 +22,7 @@ LINES = {
     'double':    'Double cut!',
     'mega':      'Mega cut!',
     'ricestorm': 'RICE STORM!',
-    'unstop':    'Un-stop-pable!',
+    'unstop':    'Rice rampage!',
     # moments
     'ready':     'Get ready...',
     'harvest':   'Harvest!',
