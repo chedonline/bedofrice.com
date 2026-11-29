@@ -3812,16 +3812,16 @@ function updateSheaves(dt){
       if (s.z <= 0) { s.z = 0; if (s.vz < -140) { s.vz *= -.3; s.vx *= .5; s.vy *= .5; } else { s.landed = true; s.vz = 0; } }
     }
     if (s.t < .18 || s.z > 14) continue;
-    let best = null, bd = 1e9; const sweep = ADV && G.clearT !== undefined;   // level clear: everything flies to you
+    let best = null, bd = 1e9; const sweep = sweepOn();   // level clear / field all cut: everything flies to you
     for (const p of G.players) {
-      if (p.tier !== s.tier && !p.onStair) continue;   // not through a wall
-      if (F.carry && p.loadN >= CARRY_MAX) { if (p.fullT <= 0 && Math.hypot(p.x - s.x, p.y - s.y) < PICK_R) { p.fullT = 1.5; addText(p.x, p.y - 80, 'full! drop it off', '#ffd2c8', 15); } continue; }
+      if (p.tier !== s.tier && !p.onStair && !sweep) continue;   // not through a wall (the end sweep flies over them)
+      if (F.carry && p.loadN >= CARRY_MAX && !sweep) { if (p.fullT <= 0 && Math.hypot(p.x - s.x, p.y - s.y) < PICK_R) { p.fullT = 1.5; addText(p.x, p.y - 80, 'full! drop it off', '#ffd2c8', 15); } continue; }
       const d = Math.hypot(p.x - s.x, p.y - s.y), R = sweep ? 2000 : MAGNET_R*(ADV ? 1.5 : 1)*Math.max(.6, 1 + .35*sk(p, 'mag'));
       if (d < R && d < bd) { bd = d; best = p; }
     }
     if (!best) continue;
-    if (bd < PICK_R) { collect(best, s); continue; }
-    const k = Math.min(1, dt*9); s.x += (best.x - s.x)*k; s.y += (best.y - s.y)*k; s.z *= .8;
+    if (bd < PICK_R) { collect(best, s, sweep); continue; }
+    const k = Math.min(1, dt*(sweep && !ADV ? 5 : 9)); s.x += (best.x - s.x)*k; s.y += (best.y - s.y)*k; s.z *= .8;
   }
   G.sheaves = G.sheaves.filter(s => !s.dead);
 }
@@ -3836,10 +3836,12 @@ function sheafTerrain(s){
     if (s.y < bot + 2) { s.y = bot + 2; s.vy = Math.abs(s.vy)*.4; }
   }
 }
-function collect(p, s){
+// the race / co-op field is all cut (or a level is clear): the leftovers fly in by themselves so nobody has to hunt for the last sheaf
+const sweepOn = () => ADV ? G.clearT !== undefined : G.state === 'play' && MODE !== 'shelf' && !F.plant && !F.sow && tallCount === 0;
+function collect(p, s, sweep = false){
   s.dead = true;
   const v = (s.gold ? GOLD_VALUE : 1)*feverX()*(ADV ? 10 : 1);
-  if (F.carry) { p.load += v; p.loadN++; }   // onto your back: it counts when you drop it at a station
+  if (F.carry && !sweep) { p.load += v; p.loadN++; }   // onto your back: it counts when you drop it at a station
   else { p.score += v; bankFrom(p.x, p.y - 30, v); }
   p.combo++; p.comboT = .5; p.squash = Math.max(p.squash, .08);
   p.st.picked++; if (s.gold) p.st.gold++;
@@ -4124,7 +4126,7 @@ addEventListener('keydown', e => {
     if (['ArrowRight', 'KeyD'].includes(c)) return switchLevel(1);
     if (['Space', 'Enter', 'NumpadEnter'].includes(c)) {
       const set = c === 'Space' ? 'A' : 'B';
-      if (G.players.some(p => p.input.type === 'key' && p.input.set === set)) return menuToLobby();
+      if (G.players.some(p => p.input.type === 'key' && p.input.set === set)) return startPressed();
       const p = join({type:'key', set}); if (p) p.prev = true; return;
     }
   }
@@ -4191,12 +4193,12 @@ function pollPads(){
     const stickEdge = dir !== 0 && dir !== (padAxisPrev[pad.index] || 0);
     padAxisPrev[pad.index] = dir;
     if (G.state === 'nigiri') { if (edge(0) || edge(9)) nigiriPress(owner); padPrev[pad.index] = now; continue; }
-    if (G.state === 'menu') {   // up/down: the mode; left/right (or LB/RB): its option; A: lobby; Start: play; View: a CPU; Y: hat
+    if (G.state === 'menu') {   // up/down: the mode; left/right (or LB/RB): its option; A or Start: play; View: a CPU; Y: hat
       if (edge(12) || (stickEdge && dir < 0)) menuMode(-1);
       else if (edge(13) || (stickEdge && dir > 0)) menuMode(1);
       else if (edge(14) || edge(4) || (hEdge && hdir < 0)) switchLevel(-1);
       else if (edge(15) || edge(5) || (hEdge && hdir > 0)) switchLevel(1);
-      else if (edge(0)) { if (owner) menuToLobby(); else { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } }
+      else if (edge(0)) { if (owner) startPressed(); else { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } }
       else if (edge(9)) startPressed();
       else if (edge(8)) backPressed();
       else if (edge(3) && owner) cycleHat(owner);
@@ -4221,7 +4223,7 @@ function pollPads(){
       else if (edge(0)) menuChoose();
       else if (edge(1)) pause(false);          // B closes the menu
       else if (edge(9)) pause(false);
-      else if (edge(8)) toLobby();
+      else if (edge(8)) openMenu();
       padPrev[pad.index] = now;
       continue;
     }
@@ -4283,7 +4285,7 @@ function startPressed(){
 }
 function backPressed(){
   if (G.state === 'lobby' || G.state === 'title' || G.state === 'menu') addBot();
-  else if (G.state === 'paused' || (G.state === 'end' && G.endT > END0() + 1.2)) toLobby();
+  else if (G.state === 'paused' || (G.state === 'end' && G.endT > END0() + 1.2)) openMenu();
 }
 function addBot(){
   if (G.state !== 'lobby' && G.state !== 'title' && G.state !== 'menu') return;
@@ -4613,7 +4615,7 @@ function update(dt){
     if (winZoom() >= 1 && !G.endSfx.has('zoom')) {
       G.endSfx.add('zoom'); const w = G.zoomOn;
       w.catchT = .3; w.squash = -.35; w.hop = .2; confettiBurst(W/2, H/2 - 40, 50); rumble(w, 300, .7, .7);
-      setTimeout(() => say('winner', 6, 0), 450);
+      setTimeout(() => say(G.players.length === 1 ? 'nicedone' : 'winner', 6, 0), 450);
     }
     if (F.plant && !G.endSfx.has('grow') && G.endT > .3) { G.endSfx.add('grow'); [0, 2, 4, 7, 9, 12, 14, 16].forEach((s, i) => tone(392*2**(s/12), .3, 'sine', .06, null, i*.2)); }
     if (COOP) for (let i=0; i<G.starsGot; i++) if (!G.endSfx.has('s'+i) && G.endT > END0() + .9 + i*.45) {
@@ -5260,7 +5262,7 @@ function pill(cx, cy, l, r, label){
 }
 // ---- title screen: the big wordmark, and everyone who has joined standing underneath ----
 function toTitle(){ toLobby(); G.state = 'title'; G.titleT = 0; }
-// ---- the menu: every mode in a list, what it is, and its option (◀ ▶). A: practise in the lobby first; Start: play now ----
+// ---- the menu: every mode in a list, what it is, and its option (◀ ▶). A or Start: straight into the game ----
 const MODE_INFO = {
   race:  {icon:'🏁', name:'Race',          desc:['Cut the most rice by sunset.', '1 to 4 players, against each other.']},
   coop:  {icon:'🤝', name:'Co-op days',    desc:['One shared basket. 9 days,', 'each adds a twist (ropes, carts, ducks...).']},
@@ -5305,7 +5307,7 @@ function drawMenu(){
   if (!fixed) { txt('◀', 556, 413, 26, '#ffd84a', 'center', 0, 900); txt('▶', 1124, 413, 26, '#ffd84a', 'center', 0, 900); }
   txt(opt, 840, 413, 24, '#fff3dc', 'center', 0, 900);
   txt(fixed ? '' : 'left / right (or LB / RB) changes this', 840, 462, 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
-  txt('A: to the lobby (practise, more players join)      Start: play now', 840, 520, 17, '#d6ffb8', 'center', 0, 800);
+  txt('A or Start: play      More players: press A on your controller to join', 840, 520, 17, '#d6ffb8', 'center', 0, 800);
   txt('View: add a CPU      Y: change hat      Keys: arrows / WASD, Space or Enter, G to play', 840, 548, 13, 'rgba(255,243,220,.55)', 'center', 0, 700);
   // who's playing
   G.players.forEach((p, i) => {
@@ -5452,7 +5454,7 @@ function drawEnd(){
   if (zk > .5 && G.zoomOn) {
     const w = G.zoomOn;
     ctx.save(); ctx.globalAlpha = clamp((zk - .5)*2, 0, 1); ctx.translate(W/2, H/2 - 170); ctx.scale(.8 + zk*.2, .8 + zk*.2);
-    txt(COOP ? 'Top harvester!' : 'Winner!', 0, 0, 64, '#ffe7a0', 'center', 10, 900);
+    txt(G.players.length === 1 ? 'Nicely done!' : COOP ? 'Top harvester!' : 'Winner!', 0, 0, 64, '#ffe7a0', 'center', 10, 900);
     txt(`P${w.slot + 1} ${w.col.n}`, 0, 52, 28, w.col.c, 'center', 7, 900); ctx.restore();
   }
   if (F.plant && G.endT < END0() + .6) { txt('...and by autumn', W/2, SKY_H + 60, 40, '#ffe7a0', 'center', 8, 900); return; }
@@ -5802,7 +5804,7 @@ const sfxBonk = () => tone(240, .2, 'square', .07, 80);
 const sfxHop = () => tone(520, .09, 'triangle', .06, 780);
 // ---- the announcer: ElevenLabs lines in voice/ (made by voice/make_voice.py), loaded once the sound is on ----
 const VOICE_IDS = ['nice','double','mega','ricestorm','unstop','ready','harvest','fever','together','perfect','handoff','shoo','penned','delivered',
-  'golden','goldgot','boar','bonk','star1','star2','star3','cleared','sunset','winner','newhat','milestone','daily',
+  'golden','goldgot','boar','bonk','star1','star2','star3','cleared','sunset','winner','nicedone','newhat','milestone','daily',
   'hurry','clear','boss','world','yum','worldx','power','bonus','rice','triple','giant','cracker','sandals','shield','allclear',
   'title','p1','p2','p3','p4','pick','bigpick','runwin'];
 const VOX = {}, voxLast = {};

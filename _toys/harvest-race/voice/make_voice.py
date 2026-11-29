@@ -43,6 +43,7 @@ LINES = {
     'cleared':   'Field cleared!',
     'sunset':    'Sunset!',
     'winner':    'Winner!',
+    'nicedone':  'Nicely done!',
     'newhat':    'New hat!',
     'milestone': 'What a haul!',
     'daily':     "Today's field!",
