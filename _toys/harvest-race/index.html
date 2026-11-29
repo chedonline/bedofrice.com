@@ -2691,6 +2691,7 @@ addEventListener('keydown', e => {
     if (c === 'Space' || c === 'Enter' || c === 'NumpadEnter') return menuChoose();
     if (c === 'Backspace') return pause(false);
   }
+  if (endReady() && (c === 'Space' || c === 'Enter' || c === 'NumpadEnter')) return startPressed();
   if (c === 'KeyF') toggleFullscreen();
   else if (c === 'KeyG') startPressed();
   else if (c === 'KeyP' || c === 'Escape') { if (G.state === 'play' || G.state === 'count') pause(true); else if (G.state === 'paused') pause(false); }
@@ -2746,7 +2747,7 @@ function pollPads(){
       padPrev[pad.index] = now;
       continue;
     }
-    if (edge(9)) startPressed();
+    if (edge(9) || (edge(0) && endReady())) startPressed();   // on the end screen A is the big Continue button too
     if (edge(8)) backPressed();
     if (edge(4)) switchLevel(-1);
     if (edge(5)) switchLevel(1);
@@ -2793,7 +2794,7 @@ function startPressed(){
   if (G.state === 'lobby') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); }
   else if (G.state === 'play' || G.state === 'count') pause(true);
   else if (G.state === 'paused') pause(false);
-  else if (G.state === 'end' && G.endT > END0() + 1.2) {
+  else if (endReady()) {
     if (isEndless() && G.cleared) { openPick(); return; }
     if (isEndless()) RUN = {seed:(Math.random()*1e9)|0, n:1, boons:{}};
     else if (ADV && G.cleared) { advIdx = (advIdx + 1) % ADV_LEVELS.length; try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {} }
@@ -3818,7 +3819,7 @@ function drawEnd(){
   if (G.endT < END0() + .6) return;
   const ranked = [...G.players].sort((a, b) => b.score - a.score), aw = G.awards;
   const leftH = ADV ? 350 : COOP ? 350 : 100 + ranked.length*70, rightH = aw.length ? 100 + aw.length*72 : 0;
-  const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52;
+  const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52 + 70;   // + room for the big Continue button
   const LX = x + 24, LW = 540, lc = LX + LW/2, RX = x + 594, RW = 402;
   panel(x, y, w, h);
   txt(isEndless() ? (G.cleared ? `Field ${RUN.n} clear!` : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, 44, '#ffe7a0', 'center', 0, 900);
@@ -3848,10 +3849,34 @@ function drawEnd(){
     txt(`P${a.p.slot+1} ${a.p.col.n}: ${a.desc}`, RX + 78, cy + 44, 14, '#fff3dc', 'left', 0, 700);
     ctx.restore();
   });
-  const fy = y + h - 26;
-  const best = isEndless() ? `Start: ${G.cleared ? 'pick a boon and the next field' : 'new run'}` : ADV ? `Start: ${advIdx === ENDLESS - 1 ? 'back to world 1' : G.worldDone ? 'on to world ' + (ALV().world + 1) : 'next level'}` + (G.newBest ? `      New best: ${G.coopBest}` : '') : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
-  txt(ADV ? `${best}      View or Q: lobby` : `${best}      Start: again      View or Q: lobby`, W/2, fy, 16, 'rgba(255,240,210,.85)', 'center', 0, 700);
+  // the big Continue button (A, Start, Space/Enter or a click)
+  drawEndBtn(W/2, y + h - 78);
+  const best = ADV && !isEndless() ? (G.newBest ? `New best: ${G.coopBest}` : '') : isEndless() ? '' : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
+  txt(`${best ? best + '      ' : ''}View or Q: lobby`, W/2, y + h - 18, 14, 'rgba(255,240,210,.7)', 'center', 0, 700);
   if (COOP) drawHatCard(y + h + 14);
+}
+const endReady = () => G.state === 'end' && G.endT > END0() + 1.2;
+function endLabel(){
+  if (isEndless()) return G.cleared ? 'Pick a boon' : 'New run';
+  if (ADV) return !G.cleared ? 'Try again' : advIdx === ENDLESS - 1 ? 'Back to world 1' : G.worldDone ? `On to world ${ALV().world + 1}` : 'Next level';
+  return 'Play again';
+}
+function drawEndBtn(cx, cy){
+  const t = G.endT - (END0() + 1.2); if (t < 0) { G.endBtn = null; return; }
+  const label = endLabel();
+  ctx.font = `900 30px ${FONT}`; const bw = Math.max(320, ctx.measureText(label).width + 150), bh = 62;
+  G.endBtn = {x: cx - bw/2, y: cy - bh/2, w: bw, h: bh};
+  const pop = t < .2 ? .7 + t/.2*.38 : t < .35 ? 1.08 - (t - .2)/.15*.08 : 1 + Math.sin(t*4)*.025;   // pop in, then breathe
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(ctx, -bw/2, -bh/2 + 5, bw, bh, bh/2); ctx.fill();
+  ctx.fillStyle = '#ffd84a'; rr(ctx, -bw/2, -bh/2, bw, bh, bh/2); ctx.fill();
+  ctx.strokeStyle = '#fff3c0'; ctx.lineWidth = 3; rr(ctx, -bw/2 + 3, -bh/2 + 3, bw - 6, bh - 6, bh/2 - 3); ctx.stroke();
+  const ax = -bw/2 + 40;   // the green A, like the controller
+  ctx.fillStyle = '#3fae3a'; ctx.beginPath(); ctx.arc(ax, 0, 21, 0, Math.PI*2); ctx.fill();
+  txt('A', ax, 1, 24, '#fff', 'center', 0, 900);
+  txt(label, 22, 1, 30, '#3a2b24', 'center', 0, 900);
+  txt('▶', bw/2 - 34, 1, 22, '#3a2b24', 'center', 0, 900);
+  ctx.restore();
 }
 // under the end panel: a new hat (big moment), or how far it is to the next one
 function drawHatCard(cy){
@@ -3940,6 +3965,8 @@ addEventListener('pointerdown', e => {
     if (Math.abs(lx - (W/2 - 190)) < 180) return switchLevel(lx < W/2 - 300 ? -1 : 1);
     if (Math.abs(lx - (W/2 + 190)) < 180) return switchMode();
   }
+  const b = G.endBtn;
+  if (endReady() && b && lx > b.x && lx < b.x + b.w && ly > b.y && ly < b.y + b.h) return startPressed();
   if (G.state !== 'paused') return;
   pauseItems().forEach((_, i) => {
     const y = MENU.itemY + i*MENU.itemH;
