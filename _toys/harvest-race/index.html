@@ -117,10 +117,10 @@ function setLevel(i, save = true){
 setLevel(levelIdx);
 let raceLevel = levelIdx;   // the race field, kept apart from the co-op day's field
 // Race (most rice wins), Co-op (one shared basket, the 8 days) or Adventure (levels: bonk the pests, grab the fruit)
-const MODES = ['race', 'coop', 'adv', 'run', 'shelf'];   // run = the roguelite: Adventure's pests on random fields, upgrades after each one
+const MODES = ['race', 'coop', 'adv', 'run', 'shelf', 'mini'];   // run = the roguelite: Adventure's pests on random fields, upgrades after each one
 let MODE = 'race';
 try { MODE = MODES.includes(localStorage.getItem('harvestRaceMode')) ? localStorage.getItem('harvestRaceMode') : 'race'; } catch(e) {}
-let COOP = MODE !== 'race', ADV = MODE === 'adv' || MODE === 'run';
+let COOP = MODE !== 'race' && MODE !== 'mini', ADV = MODE === 'adv' || MODE === 'run';
 let dayIdx = 0, DAY = DAYS[0], F = {};   // F = the features switched on today (none in a race)
 try { dayIdx = Math.min(DAYS.length - 1, Math.max(0, +localStorage.getItem('harvestCoopDay') || 0)); } catch(e) {}
 let DAY_STARS = {};   // best stars per co-op day
@@ -359,7 +359,8 @@ function buildStations(){
     ST.thresher = {x:640, y:640, hop:{x:578, y:654}, ped:{x:704, y:658}, qN:0, qV:0, auto:0, combo:0, spin:0, pedT:0, by:null, lastBeat:-1};
     zone(520, 590, 760, 700);
   }
-  if (F.barn) { ST.barn = {x:86, y:412, r:58}; zone(30, 330, 150, 496); }
+  if (F.barn && F.season) { ST.barn = {x:640, y:440, r:62}; zone(570, 360, 710, 520); }   // Seed to Shelf: the drying box sits in the middle
+  else if (F.barn) { ST.barn = {x:86, y:412, r:58}; zone(30, 330, 150, 496); }
   if (F.cart) ST.cart = {x:330, y:412, hx:1, hy:0, load:0, loadN:0, driver:null, walk:0, vx:0, vy:0};
   if (F.pulley) {
     const x = 1150, yTop = wallTop(0, x) - 34, yBot = wallBot(2, x) + 56;
@@ -372,8 +373,8 @@ function buildStations(){
   if (F.sow) { ST.pile = {x:70, y:412}; zone(26, 350, 120, 474); }
   if (F.factory) {
     const bagsMax = Math.max(1, Math.floor((SEASON ? SEASON.rice : 200)/(SCOOP*SCOOPS_PER_BAG))); if (SEASON) SEASON.bagsMax = bagsMax;
-    ST.dryer = {x:190, y:400, rice:bagsMax*SCOOP*SCOOPS_PER_BAG}; ST.bagger = {x:640, y:330, fill:0, seal:0, ready:false};
-    ST.truck = {x:1120, y:420, bags:0, face:-1}; zone(0, 0, W, H);
+    ST.dryer = {x:340, y:420, rice:bagsMax*SCOOP*SCOOPS_PER_BAG}; ST.bagger = {x:640, y:330, fill:0, seal:0, ready:false};
+    ST.truck = {x:960, y:430, bags:0, face:-1}; zone(0, 0, W, H);
   }
   if (F.store) {
     ST.truck = {x:180, y:440, bags:SEASON ? SEASON.bags : 6, face:1};
@@ -444,7 +445,7 @@ function join(input){
 const newStats = () => ({cut:0, picked:0, gold:0, bonked:0, bonks:0, hops:0, climbs:0, ducks:0, pings:0, helps:0, syncs:0, dist:0,
   birds:0, penned:0, delivered:0, handoffs:0, perfects:0, planted:0, drove:0, cranks:0, foes:0, fruit:0, powers:0, letters:0});
 // co-op: you can drop in while the day is on
-const canJoinNow = () => G.state === 'lobby' || G.state === 'title' || (COOP && (G.state === 'play' || G.state === 'count'));
+const canJoinNow = () => G.state === 'lobby' || G.state === 'title' || G.state === 'menu' || (COOP && (G.state === 'play' || G.state === 'count'));
 function deviceLabel(p){
   const i = p.input;
   if (i.type === 'bot') return 'CPU';
@@ -1127,7 +1128,8 @@ const STAGES = [
   {id:'s3', name:'Pack & ship',  field:'paddy', f:{factory:1, season:1},        ducks:0, hint:'Scoop rice into the bagger, hold A at the bagger to seal a bag, carry bags to the truck.'},
   {id:'s4', name:'Stock & sell', field:'paddy', f:{store:1, season:1},          ducks:0, hint:'Carry bags from the truck to the shelves. Stand at the till and tap A to ring customers up.'},
 ];
-const SEASON_T = 240, SOW_GOAL = 200, SCOOP = 25, SCOOPS_PER_BAG = 2, BAG_PRICE = 100;
+const SEASON_T = 180, SOW_GOAL = 100, RICE_GOAL = 50, SCOOP = 5, SCOOPS_PER_BAG = 2, BAG_PRICE = 100;
+let SEASON_START = 0, MINI_SEL = 'nigiri';   // the menu options: which stage to start on, which mini game
 let SEASON = null, SEASON_BEST = 0;
 try { SEASON_BEST = +localStorage.getItem('harvestSeasonBest') || 0; } catch(e) {}
 const isSeason = () => MODE === 'shelf';
@@ -1136,14 +1138,14 @@ function seasonStage(i){ SEASON.stage = i; DAY = STAGES[i]; F = DAY.f; setLevel(
 function seasonGoal(){
   const s = SEASON.stage;
   if (s === 0) return [sowCount, SOW_GOAL, 'spots sown'];
-  if (s === 1) { const left = tallCount + G.sheaves.length + G.players.reduce((a, p) => a + p.loadN, 0); return [Math.max(0, SEASON.sown - left), SEASON.sown, 'rice in the drying box']; }
+  if (s === 1) return [Math.floor(G.team + G.flyers.reduce((a, f) => a + f.v, 0)), RICE_GOAL, 'rice in the drying box'];
   if (s === 2) return [ST.truck ? ST.truck.bags : 0, SEASON.bagsMax, 'bags on the truck'];
   return [SEASON.sold, SEASON.bags, 'bags sold'];
 }
 function seasonDone(){
   const s = SEASON.stage;
   if (s === 0) return sowCount >= SOW_GOAL;
-  if (s === 1) return tallCount === 0 && !G.sheaves.length && !G.booms.length && !stillCarrying();
+  if (s === 1) return G.team + G.flyers.reduce((a, f) => a + f.v, 0) >= RICE_GOAL;
   if (s === 2) return ST.dryer.rice < SCOOP && !ST.bagger.fill && !G.floor.length && !G.players.some(p => p.hold);
   return !ST.truck.bags && ST.shelves.every(sh => !sh.n) && !G.customers.some(c => c.bag) && !G.floor.length && !G.players.some(p => p.hold);
 }
@@ -1152,17 +1154,29 @@ function seasonTick(dt){
   if (SEASON.left <= 0) { SEASON.left = 0; endRound(false); return; }
   if (seasonDone()) nextStage();
 }
-function nextStage(){
+function nextStage(skip){
   const s = SEASON.stage; SEASON.times.push(Math.round(G.clock));
   for (const f of G.flyers) G.team += f.v; G.flyers = [];
-  if (s === 0) { SEASON.mask = new Uint8Array(N); for (let i=0; i<N; i++) if (SOW[i] > 0) SEASON.mask[i] = 1; }
-  if (s === 1) SEASON.rice = Math.round(G.team);
-  if (s === 2) SEASON.bags = ST.truck.bags;
+  if (s === 0) { SEASON.mask = new Uint8Array(N); for (let i=0; i<N; i++) if (SOW[i] > 0) SEASON.mask[i] = 1; topUpMask(); }
+  if (s === 1) SEASON.rice = Math.max(Math.round(G.team), skip ? RICE_GOAL : 0);
+  if (s === 2) SEASON.bags = skip ? Math.max(ST.truck.bags, SEASON.bagsMax) : ST.truck.bags;
   confettiRain(80); sfxFanfare(); say('cleared', 5, 0);
   if (s === 3) { openNigiri(); return; }
   seasonStage(s + 1); resetWorld();
   if (s === 0) SEASON.sown = tallCount;
   G.state = 'count'; G.countT = 0; G.countLen = COUNT + 1.6; G.clock = 0; G.lastBeep = -1; G.intro = [];
+}
+// enough sown spots that the harvest can reach its goal (used when skipping, or when you start part-way)
+function topUpMask(){
+  let n = 0; for (let i=0; i<N; i++) n += SEASON.mask[i];
+  for (let k=0; k<4000 && n < 90; k++) { const i = (Math.random()*N)|0; if (!SEASON.mask[i] && TX[i] > 280 && TX[i] < 1000) { SEASON.mask[i] = 1; n++; } }
+}
+// start part-way through a season (the menu's "start at" option): fill in what the earlier stages would have made
+function seasonFrom(k){
+  if (k >= 1) { SEASON.mask = new Uint8Array(N); topUpMask(); }
+  if (k >= 2) SEASON.rice = RICE_GOAL + 10;
+  if (k >= 3) SEASON.bags = 6;
+  if (k >= 4) { SEASON.sown = 100; SEASON.sold = 6; SEASON.coins = 600; }
 }
 function seasonEnd(cleared){
   const n = G.nigiri ? G.nigiri.score : 0;
@@ -1488,6 +1502,11 @@ function nigiriPress(by){
 function finishNigiri(){
   const NG = G.nigiri; NG.score = NG.scores.reduce((a, x) => a + x.score, 0)/Math.max(1, NG.scores.length);
   if (MODE === 'shelf') { endRound(true); return; }
+  if (MODE === 'mini') {   // Mini games mode: remember the best, then back to the menu
+    const k = 'harvestMiniBest_' + (NG.kind || 'nigiri'), top = Math.round(Math.max(...NG.scores.map(x => x.score)));
+    try { if (top > (+localStorage.getItem(k) || 0)) { localStorage.setItem(k, top); toast(`New best: ${top}%!`); } } catch(e) {}
+    G.nigiri = null; openMenu(); return;
+  }
   // the run: fruit for the purse; a perfect nigiri earns a stat
   for (const x of NG.scores) {
     RUN.bank = (RUN.bank || 0) + Math.round(x.score*15);
@@ -1723,16 +1742,16 @@ function genMap(seed){
       else edges.add(`${r*10 + c}>boss`);
     }
   }
-  const list = Object.values(at), pickT = () => { const x = R(); return x < .58 ? 'field' : x < .76 ? 'event' : x < .9 ? 'game' : 'shop'; };
+  const list = Object.values(at), pickT = () => { const x = R(); return x < .62 ? 'field' : x < .84 ? 'event' : 'shop'; };
   const kinds = Object.keys(MINI);
-  for (const n of list) n.type = n.row <= 1 ? 'field' : n.row === rows - 2 ? (R() < .5 ? 'shop' : 'event') : pickT();
+  for (const n of list) n.type = n.row <= 1 ? 'field' : n.row % 3 === 2 ? 'game' : pickT();   // columns 3, 6 and 9: mini games
   for (let r=0; r<rows - 1; r++) {   // at most one shop in a column, so shops stay special
     const shops = list.filter(n => n.row === r && n.type === 'shop'); shops.slice(1).forEach(n => n.type = R() < .5 ? 'event' : 'field');
   }
-  const mid = list.filter(n => n.row >= 3 && n.row <= 6);
+  const mid = list.filter(n => n.row >= 3 && n.row <= 7 && n.row % 3 !== 2);
   if (!list.some(n => n.type === 'shop' && n.row < rows - 2) && mid.length) mid[Math.floor(R()*mid.length)].type = 'shop';
   if (!list.some(n => n.type === 'game') && mid.length) mid.filter(n => n.type !== 'shop')[0].type = 'game';
-  for (const n of list) if (n.type === 'game') n.mg = kinds[Math.floor(R()*kinds.length)];
+  const off = Math.floor(R()*3); for (const n of list) if (n.type === 'game') n.mg = kinds[(n.col + n.row + off) % kinds.length];   // a mix in every column
   list.push({row:rows - 1, col:1.5, key:'boss', type:'boss'});
   return {nodes:list, edges:[...edges].map(e => e.split('>').map(k => k === 'boss' ? 'boss' : +k))};
 }
@@ -4098,6 +4117,17 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   keys.add(e.code);
   const c = e.code;
+  if (G.state === 'menu') {
+    if (['ArrowUp', 'KeyW'].includes(c)) return menuMode(-1);
+    if (['ArrowDown', 'KeyS'].includes(c)) return menuMode(1);
+    if (['ArrowLeft', 'KeyA'].includes(c)) return switchLevel(-1);
+    if (['ArrowRight', 'KeyD'].includes(c)) return switchLevel(1);
+    if (['Space', 'Enter', 'NumpadEnter'].includes(c)) {
+      const set = c === 'Space' ? 'A' : 'B';
+      if (G.players.some(p => p.input.type === 'key' && p.input.set === set)) return menuToLobby();
+      const p = join({type:'key', set}); if (p) p.prev = true; return;
+    }
+  }
   if (G.state === 'nigiri' && ['Space', 'Enter', 'NumpadEnter'].includes(c)) return nigiriPress(G.players.find(p => p.input.type === 'key' && p.input.set === (c === 'Space' ? 'A' : 'B')));
   if (G.state === 'map') {
     if (['KeyA', 'KeyW', 'ArrowLeft', 'ArrowUp'].includes(c)) return mapMove(-1);
@@ -4126,9 +4156,9 @@ addEventListener('keydown', e => {
   else if (c === 'KeyP' || c === 'Escape') { if (G.state === 'play' || G.state === 'count') pause(true); else if (G.state === 'paused') pause(false); }
   else if (c === 'KeyC') addBot();
   else if (c === 'KeyT') switchLevel(1);
-  else if (c === 'KeyO') switchMode();
+  else if (c === 'KeyO') { if (G.state === 'lobby') openMenu(); }
   else if (c === 'KeyH' && G.state === 'lobby') { for (const p of G.players) if (p.input.type === 'key') setHelper(p, !p.helper); }
-  else if (c === 'KeyQ') { if (G.state === 'paused' || G.state === 'end') toLobby(); else if (G.state === 'lobby') toTitle(); }
+  else if (c === 'KeyQ') { if (G.state === 'paused' || G.state === 'end' || G.state === 'lobby') openMenu(); else if (G.state === 'menu') toTitle(); }
   else if (c === 'KeyM') { muted = !muted; if (windGain) windGain.gain.value = muted ? 0 : .025; toast(muted ? 'Sound off (M)' : 'Sound on'); }
   else if (canJoinNow()) {
     for (const set of ['A','B']) if (KEYSETS[set].b.includes(c) && !G.players.some(p => p.input.type === 'key' && p.input.set === set)) {
@@ -4161,6 +4191,17 @@ function pollPads(){
     const stickEdge = dir !== 0 && dir !== (padAxisPrev[pad.index] || 0);
     padAxisPrev[pad.index] = dir;
     if (G.state === 'nigiri') { if (edge(0) || edge(9)) nigiriPress(owner); padPrev[pad.index] = now; continue; }
+    if (G.state === 'menu') {   // up/down: the mode; left/right (or LB/RB): its option; A: lobby; Start: play; View: a CPU; Y: hat
+      if (edge(12) || (stickEdge && dir < 0)) menuMode(-1);
+      else if (edge(13) || (stickEdge && dir > 0)) menuMode(1);
+      else if (edge(14) || edge(4) || (hEdge && hdir < 0)) switchLevel(-1);
+      else if (edge(15) || edge(5) || (hEdge && hdir > 0)) switchLevel(1);
+      else if (edge(0)) { if (owner) menuToLobby(); else { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } }
+      else if (edge(9)) startPressed();
+      else if (edge(8)) backPressed();
+      else if (edge(3) && owner) cycleHat(owner);
+      padPrev[pad.index] = now; continue;
+    }
     if (G.state === 'map') {
       if (edge(14) || edge(12) || (hEdge && hdir < 0) || (stickEdge && dir < 0)) mapMove(-1);
       else if (edge(15) || edge(13) || (hEdge && hdir > 0) || (stickEdge && dir > 0)) mapMove(1);
@@ -4188,7 +4229,7 @@ function pollPads(){
     if (edge(8)) backPressed();
     if (edge(4)) switchLevel(-1);
     if (edge(5)) switchLevel(1);
-    if (edge(6) || edge(7)) switchMode();
+    if ((edge(6) || edge(7)) && G.state === 'lobby') openMenu();   // LT / RT in the lobby: back to the menu
     if ((edge(10) || edge(11)) && owner && G.state === 'lobby') setHelper(owner, !owner.helper);
     if (!owner && canJoinNow() && ACTION_BTNS.some(edge)) {
       const p = join({type:'pad', index:pad.index, id:pad.id});
@@ -4228,7 +4269,8 @@ function rumble(p, ms, strong, weak){
 
 // ---- game flow -----------------------------------------------------------------
 function startPressed(){
-  if (G.state === 'title') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } G.state = 'lobby'; tone(784, .1, 'triangle', .09); tone(1175, .14, 'triangle', .08, null, .07); return; }
+  if (G.state === 'title') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } openMenu(); return; }
+  if (G.state === 'menu') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); return; }
   if (G.state === 'lobby') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); }
   else if (G.state === 'play' || G.state === 'count') pause(true);
   else if (G.state === 'paused') pause(false);
@@ -4240,17 +4282,20 @@ function startPressed(){
   }
 }
 function backPressed(){
-  if (G.state === 'lobby' || G.state === 'title') addBot();
+  if (G.state === 'lobby' || G.state === 'title' || G.state === 'menu') addBot();
   else if (G.state === 'paused' || (G.state === 'end' && G.endT > END0() + 1.2)) toLobby();
 }
 function addBot(){
-  if (G.state !== 'lobby' && G.state !== 'title') return;
+  if (G.state !== 'lobby' && G.state !== 'title' && G.state !== 'menu') return;
   if (G.players.length < 4) join({type:'bot'});
   else if (G.players.some(p => p.input.type === 'bot')) { G.players = G.players.filter(p => p.input.type !== 'bot'); toast('CPUs removed'); }
 }
 // LB / RB: the field in a race, the day in co-op
 function switchLevel(d){
-  if (G.state !== 'lobby' || MODE === 'shelf') return;
+  if (G.state !== 'lobby' && G.state !== 'menu') return;
+  if (MODE === 'shelf') { SEASON_START = (SEASON_START + d + 5) % 5; tone(660, .05, 'triangle', .06); return; }
+  if (MODE === 'mini') { const ks = Object.keys(MINI); MINI_SEL = ks[(ks.indexOf(MINI_SEL) + d + ks.length) % ks.length]; tone(660, .05, 'triangle', .06); return; }
+  if (MODE === 'run') return;
   if (ADV) { advPick(d); resetWorld(); toast(MODE === 'run' ? 'Roguelite: a fresh run' : `Level ${advIdx + 1}: ${ALV().name}`); }
   else if (COOP) {
     dayIdx = (dayIdx + d + DAYS.length) % DAYS.length;
@@ -4261,11 +4306,14 @@ function switchLevel(d){
 }
 function switchMode(){
   if (G.state !== 'lobby') return;
-  MODE = MODES[(MODES.indexOf(MODE) + 1) % MODES.length]; COOP = MODE !== 'race'; ADV = MODE === 'adv' || MODE === 'run';
-  try { localStorage.setItem('harvestRaceMode', MODE); } catch(e) {}
-  syncRunMode(); applyMode(); resetWorld();
+  setMode(MODES[(MODES.indexOf(MODE) + 1) % MODES.length]);
   toast(MODE === 'shelf' ? 'Mode: Seed to Shelf (plant, harvest, pack, sell, one clock)' : MODE === 'run' ? 'Mode: Roguelite (10 fields, upgrades, a boss)' : ADV ? 'Mode: Adventure (bonk the pests, grab the fruit)' : COOP ? 'Mode: Co-op (one basket for everyone)' : 'Mode: Race (most rice wins)');
   tone(COOP ? 784 : 660, .06, 'triangle', .07); tone(COOP ? 1175 : 990, .08, 'triangle', .07, null, .05);
+}
+function setMode(m){
+  MODE = m; COOP = MODE !== 'race' && MODE !== 'mini'; ADV = MODE === 'adv' || MODE === 'run';
+  try { localStorage.setItem('harvestRaceMode', MODE); } catch(e) {}
+  syncRunMode(); applyMode(); resetWorld();
 }
 // Roguelite borrows Adventure's level slot: field ENDLESS. Going back to Adventure restores your level
 function syncRunMode(){ if (MODE === 'run') advIdx = ENDLESS; else if (advIdx === ENDLESS) advIdx = advLevel; }
@@ -4282,7 +4330,12 @@ function resetWorld(){
 }
 function beginRound(){
   if (isEndless() && (!RUN.map || !RUN.node) && G.state !== 'map') { RUN.stats = RUN.stats || {}; openMap(); return; }   // a run begins on the map
-  if (MODE === 'shelf') { newSeason(); seasonStage(0); G.nigiri = null; }   // a fresh season every time
+  if (MODE === 'mini') { if (!G.players.length) return; resetWorld(); openNigiri(MINI_SEL); return; }   // Mini games mode: straight in
+  if (MODE === 'shelf') {   // a fresh season every time (or part-way, from the menu's "start at")
+    newSeason(); seasonFrom(SEASON_START); G.nigiri = null;
+    if (SEASON_START >= 4) { seasonStage(3); resetWorld(); openNigiri('nigiri'); return; }
+    seasonStage(SEASON_START);
+  }
   G.roundPlayers = G.players.length;
   resetWorld(); G.state = 'count'; G.countT = 0; G.clock = 0; G.cleared = false; G.lastBeep = -1; G.confetti = []; say('ready', 3, 0);
   if (ADV) spawnFoes();
@@ -4291,6 +4344,7 @@ function beginRound(){
     for (const p of G.players) { const k = RUN.startPow && RUN.startPow[p.slot]; if (k) { const PW = POWERS[k]; p.power = {kind:k, t:PW.t + 6, n:PW.n || 0}; delete RUN.startPow[p.slot]; } }
   }
   G.intro = levelIntro(); G.countLen = COUNT + (G.intro.length ? 2.4 + G.intro.length*.8 : 0); G.tip = null; G.thrown = false;
+  if (MODE === 'shelf' && SEASON && SEASON.stage === 1 && !SEASON.sown) SEASON.sown = tallCount;
   G.hits = 0; G.fainted = false; G.kegs = []; loadHearts();
   if (isEndless() && RUN.shop) { G.countLen = .8; G.intro = []; buildShopRoom(); }
   if (isEndless() && RUN.startKeg) { const p0 = G.players[0]; if (p0) G.items.push({x:p0.x + 50, y:p0.y - 30, z:30, vz:200, keg:true, t:.5}); RUN.startKeg = 0; }
@@ -4395,7 +4449,8 @@ function pauseItems(){
     items.push({label:`Helper for P${p.slot + 1}: ${p.helper ? 'ON' : 'off'}`, act:() => setHelper(p, !p.helper), stay:true});
   if (ADV) items.push({label:'Show the tips again', act:() => { TIPS = {}; try { localStorage.removeItem('harvestTips'); } catch(e) {} toast('Tips will show again'); }, stay:true});
   if (window.PadKit) items.push({label:'Controller check', act:() => PadKit.open(), stay:true});
-  items.push({label:'Back to lobby', act:() => toLobby()});
+  if (MODE === 'shelf' && SEASON && G.pausedFrom === 'play') items.push({label:`Skip this stage (${STAGES[SEASON.stage].name})`, act:() => { pause(false); nextStage(true); }});
+  items.push({label:'Back to the menu', act:() => openMenu()});
   return items;
 }
 function menuMove(d){ const n = pauseItems().length; G.menuSel = (G.menuSel + d + n) % n; tone(660, .05, 'triangle', .06); }
@@ -5205,6 +5260,62 @@ function pill(cx, cy, l, r, label){
 }
 // ---- title screen: the big wordmark, and everyone who has joined standing underneath ----
 function toTitle(){ toLobby(); G.state = 'title'; G.titleT = 0; }
+// ---- the menu: every mode in a list, what it is, and its option (◀ ▶). A: practise in the lobby first; Start: play now ----
+const MODE_INFO = {
+  race:  {icon:'🏁', name:'Race',          desc:['Cut the most rice by sunset.', '1 to 4 players, against each other.']},
+  coop:  {icon:'🤝', name:'Co-op days',    desc:['One shared basket. 9 days,', 'each adds a twist (ropes, carts, ducks...).']},
+  adv:   {icon:'🗺️', name:'Adventure',     desc:['Small levels: bonk every pest, grab the fruit.', '4 worlds, 20 levels, bosses.']},
+  run:   {icon:'🎲', name:'Roguelite',     desc:['Pick a path on the map: fields, shops, events,', 'mini games and the boss. Upgrades stack.']},
+  shelf: {icon:'🌱', name:'Seed to Shelf', desc:['Plant it, grow it, bag it, sell it:', `one ${Math.floor(SEASON_T/60)} minute clock. Then the perfect nigiri.`]},
+  mini:  {icon:'🍣', name:'Mini games',    desc:['Timing games. Press A in the green.', 'Everyone takes a turn.']},
+};
+function openMenu(){ if (G.state === 'paused') pause(false); toLobby(); G.state = 'menu'; G.menuT = 0; G.nigiri = null; G.pick = null; tone(659, .08, 'triangle', .07); }
+function menuMode(d){ setMode(MODES[(MODES.indexOf(MODE) + d + MODES.length) % MODES.length]); tone(MODE === 'race' ? 660 : 784, .05, 'triangle', .06); }
+function menuToLobby(){ G.state = 'lobby'; tone(784, .1, 'triangle', .09); tone(1175, .14, 'triangle', .08, null, .07); }
+function menuOption(){
+  if (MODE === 'race') return `Field: ${LV.name}`;
+  if (MODE === 'coop') return `Day ${dayIdx + 1}: ${DAY.name}`;
+  if (MODE === 'adv') return `Level ${ALV().world}-${ALV().num}: ${ALV().name}`;
+  if (MODE === 'run') return 'Starts on the map';
+  if (MODE === 'shelf') return `Start at: ${SEASON_START < 4 ? `${SEASON_START + 1}. ${STAGES[SEASON_START].name}` : '5. The nigiri'}`;
+  let best = 0; try { best = +localStorage.getItem('harvestMiniBest_' + MINI_SEL) || 0; } catch(e) {}
+  return `${MINI[MINI_SEL].icon} ${MINI[MINI_SEL].name}${best ? `   (best ${best}%)` : ''}`;
+}
+function drawMenu(){
+  base(); ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '8px';
+  txt('BED OF RICE PRESENTS', 90, 56, 16, '#ffd84a', 'left', 0, 900); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  txt('PADDY PANIC', 88, 96, 44, '#fff3dc', 'left', 0, 900);
+  // the mode list
+  MODES.forEach((m, i) => {
+    const I = MODE_INFO[m], y = 160 + i*72, on = m === MODE;
+    ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.08)'; rr(ctx, 80, y, 360, 60, 30); ctx.fill();
+    if (on) { ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3; rr(ctx, 80, y, 360, 60, 30); ctx.stroke(); }
+    txt(I.icon, 118, y + 31, 28, '#fff', 'center', 0, 900);
+    txt(I.name, 152, y + 31, 24, on ? '#3a2b24' : '#fff3dc', 'left', 0, 900);
+  });
+  // what the chosen mode is, and its option
+  const I = MODE_INFO[MODE];
+  ctx.fillStyle = 'rgba(255,243,220,.06)'; rr(ctx, 480, 160, 720, 420, 30); ctx.fill();
+  txt(I.icon, 540, 222, 50, '#fff', 'center', 0, 900);
+  txt(I.name, 590, 222, 46, '#ffe7a0', 'left', 0, 900);
+  I.desc.forEach((l, k) => txt(l, 520, 290 + k*32, 22, '#fff3dc', 'left', 0, 700));
+  const opt = menuOption(), fixed = MODE === 'run';
+  ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, 520, 380, 640, 64, 32); ctx.fill();
+  if (!fixed) { txt('◀', 556, 413, 26, '#ffd84a', 'center', 0, 900); txt('▶', 1124, 413, 26, '#ffd84a', 'center', 0, 900); }
+  txt(opt, 840, 413, 24, '#fff3dc', 'center', 0, 900);
+  txt(fixed ? '' : 'left / right (or LB / RB) changes this', 840, 462, 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
+  txt('A: to the lobby (practise, more players join)      Start: play now', 840, 520, 17, '#d6ffb8', 'center', 0, 800);
+  txt('View: add a CPU      Y: change hat      Keys: arrows / WASD, Space or Enter, G to play', 840, 548, 13, 'rgba(255,243,220,.55)', 'center', 0, 700);
+  // who's playing
+  G.players.forEach((p, i) => {
+    const x = 540 + i*160, y = 650;
+    ctx.save(); ctx.translate(x, y); ctx.scale(.9, .9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
+    txt(`P${p.slot + 1} ${p.col.n}`, x + 30, y - 22, 16, p.col.c, 'left', 0, 900);
+    txt(deviceLabel(p), x + 30, y - 2, 12, 'rgba(255,243,220,.6)', 'left', 0, 700);
+  });
+  if (!G.players.length) txt('Press A on a controller to join', 840, 640, 20, '#fff3dc', 'center', 0, 900);
+}
 function drawTitle(){
   base(); const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1);
   ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
@@ -5493,7 +5604,7 @@ addEventListener('pointerdown', e => {
   const lx = (e.clientX*DPR - OX0)/SC, ly = (e.clientY*DPR - OY0)/SC;
   if (G.state === 'lobby' && Math.abs(ly - (LOBBY.y + LOBBY.pick)) < 20) {
     if (Math.abs(lx - (W/2 - 190)) < 180) return switchLevel(lx < W/2 - 300 ? -1 : 1);
-    if (Math.abs(lx - (W/2 + 190)) < 180) return switchMode();
+    if (Math.abs(lx - (W/2 + 190)) < 180) return openMenu();
   }
   const b = G.endBtn;
   if (endReady() && b && lx > b.x && lx < b.x + b.w && ly > b.y && ly < b.y + b.h) return startPressed();
@@ -5633,6 +5744,7 @@ function draw(){
   else if (G.state === 'pick') drawPick();
   else if (G.state === 'nigiri') drawNigiri();
   else if (G.state === 'map') drawMap();
+  else if (G.state === 'menu') drawMenu();
   else if (G.state === 'end') drawEnd();
   if (G.toast) {
     base(); const a = clamp(Math.min(G.toast.t/.15, (2.6 - G.toast.t)/.4), 0, 1);
@@ -5861,7 +5973,7 @@ function frame(now){
   if (!G.manual) update(dt);
   dbgTick(raw);
   draw();
-  if (G.state === 'lobby' || G.state === 'title') { if (DBG.on) drawDebugStrip(); }
+  if (G.state === 'lobby' || G.state === 'title' || G.state === 'menu') { if (DBG.on) drawDebugStrip(); }
   else if (DBG.on && (G.state === 'play' || G.state === 'count' || G.state === 'paused')) drawDebug();
 }
 // ---- debug: a one-line strip in the lobby; ` (backquote) opens the full panel anywhere ----

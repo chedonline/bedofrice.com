@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', '..', 'beat-filler', 'voice'))
 import eleven  # noqa: E402
 
-VOICE_NAME = 'Charlie'          # Deep, Confident, Energetic
+VOICE_NAME = 'Jessica'          # Playful, Bright, Warm (a woman's voice, cute; was Charlie)
 MODEL = 'eleven_multilingual_v2'
 SETTINGS = {'stability': .32, 'similarity_boost': .8, 'style': .75, 'use_speaker_boost': True}
 
