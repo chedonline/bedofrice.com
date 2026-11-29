@@ -128,6 +128,7 @@
       @media (prefers-reduced-motion: reduce) {
         .rice, .pill .dot { animation: none; }
       }
+      body > * { flex-shrink: 0; }   /* the page grows past one screen now: don't squash anything */
       /* featured game: high contrast, like the game's title screen */
       .featured {
         margin-top: 40px;
