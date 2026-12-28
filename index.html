@@ -25,7 +25,7 @@
       /* first screen: the friends at work in the paddy (cast.js draws them) */
       .hero {
         position: relative; display: flex; flex-direction: column; align-items: center;
-        min-height: 600px; height: 100vh; height: 100svh; max-height: 940px; padding: clamp(28px, 7vh, 72px) 20px 0;
+        min-height: min(100vh, 940px); min-height: min(100svh, 940px); padding: clamp(24px, 7vh, 72px) 20px 0;
         background: linear-gradient(180deg, #bfe3f2 0%, #e3f0ea 38%, #fdf0d8 66%);
       }
       .wordmark { font-size: clamp(56px, 16.4vw, 126px); font-weight: 800; letter-spacing: -0.02em; line-height: 0.95; }
@@ -40,13 +40,14 @@
       .play:active { transform: translateY(4px); box-shadow: 0 2px 0 #b98a1c; }
       .play:focus-visible, footer a:focus-visible { outline: 3px solid #3a2b24; outline-offset: 4px; }
       .play svg { width: 16px; height: 18px; }
-      .needs { margin-top: 18px; text-wrap: balance; font-size: 15px; line-height: 1.3; font-weight: 700; color: var(--ink-dim); }
+      .needs { margin: 18px 0 16px; text-wrap: balance; font-size: 15px; line-height: 1.3; font-weight: 700; color: var(--ink-dim); }
       .needs .touch { display: none; }
       @media (hover: none) and (pointer: coarse) { .needs .touch { display: inline; } .needs .mouse { display: none; } }
-      #field { position: absolute; left: 0; bottom: 0; width: 100%; height: clamp(250px, 50%, 440px); cursor: pointer; display: block; }
-      .hero > h1, .hero > p, .hero > a { position: relative; z-index: 1; }
+      /* the paddy takes the room that's left, so it never runs under the text; on a very short window the page scrolls instead */
+      .paddy { position: relative; align-self: stretch; margin: auto -20px 0; flex: 1 1 210px; min-height: 210px; max-height: clamp(250px, 50vh, 440px); }
+      #field { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; display: block; }
       .hero .cut {
-        position: absolute; z-index: 1; left: 50%; bottom: calc(clamp(250px, 50%, 440px) - 38px); transform: translate(-50%, 24px) scale(.8); padding: 8px 18px; border-radius: 999px;
+        position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 38px); transform: translate(-50%, 24px) scale(.8); padding: 8px 18px; border-radius: 999px;
         background: #fffaeb; border: 3px solid #ffb84a; font-size: 15px; font-weight: 800; color: #3a2b24; white-space: nowrap; pointer-events: none;
         opacity: 0; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), opacity .2s;
       }
@@ -81,8 +82,10 @@
         <p class="tagline">A little world of rice friends, and the game they star in.</p>
         <a class="play" href="/paddy-panic/"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Play Paddy Panic</a>
         <p class="needs"><span class="mouse">Free, in your browser. Or click the rice.</span><span class="touch">Tap the rice! The full game needs a keyboard or a controller.</span></p>
-        <canvas id="field" role="img" aria-label="Four rice ball friends with sickles, Salmon, Matcha, Tamago and Ube, working in a golden rice paddy"></canvas>
-        <div class="cut" id="cut" aria-hidden="true"><span id="cut-n">0</span> rice cut</div>
+        <div class="paddy">
+          <canvas id="field" role="img" aria-label="Four rice ball friends with sickles, Salmon, Matcha, Tamago and Ube, working in a golden rice paddy"></canvas>
+          <div class="cut" id="cut" aria-hidden="true"><span id="cut-n">0</span> rice cut</div>
+        </div>
       </section>
 
       <section class="game" aria-labelledby="game">
