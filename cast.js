@@ -1,4 +1,4 @@
-/* The rice friends on the landing page, alive in a strip of paddy.
+/* The rice friends at work in a strip of paddy, under the game on the landing page.
    The friends, sickle and rice are Paddy Panic's own drawings (onigiri, drawRiceBody,
    drawSickle, makeTuft, makeSheaf in _toys/harvest-race/index.html): change them there first.
    Click or tap the rice: the nearest friend runs over and cuts it. Click a friend: they show off. */
