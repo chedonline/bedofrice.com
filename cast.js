@@ -1,4 +1,4 @@
-/* The rice friends on the landing page, alive in a strip of paddy.
+/* The rice friends at work in a strip of paddy, under the game on the landing page.
    The friends, sickle and rice are Paddy Panic's own drawings (onigiri, drawRiceBody,
    drawSickle, makeTuft, makeSheaf in _toys/harvest-race/index.html): change them there first.
    Click or tap the rice: the nearest friend runs over and cuts it. Click a friend: they show off. */
@@ -80,7 +80,7 @@
   function layout() {
     const b = cv.getBoundingClientRect(), first = !W; if (!b.width || !b.height) return;
     DPR = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(b.width * DPR); cv.height = Math.round(b.height * DPR);
-    S = clamp(b.width / 240, 1.5, 2.5); const w = b.width / S, h = b.height / S;
+    S = Math.min(clamp(b.width / 240, 1.5, 2.5), b.height / 140); const w = b.width / S, h = b.height / S;
     if (!first && Math.abs(w - W) < 1 && Math.abs(h - H) < 1) return;
     const old = W; W = w; H = h;
     rows = clamp(Math.floor((H - 96) / ROWH), 3, 6); y0 = H - 40 - (rows - 1) * ROWH;
@@ -230,6 +230,6 @@
   function wake() { until = performance.now() + 14000; if (!raf && on) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) wake(); }).observe(cv);
   document.addEventListener('visibilitychange', wake); calm.addEventListener && calm.addEventListener('change', wake);
-  addEventListener('resize', () => { layout(); draw(); wake(); });
+  new ResizeObserver(() => { layout(); draw(); wake(); }).observe(cv);
   layout(); draw(); wake();
 })();
