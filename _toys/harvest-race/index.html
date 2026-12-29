@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Paddy Panic · Bed of Rice</title>
 <style>
-  html,body{margin:0;height:100%;background:#6f8d3c;overflow:hidden;touch-action:none}
-  canvas{display:block;width:100vw;height:100vh}
+  html,body{margin:0;height:100%;background:#6f8d3c;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  :root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
   body.idle canvas{cursor:none}
   #fs{position:fixed;top:10px;right:10px;z-index:2;font:600 14px ui-rounded,system-ui,sans-serif;
       background:rgba(40,28,18,.7);color:#fff3d0;border:0;border-radius:999px;padding:8px 14px;cursor:pointer}
-  body.idle #fs,:fullscreen #fs{display:none}
+  body.idle #fs,:fullscreen #fs,body.touch #fs{display:none}
+  body.touch .pk-pill:not(.pk-on){display:none}   /* on a phone nobody needs to hear "No controller" */
 </style>
 </head>
 <body>
@@ -479,6 +481,7 @@ const canJoinNow = () => G.state === 'lobby' || G.state === 'title' || G.state =
 function deviceLabel(p){
   const i = p.input;
   if (i.type === 'bot') return 'CPU';
+  if (i.type === 'touch') return 'touch';
   if (i.type === 'key' && keyPlayers().every(q => q === p)) return 'keyboard';
   if (i.type === 'key') return i.set === 'A' ? 'WASD + Space' : 'arrows + Enter';
   return /xbox|xinput|045e/i.test(i.id||'') ? `Xbox controller ${i.index+1}` : `controller ${i.index+1}`;
@@ -1427,8 +1430,9 @@ function drawSeasonHud(){
   const left = Math.max(0, SEASON.left), m = Math.floor(Math.ceil(left)/60), s = Math.ceil(left) % 60;
   txt(`${m}:${String(s).padStart(2, '0')}`, W/2, 30, 34, left <= 20 ? '#ffd2c8' : '#fff', 'center', 6, 900);
   // the four stages, done ones ticked, then the nigiri
+  if (UPR) txt(`${SEASON.stage + 1} of 5: ${STAGES[SEASON.stage].name}`, W/2, 63, 19, '#ffe7a0', 'center', 5, 900);
   const names = [...STAGES.map(s => s.name), 'Nigiri'], gap = 118, x0 = W/2 - gap*(names.length - 1)/2;
-  names.forEach((n, i) => {
+  if (!UPR) names.forEach((n, i) => {
     const x = x0 + i*gap, done = i < SEASON.stage, now = i === SEASON.stage;
     ctx.fillStyle = done ? 'rgba(127,207,134,.95)' : now ? 'rgba(255,216,74,.95)' : 'rgba(40,26,16,.6)'; rr(ctx, x - 54, 52, 108, 22, 11); ctx.fill();
     txt(`${done ? '✓ ' : ''}${i + 1}. ${n}`, x, 63, 12, done || now ? '#3a2b24' : 'rgba(255,243,220,.75)', 'center', 0, 900);
@@ -1724,6 +1728,7 @@ function drawNigiri(){
   const NG = G.nigiri; if (!NG) return;
   base(); ctx.fillStyle = '#20160f'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
   const M = MG(); M.scene(NG);
+  if (UPR) { nigiriTop(); if (G.texts.length) for (const tx of G.texts) { ctx.globalAlpha = 1 - tx.life; txt(tx.txt, tx.x, tx.y - tx.life*30, tx.size, tx.col, 'center', 4); } ctx.globalAlpha = 1; }
   if (NG.done) {
     const sc = Math.round(NG.score), wait = NG.kind && NG.kind !== 'nigiri' && NG.doneT < 1.3;
     if (!wait) {
@@ -1742,14 +1747,14 @@ function drawNigiri(){
   const S = M.steps[NG.step], n = M.steps.length;
   const tp = ngPlayer(); if (tp) txt(`${M.icon} ${M.name}   ·   P${tp.slot + 1} ${tp.col.n}'s turn${tp.input.type === 'bot' ? ' (CPU)' : ''}`, W/2, 32, 22, tp.col.c, 'center', 5, 900);
   txt(`${NG.step + 1}/${n}  ${S.name}`, W/2, 80, 44, '#ffe7a0', 'center', 6, 900);
-  txt(`${S.tip}. Press A when the needle is in the green.`, W/2, 120, 18, '#fff3dc', 'center', 4, 700);
+  txt(`${S.tip}. Press A when the needle is in the green.`, W/2, 120, TOUCH ? 21 : 18, '#fff3dc', 'center', 4, 700);
   const mx = W/2 - 300, my = 170, mw = 600, mh = 34;
   ctx.fillStyle = '#fff6e4'; ctx.strokeStyle = INK; ctx.lineWidth = 4; rr(ctx, mx, my, mw, mh, 17); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#ffb0a8'; rr(ctx, mx + 4, my + 4, mw - 8, mh - 8, 13); ctx.fill();
   ctx.fillStyle = '#ffe27a'; rr(ctx, mx + mw*(.5 - S.zone), my + 4, mw*S.zone*2, mh - 8, 8); ctx.fill();
   ctx.fillStyle = '#7fcf86'; rr(ctx, mx + mw*(.5 - S.zone*.25), my + 4, mw*S.zone*.5, mh - 8, 6); ctx.fill();
   const nx = mx + mw*NG.pos; ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(nx, my - 6); ctx.lineTo(nx - 10, my - 20); ctx.lineTo(nx + 10, my - 20); ctx.closePath(); ctx.fill(); ctx.fillRect(nx - 2.5, my - 6, 5, mh + 12);
-  M.steps.forEach((s, i) => { const done = i < NG.step; txt(`${done ? (NG.res[i].pts >= 100 ? '★' : '✓') : '○'} ${s.name}`, W/2 + (i - (n - 1)/2)*250, 656, 15, done ? '#ffe066' : 'rgba(255,243,220,.6)', 'center', 0, 900); });
+  M.steps.forEach((s, i) => { const done = i < NG.step; txt(`${done ? (NG.res[i].pts >= 100 ? '★' : '✓') : '○'} ${s.name}`, W/2 + (i - (n - 1)/2)*(UPR ? Math.min(205, 630/n) : 250), UPR ? 245 : 656, 15, done ? '#ffe066' : 'rgba(255,243,220,.6)', 'center', 0, 900); });
 }
 
 
@@ -1817,10 +1822,11 @@ function updateMap(dt){
   if (!G.players.some(p => p.input.type !== 'bot') && G.mapT > 1) { G.mapSel = Math.floor(Math.random()*mapNext().length); mapChoose(); }
 }
 function drawMap(){
+  if (UPR) mapPlace();
   base(); ctx.fillStyle = '#20160f'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
   ctx.fillStyle = '#f6e7c6'; ctx.strokeStyle = INK; ctx.lineWidth = 5; rr(ctx, 40, 120, W - 80, H - 170, 26); ctx.fill(); ctx.stroke();
-  txt(RUN.node ? 'Where next?' : 'Choose your path', W/2, 50, 40, '#ffe7a0', 'center', 6, 900);
-  txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   stick or d-pad to choose, A to go`, W/2, 92, 16, '#fff3dc', 'center', 4, 700);
+  if (!UPR) txt(RUN.node ? 'Where next?' : 'Choose your path', W/2, 50, 40, '#ffe7a0', 'center', 6, 900);
+  if (!UPR) txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   ${onTouch() ? 'tap where to go' : 'stick or d-pad to choose, A to go'}`, W/2, 92, 16, '#fff3dc', 'center', 4, 700);
   const X = r => 110 + r*((W - 220)/(RUN_BOSS - 1)), Y = c => 190 + c*118;
   const nx = mapNext(), sel = nx[G.mapSel], visited = new Set(RUN.path || []);
   for (const [a, b] of RUN.map.edges) {   // the paths: dotted, gold where you've been
@@ -1833,6 +1839,7 @@ function drawMap(){
   for (const n of RUN.map.nodes) {
     const T = NODE[n.type], x = X(n.row), y = Y(n.col), on = nx.includes(n), here = RUN.node === n, done = visited.has(n.key) && !here;
     const r = (n.type === 'boss' ? 38 : 26)*(n === sel ? 1.2 + Math.sin(G.t*6)*.05 : 1);
+    if (TOUCH && on) zone(x - 46, y - 46, 92, 92, () => { if (n === mapNext()[G.mapSel]) mapChoose(); else { G.mapSel = nx.indexOf(n); tone(660, .05, 'triangle', .06); } });
     if (n === sel) { ctx.fillStyle = 'rgba(255,216,74,.45)'; ctx.beginPath(); ctx.arc(x, y, r + 16, 0, 7); ctx.fill(); }
     ctx.globalAlpha = on || here || done || n.type === 'boss' ? 1 : .55;
     ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.fill();
@@ -1842,6 +1849,7 @@ function drawMap(){
     if (here) txt('you', x, y - r - 14, 13, '#3a2b24', 'center', 0, 900);
     ctx.globalAlpha = 1;
   }
+  if (TOUCH) return mapTouch(sel);
   if (sel) {   // what the chosen node is
     const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg]; panel(W/2 - 260, H - 116, 520, 58);
     txt(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, W/2, H - 98, 20, '#ffe7a0', 'center', 0, 900); txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, W/2, H - 74, 14, '#fff3dc', 'center', 0, 700);
@@ -1987,6 +1995,7 @@ function updatePick(dt){
 }
 // where everything sits: one lane per player. 1-2 players: three cards side by side; 3-4 players: three rows
 function pickLayout(){
+  if (UPR) return tallPick();
   const P = G.pick, n = P.lanes.length, gap = 16, lw = (W - 40 - (n - 1)*gap)/n, top = 196, rows = n >= 3;
   return {n, lw, top, rows,
     lane: i => ({x:20 + i*(lw + gap), y:top, w:lw, h:H - top - 60}),
@@ -2037,10 +2046,10 @@ function drawCardFace(c, b, o){
 function drawPick(){
   const P = G.pick; if (!P) return;
   if (P.kind === 'shop') return drawShop();
-  base(); ctx.fillStyle = 'rgba(18,12,26,.78)'; ctx.fillRect(0, 0, W, H);
+  base(); ctx.fillStyle = 'rgba(18,12,26,.78)'; if (TOUCH) ctx.fillRect(-2000, -2000, 6000, 6000); else ctx.fillRect(0, 0, W, H);
   if (P.kind === 'event') { ctx.fillStyle = '#1c1426'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000); }
-  txt(P.kind === 'event' ? '❓ A stranger by the paddy' : P.big ? '✨ Golden pick! ✨' : `Field ${RUN.n} cleared!`, W/2, 62, P.big ? 48 : 44, P.big ? '#ffd84a' : '#ffe7a0', 'center', 8, 900);
-  txt(P.kind === 'event' ? 'Two deals, each with a catch. Or walk away. Everyone decides for themselves.' : P.big ? 'Every 3rd field: a big upgrade. Some come with a catch.' : 'Everyone picks an upgrade. It lasts the whole run, and they stack.', W/2, 104, 17, '#fff3dc', 'center', 4, 700);
+  txt(P.kind === 'event' ? '❓ A stranger by the paddy' : P.big ? '✨ Golden pick! ✨' : `Field ${RUN.n} cleared!`, W/2, 62, UPR && P.kind === 'event' ? 38 : P.big ? 48 : 44, P.big ? '#ffd84a' : '#ffe7a0', 'center', 8, 900);
+  txt(P.kind === 'event' ? (UPR ? 'Two deals, each with a catch. Or walk away.' : 'Two deals, each with a catch. Or walk away. Everyone decides for themselves.') : P.big ? 'Every 3rd field: a big upgrade. Some come with a catch.' : UPR ? 'Pick an upgrade. It lasts the whole run.' : 'Everyone picks an upgrade. It lasts the whole run, and they stack.', W/2, 104, UPR ? 21 : 17, '#fff3dc', 'center', 4, 700);
   drawRunTrack(W/2, 146);
   const L = pickLayout();
   P.lanes.forEach((l, i) => {
@@ -2049,17 +2058,19 @@ function drawPick(){
     ctx.fillStyle = p.col.c; rr(ctx, r.x, r.y, r.w, 8, [20, 20, 0, 0]); ctx.fill();
     ctx.save(); ctx.translate(r.x + 36, r.y + 58); ctx.scale(.8, .8); drawRiceBody(p.col, 0, 0, false, l.locked >= 0, p.hat); ctx.restore();
     txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 34, 20, '#fff', 'left', 0, 900);
-    statRow(s, r.x + 80, r.y + 64, L.rows || L.n > 1 ? 13 : 15, L.rows ? Math.min(46, (r.w - 80)/6) : 48);
+    const slim = UPR && r.h < 100;   // upright: a CPU friend's strip
+    if (!slim) statRow(s, r.x + 80, r.y + 64, L.rows || L.n > 1 ? 13 : 15, L.rows ? Math.min(46, (r.w - 80)/6) : 48);
     l.cards.forEach((c, j) => {
-      const b = L.card(i, j), sel = j === l.sel, picked = l.locked === j, dim = l.locked >= 0 && !picked;
+      const b = L.card(i, j), sel = j === l.sel, picked = l.locked === j; if (b.w <= 0) return; if (TOUCH && p.input.type === 'touch') zone(b.x, b.y, b.w, b.h, () => { l.sel = j; pickChoose(l, j); });
+      const  dim = l.locked >= 0 && !picked;
       const lift = picked ? -6 - Math.max(0, .3 - l.lockT)*30 : sel && l.locked < 0 ? -8 - Math.sin(G.t*6)*3 : 0;
       ctx.save(); ctx.globalAlpha = dim ? .35 : 1; ctx.translate(0, lift);
-      (P.kind === 'event' ? drawEventFace : drawCardFace)(c, b, {gold:P.big, sel, picked, rows:L.rows, col:p.col.c, colD:p.col.d, showA:sel && l.locked < 0 && p.input.type !== 'bot'});
+      (P.kind === 'event' ? drawEventFace : drawCardFace)(c, b, {gold:P.big, sel, picked, rows:L.rows, col:p.col.c, colD:p.col.d, showA:sel && l.locked < 0 && p.input.type !== 'bot' && p.input.type !== 'touch'});
       ctx.restore();
     });
-    if (l.locked >= 0) txt('Ready!', r.x + r.w/2, r.y + r.h - 22, 18, p.col.c, 'center', 4, 900);
-    else if (p.input.type !== 'bot') txt(p.input.type === 'key' ? (p.input.set === 'A' ? 'A / D, then Space' : '← →, then Enter') : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, 14, 'rgba(255,240,210,.8)', 'center', 0, 700);
-    else txt('thinking...', r.x + r.w/2, r.y + r.h - 22, 14, 'rgba(255,240,210,.6)', 'center', 0, 700);
+    if (l.locked >= 0) txt('Ready!', slim ? r.x + r.w - 80 : r.x + r.w/2, slim ? r.y + 44 : r.y + r.h - 22, 18, p.col.c, 'center', 4, 900);
+    else if (p.input.type !== 'bot') txt(p.input.type === 'key' ? (p.input.set === 'A' ? 'A / D, then Space' : '← →, then Enter') : p.input.type === 'touch' ? 'Tap a card' : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, TOUCH ? 19 : 14, 'rgba(255,240,210,.8)', 'center', 0, 700);
+    else txt('thinking...', slim ? r.x + r.w - 80 : r.x + r.w/2, slim ? r.y + 44 : r.y + r.h - 22, 14, 'rgba(255,240,210,.6)', 'center', 0, 700);
   });
   if (P.doneT >= 0) txt(`Field ${RUN.n + 1}${(RUN.n + 1) % RUN_BOSS === 0 ? ': THE BOSS!' : ''}`, W/2, H - 24, 24, '#ffe7a0', 'center', 6, 900);
 }
@@ -2248,7 +2259,7 @@ function tip(id, text, at){
 function drawTip(){
   const T = G.tip; if (!T) return;
   const a = clamp(Math.min(T.t/.2, (5.5 - T.t)/.4), 0, 1); if (a <= 0) return;
-  const at = T.at && !T.at.dead ? T.at : null, z = ADV && MAP ? MAP.cam.z : 1;
+  const at = T.at && !T.at.dead ? T.at : null, z = TOUCH ? SC/DPR*16/14 : ADV && MAP ? MAP.cam.z : 1;
   base(); ctx.save(); ctx.globalAlpha = a;
   ctx.font = `800 ${16/z}px ${FONT}`;
   const words = T.text.split(' '), lines = []; let line = '';
@@ -2258,7 +2269,7 @@ function drawTip(){
   let x = at ? at.x : (MAP ? MAP.cam.cx : W/2), y = at ? at.y - 80 - bh : (MAP ? MAP.cam.cy + 60 : H/2);
   let below = false;
   if (MAP) {
-    const c = MAP.cam, hw = W/2/c.z - 10, hh = H/2/c.z - 10, top = c.cy - hh + 140/c.z;
+    const v = TOUCH && fieldView(), c = v || MAP.cam, hw = v ? v.hw : W/2/c.z - 10, hh = v ? v.hh : H/2/c.z - 10, top = v ? c.cy - hh : c.cy - hh + 140/c.z;
     x = clamp(x, c.cx - hw + bw/2, c.cx + hw - bw/2);
     if (at && y < top) { y = at.y + 26; below = true; }   // no room above (the HUD): put it under the target
     y = clamp(y, top, c.cy + hh - bh);
@@ -2294,7 +2305,7 @@ function levelIntro(){
 }
 function drawIntro(){
   const I = G.intro; if (!I || !I.length || G.state !== 'count') return;
-  const bw = 620, bh = 96, x = W/2 - bw/2, y0 = H - 40 - I.length*(bh + 10);
+  const f = TOUCH ? 21 : 14, bw = TOUCH ? 640 : 620, bh = TOUCH ? 142 : 96, x = W/2 - bw/2, y0 = H - 40 - I.length*(bh + 10);
   I.forEach((it, i) => {
     const y = y0 + i*(bh + 10);
     ctx.setTransform(SC, 0, 0, SC, OX, OY);
@@ -2305,9 +2316,9 @@ function drawIntro(){
       [SC, OX, OY] = keep; ctx.setTransform(SC, 0, 0, SC, OX, OY);
     } else txt(it.icon, x + 60, y + bh/2, 40, '#3a2b24', 'center', 0, 900);
     txt(`New: ${it.kind ? it.kind[0].toUpperCase() + it.kind.slice(1) : it.name}`, x + 120, y + 26, 22, '#c4473b', 'left', 0, 900);
-    ctx.font = `700 14px ${FONT}`; const words = forKeys(it.text).split(' '); let line = '', yy = y + 52;
-    for (const w of words) { const t2 = line ? line + ' ' + w : w; if (ctx.measureText(t2).width > bw - 140 && line) { txt(line, x + 120, yy, 14, '#3a2b24', 'left', 0, 700); line = w; yy += 19; } else line = t2; }
-    txt(line, x + 120, yy, 14, '#3a2b24', 'left', 0, 700);
+    ctx.font = `700 ${f}px ${FONT}`; const words = forKeys(it.text).split(' '); let line = '', yy = y + (TOUCH ? 58 : 52);
+    for (const w of words) { const t2 = line ? line + ' ' + w : w; if (ctx.measureText(t2).width > bw - 140 && line) { txt(line, x + 120, yy, f, '#3a2b24', 'left', 0, 700); line = w; yy += f + 5; } else line = t2; }
+    txt(line, x + 120, yy, f, '#3a2b24', 'left', 0, 700);
   });
 }
 // ---- helper mode: per player, so a little one and a grown-up play the same game ----
@@ -2449,7 +2460,8 @@ function drawShop(){
     txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 34, 20, '#fff', 'left', 0, 900);
     statRow(RUN.stats[p.slot], r.x + 80, r.y + 64, 13, L.rows ? Math.min(46, (r.w - 80)/5) : 52);
     l.cards.forEach((c, j) => {
-      const b = L.card(i, j), sel = j === l.sel, got = l.locked === j, dim = (l.locked >= 0 && !got) || c.price > (RUN.bank || 0);
+      const b = L.card(i, j); if (b.w <= 0) return; if (TOUCH && p.input.type === 'touch') zone(b.x, b.y, b.w, b.h, () => { l.sel = j; pickChoose(l, j); });
+      const sel = j === l.sel, got = l.locked === j, dim = (l.locked >= 0 && !got) || c.price > (RUN.bank || 0);
       ctx.save(); ctx.globalAlpha = dim && !sel ? .4 : 1; ctx.translate(0, sel && l.locked < 0 ? -6 : 0);
       ctx.fillStyle = sel || got ? '#fff6dc' : 'rgba(255,250,240,.9)'; rr(ctx, b.x, b.y, b.w, b.h, 16); ctx.fill();
       ctx.strokeStyle = got || sel ? p.col.c : 'rgba(58,43,36,.35)'; ctx.lineWidth = sel || got ? 5 : 2; rr(ctx, b.x, b.y, b.w, b.h, 16); ctx.stroke();
@@ -2466,7 +2478,7 @@ function drawShop(){
       if (got) txt('✓', b.x + b.w - 18, b.y + 18, 20, p.col.d, 'center', 0, 900);
       ctx.restore();
     });
-    txt(l.locked >= 0 ? 'Done!' : p.input.type === 'bot' ? 'browsing...' : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, 15, l.locked >= 0 ? p.col.c : 'rgba(255,240,210,.8)', 'center', 4, 900);
+    txt(l.locked >= 0 ? 'Done!' : p.input.type === 'bot' ? 'browsing...' : p.input.type === 'touch' ? 'Tap one' : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, 15, l.locked >= 0 ? p.col.c : 'rgba(255,240,210,.8)', 'center', 4, 900);
   });
 }
 
@@ -4148,10 +4160,14 @@ const KEYSETS = {
 const ACTION_BTNS = [0,1,2], PING_BTN = 3;
 // what the prompts call the button: keyboard names until a controller is used
 const keyPlayers = () => G.players.filter(p => p.input.type === 'key');
-const onKeys = () => !G.padsSeen.length || G.lastIn === 'key';
-const actName = () => !onKeys() ? 'A' : keyPlayers().length === 1 && keyPlayers()[0].input.set === 'B' ? 'Enter' : 'Space';
-const forKeys = s => typeof s === 'string' && s.includes(' A') && !s.includes('ontroller') && onKeys()
+const onTouch = () => G.lastIn === 'touch';
+const onKeys = () => !onTouch() && (!G.padsSeen.length || G.lastIn === 'key');
+const actName = () => onTouch() ? 'Tap' : !onKeys() ? 'A' : keyPlayers().length === 1 && keyPlayers()[0].input.set === 'B' ? 'Enter' : 'Space';
+const forKeys = s => onTouch() ? forTouch(s) : typeof s === 'string' && s.includes(' A') && !s.includes('ontroller') && onKeys()
   ? s.replace(' (or Space)', '').replace(/\b(press|tap|hold) A\b(?! on )/gi, `$1 ${actName()}`) : s;
+// on a phone: "Press A in the green" is "Tap in the green", "Hold A and let go" is "Hold and let go", and there's no Y
+const forTouch = s => typeof s !== 'string' ? s : s.includes(' A') ? s.replace(' (or Space)', '').replace(/\b(press|tap|hold) A\b(?! on )/gi, (m, v) => /hold/i.test(v) ? v : v[0] === 'P' || v[0] === 'T' ? 'Tap' : 'tap')
+  : s.includes(' (Y)') ? s.replace('A swing, a throw or a ping (Y) scares', 'A swing or a throw scares') : s;
 addEventListener('keydown', e => {
   unlockAudio(); wake();
   if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault();
@@ -4300,11 +4316,17 @@ function readInput(p, pads, dt){
       b = b || s.b.some(k => keys.has(k)); ping = ping || keys.has(s.ping);
     }
     mx = clamp(mx, -1, 1); my = clamp(my, -1, 1);
+  } else if (inp.type === 'touch') {
+    [mx, my, b] = touchRead();
+    if (!keyPlayers().length) for (const s of Object.values(KEYSETS)) {   // a laptop with a touch screen: the keys drive the same farmer
+      mx += (keys.has(s.r)?1:0) - (keys.has(s.l)?1:0); my += (keys.has(s.d)?1:0) - (keys.has(s.u)?1:0); b = b || s.b.some(k => keys.has(k));
+    }
   } else { botThink(p, dt); mx = p.ai.mx; my = p.ai.my; b = p.ai.b; }
   const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
   p.mx = mx; p.my = my; p.btn = b; p.ping = ping;
 }
 function rumble(p, ms, strong, weak){
+  if (p.input.type === 'touch' && navigator.vibrate && ms >= 50) { try { navigator.vibrate(Math.min(60, ms*.25)); } catch(e) {} return; }
   if (p.input.type !== 'pad') return;
   try {
     const pad = navigator.getGamepads()[p.input.index], va = pad && pad.vibrationActuator;
@@ -4327,11 +4349,11 @@ function beginFirst(){
 }
 // the coach: one control at a time, and each one goes away when you've done it
 const COACH = [
-  {k:'move',  text:'Walk to the rice',             done:p => p.st.dist > 60},
-  {k:'tap',   text:'Swing your sickle',            done:p => p.st.cut > 0},
+  {k:'move',  text:'Walk to the rice', touch:'Slide your left thumb to walk',             done:p => p.st.dist > 60},
+  {k:'tap',   text:'Swing your sickle', touch:'the sickle to swing',            done:p => p.st.cut > 0},
   {k:null,    text:'Walk over the cut rice to grab it', done:p => p.st.picked >= 6},
-  {k:'tap3',  text:'Three quick swings: a big spin', done:p => p.swing === 2 && p.slashT > 0},
-  {k:'hold',  text:'then let go: throw your sickle',  done:() => G.booms.length > 0},
+  {k:'tap3',  text:'Three quick swings: a big spin', touch:'A big spin', done:p => p.swing === 2 && p.slashT > 0},
+  {k:'hold',  text:'then let go: throw your sickle', touch:'Hold the sickle, then let go: throw',  done:() => G.booms.length > 0},
   {k:null,    text:'You know it all. Clear the field!', done:() => G.coach.t > 3.5},
 ];
 function updateCoach(dt){
@@ -4526,7 +4548,7 @@ function pauseItems(){
   for (const p of G.players) if (p.input.type !== 'bot')
     items.push({label:`Helper for P${p.slot + 1}: ${p.helper ? 'ON' : 'off'}`, act:() => setHelper(p, !p.helper), stay:true});
   if (ADV) items.push({label:'Show the tips again', act:() => { TIPS = {}; try { localStorage.removeItem('harvestTips'); } catch(e) {} toast('Tips will show again'); }, stay:true});
-  if (window.PadKit) items.push({label:'Controller check', act:() => PadKit.open(), stay:true});
+  if (window.PadKit && !TOUCH) items.push({label:'Controller check', act:() => PadKit.open(), stay:true});
   if (MODE === 'shelf' && SEASON && G.pausedFrom === 'play') items.push({label:`Skip this stage (${STAGES[SEASON.stage].name})`, act:() => { pause(false); nextStage(true); }});
   items.push({label:'Back to the menu', act:() => openMenu()});
   return items;
@@ -4733,9 +4755,11 @@ const stillCarrying = () => G.players.some(p => p.loadN) || G.flyers.length || (
 let DPR = 1, S = 1, SC = 1, OX = 0, OY = 0, OX0 = 0, OY0 = 0;   // OX/OY include the screen shake; OX0/OY0 don't
 function resize(){
   const iw = innerWidth, ih = innerHeight; if (!iw || !ih) return;
+  cv.style.width = iw + 'px'; cv.style.height = ih + 'px';   // 100vh is taller than what you see on a phone with the browser's bars showing
   DPR = Math.min(2, devicePixelRatio || 1);
   cv.width = Math.round(iw*DPR); cv.height = Math.round(ih*DPR);
   S = Math.min(iw/W, ih/H); SC = S*DPR; OX = OX0 = (iw - W*S)/2*DPR; OY = OY0 = (ih - H*S)/2*DPR;
+  touchLayout(true);
 }
 const base = () => ctx.setTransform(SC, 0, 0, SC, OX, OY);
 function txt(s, x, y, size, col='#fff', align='center', ow=0, weight=800){
@@ -4756,7 +4780,7 @@ function drawSky(f){
   base();
   const gr = ctx.createLinearGradient(0, 0, 0, SKY_H);
   gr.addColorStop(0, skyAt(f,1)); gr.addColorStop(1, skyAt(f,2));
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, SKY_H+2);
+  ctx.fillStyle = gr; ctx.fillRect(TOUCH ? -W : 0, 0, TOUCH ? W*3 : W, SKY_H+2);
   const sx = 60 + f*1160, sy = 100 - Math.sin(f*Math.PI)*72;
   const sun = mix('#fff4c2', '#ff8a3d', clamp((f-.6)/.4, 0, 1));
   ctx.fillStyle = sun; ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(sx, sy, 30, 0, 7); ctx.fill();
@@ -4853,7 +4877,7 @@ const nextHat = () => HATS.find(h => h.cost > totalStars()) || null;
 // your hat is saved for the controller (or key set) you play with
 let HAT_PICKS = {};
 try { HAT_PICKS = JSON.parse(localStorage.getItem('harvestHats') || '{}') || {}; } catch(e) {}
-const inputKey = inp => inp.type === 'pad' ? 'pad' + inp.index : inp.type === 'key' ? 'key' + inp.set : null;
+const inputKey = inp => inp.type === 'pad' ? 'pad' + inp.index : inp.type === 'key' ? 'key' + inp.set : inp.type === 'touch' ? 'touch' : null;
 function startHat(p){
   const own = hatsUnlocked();
   if (p.input.type === 'bot') return own[(Math.random()*own.length)|0].id;
@@ -5172,7 +5196,7 @@ function drawFx(){
     const a = .25 + .15*Math.sin(G.t*12);
     const gr = ctx.createRadialGradient(W/2, H/2, 260, W/2, H/2, 760);
     gr.addColorStop(0, 'rgba(255,200,60,0)'); gr.addColorStop(1, `rgba(255,190,40,${a})`);
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    if (UPR) { full(); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); base(); } else { ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
     const pop = 1 + Math.max(0, .3 - (FEVER_T - G.fever))*1.5;
     ctx.save(); ctx.translate(W/2, SKY_H + 40); ctx.scale(pop, pop); ctx.rotate(Math.sin(G.t*8)*.04);
     txt('HARVEST FEVER x2', 0, 0, 34, '#fff3a8', 'center', 7, 900); ctx.restore();
@@ -5180,7 +5204,7 @@ function drawFx(){
   for (const f of G.flyers) {
     if (f.t < 0) continue;
     const u = clamp(f.t/f.dur, 0, 1), e = u*u, tx = BAR.x0 + (BAR.x1 - BAR.x0)*clamp(G.team/Math.max(1, starT()[2]), 0, 1), ty = BAR.y + 8;
-    const x = f.x + (tx - f.x)*e, y = f.y + (ty - f.y)*e - Math.sin(Math.PI*u)*60;
+    const [fx, fy] = fromField(f.x, f.y), x = fx + (tx - fx)*e, y = fy + (ty - fy)*e - Math.sin(Math.PI*u)*60;
     const s = (f.gold ? 1.1 : .8)*(1 - u*.4);
     ctx.drawImage(f.gold ? SHEAF_GOLD : SHEAF, x - 8*s, y - 10*s, 16*s, 20*s);
   }
@@ -5195,6 +5219,7 @@ function drawFx(){
     ctx.save(); ctx.translate(x, y); ctx.rotate((1 - e)*2); drawStar(0, 0, r, '#ffd84a', '#b07d10'); ctx.restore();
     if (t < 1.2) { ctx.globalAlpha = clamp(1.2 - t, 0, 1); txt(['One star!', 'Two stars!', 'Three stars!'][n - 1], W/2, H/2 + 50, 44, '#ffe7a0', 'center', 8, 900); ctx.globalAlpha = 1; }
   }
+  if (UPR) full();   // confetti falls over the whole phone
   for (const c of G.confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.scale(1, Math.cos(c.life*9));
     ctx.globalAlpha = clamp((c.max - c.life)/.4, 0, 1); ctx.fillStyle = c.c; ctx.fillRect(-c.w/2, -c.w/4, c.w, c.w/2); ctx.restore();
@@ -5306,14 +5331,15 @@ function drawCoopBar(){
 }
 function drawHUD(){
   base();
-  const xs = [20, 222, W-20-190-202, W-20-190];
+  const xs = [20, 222, W-20-190-202, W-20-190], c1 = G.players.length < 2 ? .8 : .66;
   for (const p of G.players) {
-    const x = xs[p.slot], y = 14;
+    if (UPR) hudCards(c1);
+    const x = UPR ? p.slot*198 : xs[p.slot], y = UPR ? 0 : 14;
     ctx.fillStyle = 'rgba(255,250,240,.92)'; rr(ctx, x, y, 190, 66, 16); ctx.fill();
     ctx.fillStyle = p.col.c; rr(ctx, x, y, 10, 66, [16,0,0,16]); ctx.fill();
     ctx.save(); ctx.translate(x+40, y+52); ctx.scale(.95, .95); drawRiceBody(p.col, 0, 0, p.dizzy > 0, p.comboT > 0 && p.combo > 4, p.hat); ctx.restore();
     txt(`P${p.slot+1}`, x+68, y+20, 15, p.col.d, 'left', 0, 800);
-    txt(p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys' : '🎮', x+68, y+44, 13, '#7a6650', 'left', 0, 700);
+    txt(p.input.type === 'bot' ? 'CPU' : p.input.type === 'key' ? 'keys' : p.input.type === 'touch' ? 'you' : '🎮', x+68, y+44, 13, '#7a6650', 'left', 0, 700);
     const sc = String(Math.round(p.score)); txt(sc, x+178, y+35, sc.length >= 4 ? 27 : 38, '#3a2b24', 'right', 0, 900);
     if (isEndless() && RUN.stats && RUN.stats[p.slot]) {   // a run: this player's stats under the card
       ctx.fillStyle = 'rgba(40,26,16,.72)'; rr(ctx, x, y + 70, 190, 22, 11); ctx.fill();
@@ -5321,7 +5347,8 @@ function drawHUD(){
       drawHearts(p, x + 6, y + 104);
     }
   }
-  if (isEndless() && G.state !== 'lobby') drawRunTrack(W/2, 112, true);
+  if (UPR) hudMid();
+  if (isEndless() && G.state !== 'lobby' && !(UPR && G.players.length > 1)) drawRunTrack(UPR ? W/2 + 30 : W/2, UPR ? 126 : 112, true);
   if (G.state === 'play' || G.state === 'paused' || G.state === 'end' || G.state === 'pick' || (ADV && G.state === 'count')) {
     const left = Math.max(0, roundLen() - G.clock), m = Math.floor(Math.ceil(left)/60), s = Math.ceil(left) % 60;
     const clock = `${m}:${String(s).padStart(2,'0')}`, col = left <= 10 ? '#fff0c0' : '#fff';
@@ -5356,13 +5383,14 @@ function keyCap(label, x, cy, h, down){
 function drawCoach(){
   const C = G.coach; if (!C || C.i >= COACH.length) return;
   const c = COACH[C.i], act = actName(), ok = C.ok !== undefined, t = C.t, h = 40, cy = H - 44;
-  const caps = c.k === 'move' ? (onKeys() ? ['W', 'A', 'S', 'D'] : ['Stick']) : c.k ? (c.k === 'tap3' ? [act, act, act] : [act]) : [];
-  const text = c.k === 'move' && onKeys() ? 'or arrow keys: walk to the rice' : c.text, pre = c.k === 'hold' ? 'Hold' : '';
+  const caps = onTouch() && (c.k === 'move' || c.k === 'hold') ? [] : c.k === 'move' ? (onKeys() ? ['W', 'A', 'S', 'D'] : ['Stick']) : c.k ? (c.k === 'tap3' ? [act, act, act] : [act]) : [];
+  const text = onTouch() && c.touch || (c.k === 'move' && onKeys() ? 'or arrow keys: walk to the rice' : c.text), pre = c.k === 'hold' && !onTouch() ? 'Hold' : '';
   base(); ctx.save();
   ctx.font = `900 24px ${FONT}`; const tw = ctx.measureText(text).width, pw = pre ? ctx.measureText(pre).width + 12 : 0;
   const cw = caps.reduce((a, l) => a + (l === 'A' && !onKeys() ? h : Math.max(h, 26 + l.length*h*.32)) + 8, 0), bw = 30 + pw + cw + (cw ? 8 : 0) + tw + 30;
   const pop = t < .18 ? .85 + t/.18*.2 : Math.max(1, 1.05 - (t - .18)*.4), beat = Math.floor(G.t*4);
-  ctx.translate(W/2, cy); ctx.scale(pop, pop);
+  if (TOUCH) coachPlace(bw); else ctx.translate(W/2, cy);
+  ctx.scale(pop, pop);
   ctx.fillStyle = 'rgba(40,26,16,.28)'; rr(ctx, -bw/2, -31, bw, 70, 35); ctx.fill();
   ctx.fillStyle = ok ? '#e6f7c8' : '#fffaeb'; rr(ctx, -bw/2, -35, bw, 70, 35); ctx.fill();
   ctx.strokeStyle = ok ? '#6fa64a' : '#ffb84a'; ctx.lineWidth = 4; rr(ctx, -bw/2, -35, bw, 70, 35); ctx.stroke();
@@ -5427,10 +5455,10 @@ function drawMenu(){
   ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, 520, 380, 640, 64, 32); ctx.fill();
   if (!fixed) { txt('◀', 556, 413, 26, '#ffd84a', 'center', 0, 900); txt('▶', 1124, 413, 26, '#ffd84a', 'center', 0, 900); }
   txt(opt, 840, 413, 24, '#fff3dc', 'center', 0, 900);
-  txt(fixed ? '' : onKeys() ? 'left / right changes this' : 'left / right (or LB / RB) changes this', 840, 462, 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
+  txt(fixed ? '' : onTouch() ? 'tap to change' : onKeys() ? 'left / right changes this' : 'left / right (or LB / RB) changes this', 840, 462, TOUCH ? 18 : 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
   G.menuBtn = G.players.length ? bigBtn(840, 512, 'Play') : null;
   const other = keyPlayers().length > 1 ? '' : `      ${actName() === 'Enter' ? 'Space' : 'Enter'}: a second player joins`;
-  txt(onKeys() ? `Up / down: choose a game${other}      C: add a CPU` : 'More players: press A on your controller to join      View: add a CPU      Y: change hat', 840, 560, 14, 'rgba(255,243,220,.6)', 'center', 0, 700);
+  if (TOUCH) menuZones(); else txt(onKeys() ? `Up / down: choose a game${other}      C: add a CPU` : 'More players: press A on your controller to join      View: add a CPU      Y: change hat', 840, 560, 14, 'rgba(255,243,220,.6)', 'center', 0, 700);
   // who's playing
   G.players.forEach((p, i) => {
     const x = 540 + i*160, y = 650;
@@ -5438,7 +5466,7 @@ function drawMenu(){
     txt(`P${p.slot + 1} ${p.col.n}`, x + 30, y - 22, 16, p.col.c, 'left', 0, 900);
     txt(deviceLabel(p), x + 30, y - 2, 12, 'rgba(255,243,220,.6)', 'left', 0, 700);
   });
-  if (!G.players.length) txt(onKeys() ? 'Press Space to join' : 'Press A on a controller to join', 840, 640, 20, '#fff3dc', 'center', 0, 900);
+  if (!G.players.length && !TOUCH) txt(onKeys() ? 'Press Space to join' : 'Press A on a controller to join', 840, 640, 20, '#fff3dc', 'center', 0, 900);
 }
 function drawTitle(){
   base(); const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1);
@@ -5586,7 +5614,7 @@ function drawLobby(){
 }
 function drawEnd(){
   const k = clamp((G.endT - END0())/.6, 0, 1);
-  base(); ctx.fillStyle = `rgba(20,14,30,${.35*k})`; ctx.fillRect(0, ADV ? 0 : SKY_H, W, ADV ? H : H-SKY_H);
+  base(); ctx.fillStyle = `rgba(20,14,30,${.35*k})`; if (TOUCH) ctx.fillRect(-2000, -2000, 6000, 6000); else ctx.fillRect(0, ADV ? 0 : SKY_H, W, ADV ? H : H-SKY_H);
   const zk = winZoom();
   if (zk > .5 && G.zoomOn) {
     const w = G.zoomOn;
@@ -5597,9 +5625,11 @@ function drawEnd(){
   if (F.plant && G.endT < END0() + .6) { txt('...and by autumn', W/2, SKY_H + 60, 40, '#ffe7a0', 'center', 8, 900); return; }
   if (G.endT < END0() + .6) return;
   const ranked = [...G.players].sort((a, b) => b.score - a.score), aw = G.awards;
-  const leftH = ADV ? 350 : COOP ? 350 : 100 + ranked.length*70, rightH = aw.length ? 100 + aw.length*72 : 0;
-  const x = 130, w = 1020, y = 124, h = Math.max(leftH, rightH) + 52 + 70;   // + room for the big Continue button
-  const LX = x + 24, LW = 540, lc = LX + LW/2, RX = x + 594, RW = 402;
+  const leftH = ADV ? 350 : COOP ? 350 : 100 + ranked.length*70 + (UPR && isFirst() ? 80 : 0), rightH = aw.length ? 100 + aw.length*72 : 0;
+  // + room for the big Continue button. On an upright phone the awards go under the result instead of beside it
+  const x = UPR ? W/2 - 290 : 130, w = UPR ? 580 : 1020, y = TOUCH && !UPR ? 60 : 124, h = (UPR ? leftH + rightH - (aw.length ? 20 : 0) : Math.max(leftH, rightH)) + 52 + 70 + (TOUCH ? 54 : 0);
+  const LX = UPR ? x + 20 : x + 24, LW = 540, lc = LX + LW/2, RX = UPR ? LX : x + 594, RW = UPR ? 540 : 402, AY = UPR ? y + leftH - 20 : y;
+  if (UPR) endPlace(y, h);
   panel(x, y, w, h);
   txt(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : G.fainted ? 'Everyone fainted!' : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : MODE === 'shelf' ? (G.cleared ? 'Season complete!' : 'Out of time!') : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 34 : 44, '#ffe7a0', 'center', 0, 900);
   if (MODE === 'shelf' && SEASON) drawSeasonResult(LX, LW, y);
@@ -5621,10 +5651,10 @@ function drawEnd(){
     txt(G.newBest ? 'Your best time!' : `Best ${FIRST_BEST.toFixed(1)} s`, lc, y + 234, 16, '#d6ffb8', 'center', 0, 800);
   }
   // awards, one by one
-  if (aw.length) txt('Awards', RX + RW/2, y+50, 30, '#ffe7a0', 'center', 0, 900);
+  if (aw.length) txt('Awards', RX + RW/2, AY+50, 30, '#ffe7a0', 'center', 0, 900);
   aw.forEach((a, i) => {
     const t = G.endT - awardAt(i); if (t < 0) return;
-    const cy = y + 100 + i*72, sc = t < .15 ? .6 + t/.15*.5 : Math.max(1, 1.1 - (t - .15)*.6);
+    const cy = AY + 100 + i*72, sc = t < .15 ? .6 + t/.15*.5 : Math.max(1, 1.1 - (t - .15)*.6);
     ctx.save(); ctx.translate(RX + RW/2, cy + 30); ctx.scale(sc, sc); ctx.translate(-(RX + RW/2), -(cy + 30));
     ctx.fillStyle = 'rgba(255,250,240,.12)'; rr(ctx, RX, cy, RW, 60, 14); ctx.fill();
     ctx.fillStyle = a.p.col.c; rr(ctx, RX, cy, 10, 60, [14,0,0,14]); ctx.fill();
@@ -5634,9 +5664,9 @@ function drawEnd(){
     ctx.restore();
   });
   // the big Continue button (A, Start, Space/Enter or a click)
-  drawEndBtn(W/2, y + h - 78);
+  drawEndBtn(W/2, y + h - 78 - (TOUCH ? 54 : 0));
   const best = isFirst() ? 'Next up: pests to bonk and fruit to grab' : ADV && !isEndless() ? (G.newBest ? `New best: ${G.coopBest}` : '') : isEndless() || MODE === 'shelf' ? '' : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
-  txt(`${best ? best + '      ' : ''}${onKeys() ? 'Q: all the games' : 'View: all the games'}`, W/2, y + h - 18, 14, 'rgba(255,240,210,.7)', 'center', 0, 700);
+  if (TOUCH) endZones(best, y + h); else txt(`${best ? best + '      ' : ''}${onKeys() ? 'Q: all the games' : 'View: all the games'}`, W/2, y + h - 18, 14, 'rgba(255,240,210,.7)', 'center', 0, 700);
   if (COOP) drawHatCard(y + h + 14);
 }
 const endReady = () => G.state === 'end' && G.endT > END0() + 1.2;
@@ -5652,7 +5682,7 @@ function drawEndBtn(cx, cy){
 }
 // the big yellow button, with the key or controller button that presses it; returns where to click
 function bigBtn(cx, cy, label, t = 9){
-  const cap = actName(), kw = cap === 'A' ? 42 : 88;
+  const cap = onTouch() ? '' : actName(), kw = cap === 'A' ? 42 : cap ? 88 : 0;
   ctx.font = `900 30px ${FONT}`; const bw = Math.max(320, ctx.measureText(label).width + 108 + kw), bh = 62;
   const pop = t < .2 ? .7 + t/.2*.38 : t < .35 ? 1.08 - (t - .2)/.15*.08 : 1 + Math.sin(t*4)*.025;   // pop in, then breathe
   ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop);
@@ -5660,8 +5690,8 @@ function bigBtn(cx, cy, label, t = 9){
   ctx.fillStyle = '#ffd84a'; rr(ctx, -bw/2, -bh/2, bw, bh, bh/2); ctx.fill();
   ctx.strokeStyle = '#fff3c0'; ctx.lineWidth = 3; rr(ctx, -bw/2 + 3, -bh/2 + 3, bw - 6, bh - 6, bh/2 - 3); ctx.stroke();
   const ax = -bw/2 + 19 + kw/2;   // the green A, like the controller, or the key
-  ctx.fillStyle = cap === 'A' ? '#3fae3a' : '#fffaf0'; rr(ctx, ax - kw/2, -21, kw, 42, cap === 'A' ? 21 : 14); ctx.fill();
-  txt(cap, ax, 1, cap === 'A' ? 24 : 20, cap === 'A' ? '#fff' : '#3a2b24', 'center', 0, 900);
+  if (cap) { ctx.fillStyle = cap === 'A' ? '#3fae3a' : '#fffaf0'; rr(ctx, ax - kw/2, -21, kw, 42, cap === 'A' ? 21 : 14); ctx.fill(); }
+  if (cap) txt(cap, ax, 1, cap === 'A' ? 24 : 20, cap === 'A' ? '#fff' : '#3a2b24', 'center', 0, 900);
   txt(label, (kw - 20)/2, 1, 30, '#3a2b24', 'center', 0, 900);
   txt('▶', bw/2 - 34, 1, 22, '#3a2b24', 'center', 0, 900);
   ctx.restore();
@@ -5689,7 +5719,7 @@ function drawHatCard(cy){
   ctx.save(); ctx.translate(W/2 - 180, cy + 80); ctx.scale(1.15, 1.15); ctx.rotate(Math.sin(G.t*3)*.08);
   drawRiceBody(COLORS[0], 0, 0, false, true, nh.id); ctx.restore();
   txt(G.newHats.length > 1 ? `${G.newHats.length} new hats!` : 'New hat unlocked!', W/2 - 120, cy + 30, 26, '#3a2b24', 'left', 0, 900);
-  txt(`${G.newHats.map(h => h.name).join(' + ')}. Y changes hats in the lobby.`, W/2 - 120, cy + 60, 14, '#5d4426', 'left', 0, 800);
+  txt(`${G.newHats.map(h => h.name).join(' + ')}. ${onTouch() ? 'Change hats in the menu.' : 'Y changes hats in the lobby.'}`, W/2 - 120, cy + 60, 14, '#5d4426', 'left', 0, 800);
   ctx.restore();
 }
 function drawCoopResult(LX, LW, y){
@@ -5730,13 +5760,14 @@ function drawCoopResult(LX, LW, y){
 const MENU = {x:350, y:150, w:580, itemY:250, itemH:64, itemW:380};
 function menuLayout(){ const n = pauseItems().length, ih = n > 5 ? 50 : 60; return {n, ih, y0:MENU.y + 100, h:120 + n*ih + 40}; }
 function drawPauseMenu(){
-  base(); ctx.fillStyle = 'rgba(20,14,30,.35)'; ctx.fillRect(0, 0, W, H);
+  base(); ctx.fillStyle = 'rgba(20,14,30,.35)'; ctx.fillRect(TOUCH ? -2000 : 0, TOUCH ? -2000 : 0, TOUCH ? 6000 : W, TOUCH ? 6000 : H);
   const L = menuLayout(), items = pauseItems(); MENU.itemY = L.y0; MENU.itemH = L.ih;
   const h = L.h;
   panel(MENU.x, MENU.y, MENU.w, h);
   txt('Paused', W/2, MENU.y + 56, 48, '#ffe7a0', 'center', 0, 900);
   items.map(it => it.label).forEach((label, i) => {
     const y = MENU.itemY + i*MENU.itemH, x = W/2 - MENU.itemW/2, sel = i === G.menuSel;
+    if (TOUCH) { zone(x - 60, y - 4, MENU.itemW + 120, MENU.itemH, () => { G.menuSel = i; menuChoose(i); }); if (!sel) { ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, x, y, MENU.itemW, 52, 26); ctx.fill(); } }
     if (sel) {
       const pulse = 1 + Math.sin(G.t*6)*.015;
       ctx.save(); ctx.translate(W/2, y + 26); ctx.scale(pulse, pulse);
@@ -5745,10 +5776,11 @@ function drawPauseMenu(){
     }
     txt(label, W/2, y + 26, label.length > 18 ? 22 : 28, sel ? '#3a2b24' : '#fff3dc', 'center', 0, sel ? 900 : 700);
   });
-  txt(`${onKeys() ? `${actName()}: choose    Esc: back` : 'A: choose      B: back to the game'}      Helper: auto-aim, bigger bubbles, gentler bumps`, W/2, MENU.y + h - 24, 13, 'rgba(255,240,210,.75)', 'center', 0, 700);
+  txt(`${onTouch() ? '' : onKeys() ? `${actName()}: choose    Esc: back` : 'A: choose      B: back to the game'}      Helper: auto-aim, bigger bubbles, gentler bumps`, W/2, MENU.y + h - 24, 13, 'rgba(255,240,210,.75)', 'center', 0, 700);
 }
 // mouse / touch on the pause menu
 addEventListener('pointerdown', e => {
+  if (touchDown(e)) return;
   const lx = (e.clientX*DPR - OX0)/SC, ly = (e.clientY*DPR - OY0)/SC;
   if (G.state === 'lobby' && Math.abs(ly - (LOBBY.y + LOBBY.pick)) < 20) {
     if (Math.abs(lx - (W/2 - 190)) < 180) return switchLevel(lx < W/2 - 300 ? -1 : 1);
@@ -5756,7 +5788,6 @@ addEventListener('pointerdown', e => {
   }
   const on = b => b && lx > b.x && lx < b.x + b.w && ly > b.y && ly < b.y + b.h;
   if (G.state === 'title' && on(G.titleBtn)) {
-    if (e.pointerType === 'touch' && !G.players.length) return toast('Paddy Panic needs a keyboard or a controller');
     return keyPlayers().length ? startPressed() : titlePress('A');
   }
   if (G.state === 'menu') {
@@ -5773,6 +5804,253 @@ addEventListener('pointerdown', e => {
     if (Math.abs(lx - W/2) < MENU.itemW/2 && ly > y && ly < y + 52) { G.menuSel = i; menuChoose(i); }
   });
 });
+// ---- phones: play with two thumbs -------------------------------------------------------------
+// Left thumb: a stick that appears where it lands. Right thumb: the sickle button (tap = swing, hold and let go = throw).
+// TOUCH = someone plays by touch (or the last thing used was a finger); UPR = the phone is upright: the field follows you,
+// the controls get their own panel under it, and the menus are stacked. Sideways, the field moves over to leave the button its own strip.
+let TOUCH = false, UPR = false, IW = 0, IH = 0, ZONES_T = [], camX = null;
+const SAFE = {t:0, r:0, b:0, l:0}, WT = {s:1, x:0, y:0}, PANEL = {y:0, h:0}, BTN = {x:0, y:0, r:52}, HOME = {x:0, y:0}, STICK_R = 46;
+const TC = {stick:null, btn:new Set(), q:[], down:false, press:0};
+const touchP = () => G.players.find(p => p.input.type === 'touch');
+const inField = () => ['play', 'count', 'paused', 'end', 'lobby'].includes(G.state);
+function touchLayout(measure){
+  const was = TOUCH;
+  TOUCH = !SHEET && (!!touchP() || (onTouch() && !G.players.length));
+  if (TOUCH !== was) { document.body.classList.toggle('touch', TOUCH); if (!measure) return resize(); }
+  if (!TOUCH) { UPR = false; return; }
+  IW = innerWidth; IH = innerHeight; UPR = IH > IW;
+  if (measure || !was) { const cs = getComputedStyle(document.documentElement); for (const k of 'trbl') SAFE[k] = parseFloat(cs.getPropertyValue('--sa' + k)) || 0; }
+  if (UPR) {
+    PANEL.h = clamp(IH*.27, 164, 230) + SAFE.b; PANEL.y = IH - PANEL.h;
+    BTN.r = 54; BTN.x = IW - Math.max(78, IW*.23); BTN.y = PANEL.y + (PANEL.h - SAFE.b)/2; HOME.x = Math.max(78, IW*.23); HOME.y = BTN.y;
+    S = IW/700; OX0 = (IW/2 - W/2*S)*DPR; OY0 = (SAFE.t + 6)*DPR;
+  } else {
+    BTN.r = clamp(IH*.13, 42, 58); BTN.x = IW - SAFE.r - BTN.r - 12; BTN.y = IH - SAFE.b - BTN.r - 30; HOME.x = SAFE.l + 74; HOME.y = IH - SAFE.b - 78;
+    const left = SAFE.l, room = inField() ? IW - left - SAFE.r - BTN.r*2 - 24 : IW;   // in a field the button gets its own strip on the right
+    S = Math.min(room/W, IH/H); OX0 = ((inField() ? left : 0) + (room - W*S)/2)*DPR; OY0 = (IH - H*S)/2*DPR;
+  }
+  SC = S*DPR; OX = OX0; OY = OY0;
+}
+// put a point of the 1280 x 720 drawing at a spot on the phone, at a scale
+function place(s, vx, vy, px, py){ SC = s*DPR; OX = (px - vx*s)*DPR; OY = (py - vy*s)*DPR; base(); }
+const css = () => ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const full = () => { const k = Math.max(cv.width/W, cv.height/H); ctx.setTransform(k, 0, 0, k, (cv.width - W*k)/2, (cv.height - H*k)/2); };
+// a place to tap, given in whatever scale is being drawn; the last one drawn wins
+function zone(x, y, w, h, act){ ZONES_T.push({x:(OX + SC*x)/DPR, y:(OY + SC*y)/DPR, w:SC*w/DPR, h:SC*h/DPR, act}); }
+// a spot in the field, in the scale being drawn now
+const fromField = (x, y) => [(WT.x + WT.s*x - OX)/SC, (WT.y + WT.s*y - OY)/SC];
+const hudH = () => SAFE.t + 6 + S*(isEndless() ? 222 : 180);
+const fieldBottom = () => PANEL.y - (isFirst() ? 54 : 8);
+// upright: the field is drawn big enough to see and slides sideways with you
+function tallCam(zk){
+  const m = 14, B = ADV && MAP ? {x0:MAP.c0*TILE - m, x1:(MAP.c0 + MAP.w)*TILE + m, y0:MAP.r0*TILE - 44, y1:(MAP.r0 + MAP.h)*TILE + m} : LV.box ? {x0:LV.box.x0 - m, x1:LV.box.x1 + m, y0:LV.box.y0 - 34, y1:LV.box.y1 + m} : {x0:0, x1:W, y0:42, y1:H};
+  const top = hudH(), h = fieldBottom() - top, fit = IW/(B.x1 - B.x0), z = Math.min(h/(B.y1 - B.y0), Math.max(fit, IW/670), 1.1);
+  const half = IW/2/z, me = touchP() || G.players[0], want = me ? me.x + clamp(me.vx*.25, -40, 40) : (B.x0 + B.x1)/2;
+  const cx = half*2 >= B.x1 - B.x0 ? (B.x0 + B.x1)/2 : clamp(want, B.x0 + half, B.x1 - half);
+  camX = camX === null || Math.abs(cx - camX) > 500 || G.state === 'count' ? cx : camX + (cx - camX)*.12;
+  const w = G.zoomOn || {x:camX, y:0}, by = (B.y0 + B.y1)/2, zz = z*(1 + .9*zk), vx = camX + (w.x - camX)*zk, vy = by + (w.y - 30 - by)*zk;
+  place(zz, vx, vy, IW/2, top + h/2);
+  OX += (Math.random() - .5)*2*G.shake*SC; OY += (Math.random() - .5)*2*G.shake*SC;
+}
+// the part of the field you can see, for the tips
+function fieldView(){
+  const s = SC/DPR, l = UPR ? 0 : OX0/DPR, rt = UPR ? IW : BTN.x - BTN.r, t = UPR ? hudH() : 96*S + OY0/DPR, b = UPR ? fieldBottom() : IH - 8;
+  return {cx:((l + rt)/2 - OX/DPR)/s, cy:((t + b)/2 - OY/DPR)/s, hw:(rt - l)/2/s - 8/s, hh:(b - t)/2/s, z:s};
+}
+// upright: pests just out of view get an arrow at the edge
+function drawEdgePests(){
+  if (!ADV || G.state !== 'play') return;
+  const s = SC/DPR, t = hudH() + 14, b = fieldBottom() - 14;
+  for (const f of G.foes) if (f.spawnT <= 0 && !foeHidden(f)) {
+    const x = OX/DPR + s*f.x, y = clamp(OY/DPR + s*(f.y - 14), t, b); if (x > -4 && x < IW + 4) continue;
+    css(); ctx.save(); ctx.translate(x < 0 ? 15 + Math.sin(G.t*6)*2 : IW - 15 - Math.sin(G.t*6)*2, y); if (x < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -10); ctx.lineTo(-2, 0); ctx.lineTo(-6, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+}
+// upright HUD: the score bar on top, then your card with the pause button beside it
+const hudMid = () => place(MODE === 'shelf' ? S*1.1 : S*1.22, W/2, 10, IW/2, SAFE.t + 6);
+const hudCards = k => place(S*k*1.12, 0, 0, 10, SAFE.t + 6 + S*108);
+function coachPlace(bw){ const s = UPR ? Math.min(.72, (IW - 16)/bw) : S*1.12; css(); if (UPR) ctx.translate(IW/2, PANEL.y - 28); else ctx.translate((OX0/DPR) + W/2*S, IH - SAFE.b - 28); ctx.scale(s, s); }
+function toastPlace(){ ctx.font = `700 18px ${FONT}`; const s = Math.min(UPR ? .84 : .86, (IW - 16)/(ctx.measureText(G.toast.msg).width + 44)); place(s, W/2, SKY_H + 10, IW/2, inField() ? (UPR ? hudH() + 6 : 96*S) : SAFE.t + 8); }
+// where each screen goes. The menus and panels are drawn after this
+function uiPlace(){
+  ZONES_T = [];
+  const st = G.state, c = IW/2;
+  if (st === 'play' || st === 'count') { if (UPR) place(IW/660, W/2, H - 40, c, fieldBottom() - 6); return; }
+  if (st === 'paused') { const L = menuLayout(), k = Math.min(1, (IW - 20)/MENU.w, (IH - 16)/L.h); return place(k, W/2, MENU.y + L.h/2, c, IH/2); }
+  if (st === 'end' || st === 'lobby') { const k = UPR ? IW/660 : Math.min(IW/W, IH/H); return place(k, W/2, H/2, c, UPR ? hudH() + (fieldBottom() - hudH())/2 : IH/2); }
+  if (st === 'nigiri' && UPR) return place(IW/960, W/2, 440, c, IH*.6);
+  if (st === 'pick' && UPR) return place(IW/640, W/2, 0, c, SAFE.t + Math.max(4, (IH - SAFE.t - tallPick().bottom*IW/640)/2));
+  if (!UPR) place(Math.min(IW/W, IH/H), W/2, H/2, c, IH/2);
+}
+function endPlace(y, h){ const all = h + (COOP ? 112 : 0), k = Math.min((IW - 16)/580, (IH - SAFE.t - SAFE.b - 16)/all); place(k, W/2, y, IW/2, SAFE.t + Math.max(8, (IH - SAFE.t - SAFE.b - all*k)/2)); }
+const nigiriTop = () => place(IW/660, W/2, 10, IW/2, SAFE.t + Math.max(10, IH*.05));
+// one player's cards as big rows; a CPU friend gets a slim strip
+function tallPick(){
+  const P = G.pick, me = Math.max(0, P.lanes.findIndex(l => l.p.input.type === 'touch')), m = P.lanes[me].cards.length, ch = 104, big = 100 + m*(ch + 12) + 46, x = W/2 - 306, w = 612;
+  const y = i => i === me ? 196 : 196 + big + 14 + (i < me ? i : i - 1)*92;
+  return {n:1, lw:w, top:196, rows:true, bottom:196 + big + (P.lanes.length - 1)*92 + 60, lane:i => ({x, y:y(i), w, h:i === me ? big : 82}),
+    card:(i, j) => i === me ? {x:x + 14, y:y(i) + 94 + j*(ch + 12), w:w - 28, h:ch} : {x, y:y(i), w:0, h:0}};
+}
+function pillBtn(cx, cy, w, h, label, size, act, on){
+  ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.14)'; rr(ctx, cx - w/2, cy - h/2, w, h, h/2); ctx.fill();
+  txt(label, cx, cy + 1, size, on ? '#3a2b24' : '#fff3dc', 'center', 0, 900); if (act) zone(cx - w/2 - 6, cy - h/2 - 6, w + 12, h + 12, act);
+}
+const zoneBtn = (b, act) => { zone(b.x, b.y, b.w, b.h, act); return b; };
+function touchPlay(){   // Play on the title: straight into the first field, or the menu once you've done it
+  if (!touchP()) { const p = join({type:'touch'}); if (!p) return; p.prev = true; }
+  startPressed();
+}
+function drawTouchTitle(){
+  const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1), s = UPR ? IW/640 : Math.min(IW/W, IH/H), vh = IH/s;
+  place(s, W/2, 0, IW/2, 0);
+  ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -10, W + 2000, vh + 20);
+  const n = Math.ceil(IW/s/18.5) + 2, x0 = W/2 - IW/s/2;
+  for (let i=0; i<n; i++) {
+    const x = x0 + i*18.5 - 10, h0 = 30 + (i*37 % 24), sw = Math.sin(t*1.3 + i*.55)*7;
+    ctx.strokeStyle = `rgba(214,170,74,${.16 + (i % 3)*.07})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, vh + 10); ctx.quadraticCurveTo(x + sw*.3, vh - h0*.5, x + sw, vh - h0); ctx.stroke();
+    ctx.fillStyle = `rgba(232,190,90,${.22 + (i % 3)*.08})`; ctx.beginPath(); ctx.ellipse(x + sw + 2, vh - h0 - 6, 3.5, 9, .25 + sw*.02, 0, 7); ctx.fill();
+  }
+  const y0 = UPR ? Math.max(30, (vh - 860)/2) : 0, sc = .7 + .3*(1 - (1 - k)**3), fy = UPR ? y0 + 560 : 430, gap = UPR ? 142 : 178, fs = UPR ? 2.9 : 3.1;
+  ctx.save(); ctx.globalAlpha = k; if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
+  txt('BED OF RICE PRESENTS', W/2 + 5, UPR ? y0 + 30 : 80, 24, '#ffd84a', 'center', 0, 900); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.translate(W/2, UPR ? y0 + 210 : 190); ctx.scale(sc, sc); ctx.rotate(Math.sin(t*2.2)*.012);
+  if (UPR) { txt('PADDY', 0, -78, 178, '#fff3dc', 'center', 0, 900); txt('PANIC', 0, 84, 178, '#fff3dc', 'center', 0, 900); } else txt('PADDY PANIC', 0, 0, 160, '#fff3dc', 'center', 0, 900);
+  ctx.restore();
+  COLORS.forEach((col, i) => {
+    const x = W/2 + (i - 1.5)*gap, hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*30, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.12;
+    ctx.save(); ctx.translate(x, fy - hop); ctx.scale(fs*(1 + sq), fs*(1 - sq)); drawRiceBody(col, Math.sin(t*.8)*2.5, 0, false, hop > 8, 'none'); drawSickle(19, -14, .3 + Math.sin(t*2 + i)*.15, 1); ctx.restore();
+  });
+  const by = UPR ? y0 + 680 : 526, bs = UPR ? 1.5 : 1.35; ctx.save(); ctx.translate(W/2, by); ctx.scale(bs, bs); const b = bigBtn(0, 0, 'Play'); ctx.restore();
+  zone(W/2 + b.x*bs, by + b.y*bs, b.w*bs, b.h*bs, touchPlay);
+  txt(FIRST_DONE ? 'Welcome back! Six games to choose from.' : 'Cut a small field and learn as you go.', W/2, by + (UPR ? 88 : 74), UPR ? 27 : 24, '#fff3dc', 'center', 0, 700);
+  txt(UPR ? 'Turn your phone sideways for a bigger field.' : 'Two thumbs: walk with the left, swing with the right.', W/2, by + (UPR ? 126 : 108), UPR ? 22 : 20, 'rgba(255,243,220,.65)', 'center', 0, 700);
+}
+// who's playing, on the menu: tap your friend for another hat, tap + for a CPU friend
+function menuFriends(x0, y, gap, addX){
+  G.players.forEach((p, i) => {
+    const x = x0 + i*gap; ctx.save(); ctx.translate(x, y); ctx.scale(1.1, 1.1); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
+    zone(x - 40, y - 60, 80, 84, () => p.input.type === 'bot' ? null : cycleHat(p));
+  });
+  const n = G.players.length; pillBtn(addX, y - 20, 190, 50, n < 4 ? '+ CPU friend' : 'CPUs out', 21, addBot);
+}
+function menuZones(){
+  MODES.forEach((m, i) => zone(80, 158 + i*72, 360, 70, () => { if (m !== MODE) { setMode(m); tone(784, .05, 'triangle', .06); } }));
+  zone(520, 374, 320, 78, () => switchLevel(-1)); zone(840, 374, 320, 78, () => switchLevel(1));
+  if (G.menuBtn) zoneBtn(G.menuBtn, startPressed);
+  pillBtn(1100, 640, 190, 50, G.players.length < 4 ? '+ CPU friend' : 'CPUs out', 21, addBot);
+  G.players.forEach((p, i) => { if (p.input.type !== 'bot') zone(500 + i*160, 590, 150, 84, () => cycleHat(p)); });
+}
+function drawTallMenu(){
+  const s = IW/640, vh = IH/s, y = Math.max(SAFE.t/s + 14, (vh - 880)/2), I = MODE_INFO[MODE];
+  place(s, W/2, 0, IW/2, 0); ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -10, W + 2000, vh + 20);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'; txt('BED OF RICE PRESENTS', W/2 + 3, y + 20, 16, '#ffd84a', 'center', 0, 900); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  txt('PADDY PANIC', W/2, y + 68, 62, '#fff3dc', 'center', 0, 900);
+  MODES.forEach((m, i) => {
+    const M = MODE_INFO[m], x = W/2 - 304 + (i % 2)*310, my = y + 118 + Math.floor(i/2)*86, on = m === MODE;
+    ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.08)'; rr(ctx, x, my, 298, 74, 37); ctx.fill();
+    txt(M.icon, x + 42, my + 38, 30, '#fff', 'center', 0, 900); txt(M.name, x + 76, my + 38, 26, on ? '#3a2b24' : '#fff3dc', 'left', 0, 900);
+    zone(x - 3, my - 5, 304, 84, () => { if (m !== MODE) { setMode(m); tone(784, .05, 'triangle', .06); } });
+  });
+  const cy = y + 390; ctx.fillStyle = 'rgba(255,243,220,.06)'; rr(ctx, W/2 - 304, cy, 608, 250, 30); ctx.fill();
+  txt(`${I.icon}  ${I.name}`, W/2, cy + 44, 38, '#ffe7a0', 'center', 0, 900);
+  I.desc.forEach((l, k) => txt(l, W/2, cy + 92 + k*32, 23, '#fff3dc', 'center', 0, 700));
+  const oy = cy + 158, fixed = MODE === 'run';
+  ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, W/2 - 284, oy, 568, 70, 35); ctx.fill();
+  if (!fixed) { txt('◀', W/2 - 246, oy + 36, 30, '#ffd84a', 'center', 0, 900); txt('▶', W/2 + 246, oy + 36, 30, '#ffd84a', 'center', 0, 900); zone(W/2 - 290, oy - 6, 290, 84, () => switchLevel(-1)); zone(W/2, oy - 6, 290, 84, () => switchLevel(1)); }
+  txt(menuOption(), W/2, oy + 36, 24, '#fff3dc', 'center', 0, 900);
+  const by = cy + 316; ctx.save(); ctx.translate(W/2, by); ctx.scale(1.4, 1.4); const b = bigBtn(0, 0, 'Play'); ctx.restore(); zone(W/2 + b.x*1.4, by + b.y*1.4, b.w*1.4, b.h*1.4, startPressed);
+  menuFriends(W/2 - 250, cy + 454, 88, W/2 + 200);
+}
+function endZones(best, y1){
+  if (best) txt(best, W/2, y1 - 80, UPR ? 18 : 17, 'rgba(255,240,210,.8)', 'center', 0, 700);
+  if (!endReady()) return;
+  if (G.endBtn) zoneBtn(G.endBtn, startPressed);
+  pillBtn(W/2, y1 - 38, 230, 46, 'All the games', 20, openMenu);
+}
+// the run map, upright: up close, on the columns you can go to next
+function mapPlace(){
+  const nx = mapNext(), row = nx.length ? nx[0].row : 0, s = Math.min(.95, (IH - SAFE.t - SAFE.b - 236)/570), gap = (W - 220)/(RUN_BOSS - 1), half = IW/2/s;
+  place(s, clamp(110 + (row + .8)*gap, 30 + half, W - 30 - half), 110, IW/2, SAFE.t + 82);
+}
+function mapTouch(sel){
+  if (UPR) {
+    place(IW/660, W/2, 0, IW/2, SAFE.t + 6);
+    txt(RUN.node ? 'Where next?' : 'Choose your path', W/2, 40, 44, '#ffe7a0', 'center', 6, 900);
+    txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   tap where to go`, W/2, 88, 21, '#fff3dc', 'center', 4, 700);
+    place(IW/660, W/2, 720, IW/2, IH - SAFE.b - 8);
+  }
+  if (sel) {
+    const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg], tx = UPR ? W/2 : W/2 - 180, py = UPR ? H - 224 : H - 104;
+    panel(UPR ? W/2 - 320 : W/2 - 460, py, UPR ? 640 : 920, UPR ? 216 : 84);
+    txt(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, tx, py + (UPR ? 34 : 28), UPR ? 30 : 26, '#ffe7a0', 'center', 0, 900);
+    txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, tx, py + (UPR ? 74 : 60), UPR ? 22 : 20, '#fff3dc', 'center', 0, 700);
+    zoneBtn(bigBtn(UPR ? W/2 : W/2 + 280, py + (UPR ? 134 : 42), 'Go'), mapChoose);
+  }
+  if (UPR) pillBtn(W/2, H - 32, 220, 38, 'All the games', 18, openMenu); else pillBtn(W - 120, 56, 200, 48, 'All the games', 20, openMenu);
+}
+// the controls themselves: drawn under the menus and panels, over the field
+function drawTouch(){
+  const st = G.state; if (!(st === 'play' || st === 'count' || st === 'paused' || (st === 'end' && winZoom() > 0))) return;
+  const me = touchP(); css();
+  if (UPR) {
+    ctx.fillStyle = '#3a2b24'; rr(ctx, -4, PANEL.y, IW + 8, PANEL.h + 40, 26); ctx.fill();
+    ctx.fillStyle = 'rgba(255,243,220,.16)'; rr(ctx, IW/2 - 18, PANEL.y + 9, 36, 4, 2); ctx.fill();
+  }
+  if (st === 'end') return;
+  // the stick: a ghost at rest, then right under your thumb. It fades if your farmer walks under it
+  const K = TC.stick, sx = K ? K.x0 : HOME.x, sy = K ? K.y0 : HOME.y; let a = K ? .95 : UPR ? .6 : .5;
+  if (me && !UPR && Math.hypot((WT.x + WT.s*me.x)/DPR - sx, (WT.y + WT.s*(me.y - 14))/DPR - sy) < STICK_R + 26) a = .22;
+  const d = K ? Math.hypot(K.x - K.x0, K.y - K.y0) : 0, kx = K && d ? (K.x - K.x0)/d*Math.min(d, STICK_R) : 0, ky = K && d ? (K.y - K.y0)/d*Math.min(d, STICK_R) : 0;
+  const hint = isFirst() && G.coach && G.coach.i === 0 && !K ? Math.sin(G.t*4)*16 : 0;
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(58,43,36,.35)'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, STICK_R, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff3dc'; ctx.beginPath(); ctx.arc(sx + kx + hint, sy + ky, 23, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  // the sickle button: sinks while held, and a ring fills up for a bigger throw
+  const down = TC.btn.size > 0, ch = me && me.charging ? clamp((me.holdT - HOLD_MIN)/chargeT(me), 0, 1) : 0, want = isFirst() && G.coach && [1, 3, 4].includes(G.coach.i) && !down;
+  const br = BTN.r*(want ? 1 + Math.max(0, Math.sin(G.t*7))*.07 : 1), by = BTN.y + (down ? 5 : 0);
+  ctx.fillStyle = '#b07d10'; ctx.beginPath(); ctx.arc(BTN.x, BTN.y + 7, br, 0, 7); ctx.fill();
+  ctx.fillStyle = down ? '#ffe98f' : '#ffd84a'; ctx.beginPath(); ctx.arc(BTN.x, by, br, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
+  if (ch > 0) { ctx.strokeStyle = ch >= 1 ? '#fff' : '#ff7b6b'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(BTN.x, by, br + 9, -Math.PI/2, -Math.PI/2 + Math.PI*2*ch); ctx.stroke(); }
+  ctx.globalAlpha = me && !me.hasSickle ? .35 : 1; drawSickle(BTN.x - br*.2, by + br*.02, .35, br/17); ctx.globalAlpha = 1;
+  // pause
+  if (st === 'paused') return;
+  const px = IW - SAFE.r - 30, py = UPR ? SAFE.t + 6 + S*142 : SAFE.t + 30;
+  ctx.fillStyle = 'rgba(40,26,16,.6)'; ctx.beginPath(); ctx.arc(px, py, 20, 0, 7); ctx.fill(); ctx.fillStyle = '#fff3dc'; rr(ctx, px - 7, py - 8, 5, 16, 2); ctx.fill(); rr(ctx, px + 2, py - 8, 5, 16, 2); ctx.fill();
+  ZONES_T.push({x:px - 26, y:py - 26, w:52, h:52, act:() => pause(true)}); base();
+}
+// what the thumbs are doing. Every press and let-go is queued, so a tap quicker than a frame still counts
+function touchRead(){
+  if (TC.q.length) TC.down = TC.q.shift();
+  const K = TC.stick; if (!K) return [0, 0, TC.down];
+  const dx = K.x - K.x0, dy = K.y - K.y0, d = Math.hypot(dx, dy); if (d < 7) return [0, 0, TC.down];
+  const m = Math.min(1, .35 + (d - 7)/(STICK_R*.6 - 7)*.65); return [dx/d*m, dy/d*m, TC.down];
+}
+function touchDrop(){ TC.stick = null; TC.btn.clear(); TC.q = []; TC.down = false; }
+function touchDown(e){
+  if (e.pointerType !== 'mouse' && (!G.players.length || touchP())) { G.lastIn = 'touch'; if (!TOUCH) { touchLayout(); draw(); } }
+  if (!TOUCH || e.target !== cv) return TOUCH;
+  const x = e.clientX, y = e.clientY, z = [...ZONES_T].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+  if (z) { z.act(); return true; }
+  if (G.state === 'nigiri') { nigiriPress(touchP()); return true; }
+  if (G.state !== 'play' && G.state !== 'count') return true;
+  if (x < IW/2) { if (!TC.stick) TC.stick = {id:e.pointerId, x0:x, y0:y, x, y}; }
+  else { TC.btn.add(e.pointerId); if (TC.btn.size === 1) TC.q.push(true); }
+  return true;
+}
+addEventListener('pointermove', e => {
+  const K = TC.stick; if (!K || K.id !== e.pointerId) return;
+  K.x = e.clientX; K.y = e.clientY;
+  const dx = K.x - K.x0, dy = K.y - K.y0, d = Math.hypot(dx, dy); if (d > STICK_R*1.3) { const over = d - STICK_R*1.3; K.x0 += dx/d*over; K.y0 += dy/d*over; }   // slide far and the stick comes along
+});
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
+  if (TC.stick && TC.stick.id === e.pointerId) TC.stick = null;
+  if (TC.btn.delete(e.pointerId) && !TC.btn.size) TC.q.push(false);
+});
+addEventListener('blur', touchDrop);
+cv.addEventListener('contextmenu', e => { if (TOUCH) e.preventDefault(); });
+cv.addEventListener('touchstart', e => { if (TOUCH) e.preventDefault(); }, {passive:false});   // no long-press magnifier or double-tap zoom on iPhones
+
 // night levels: dark everywhere except a lantern glow round each player (and a soft glow on fruit);
 // pests' eyes shine in the dark; fireflies drift about
 const NIGHT = document.createElement('canvas'), nctx = NIGHT.getContext('2d');
@@ -5810,19 +6088,22 @@ function drawNight(){
 }
 function drawEnt(e){ if (e.duck) drawDuck(e); else if (e.foe) drawFoe(e.f); else if (e.kind) drawStation(e); else drawPlayer(e); }
 function draw(){
+  touchLayout();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   OX = OX0 + (Math.random() - .5)*2*G.shake*SC; OY = OY0 + (Math.random() - .5)*2*G.shake*SC;
   const SC0 = SC, zk = winZoom();
   const cam = ADV && MAP ? MAP.cam : LV.cam || {cx:W/2, cy:H/2, z:1};
-  if (zk > 0 || ADV || LV.cam) {   // camera: the level fit, then (winner) centre on them and zoom in
+  if (UPR) { tallCam(zk); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+  else if (zk > 0 || ADV || LV.cam) {   // camera: the level fit, then (winner) centre on them and zoom in
     const w = G.zoomOn || {x:cam.cx, y:cam.cy + 30}, z = cam.z*(1 + 1.3*zk);
     const cx = cam.cx + (w.x - cam.cx)*zk, cy = cam.cy + (w.y - 30 - cam.cy)*zk;
     SC = SC0*z; OX += SC0*(W/2 - cx*z); OY += SC0*(H/2 - cy*z);
   }
   const f = dayFrac();
-  ctx.fillStyle = ADV ? '#97d6e7' : '#6f8d3c'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = ADV ? '#97d6e7' : TOUCH && isFirst() ? '#86a24a' : '#6f8d3c'; ctx.fillRect(0, 0, cv.width, cv.height);
   if (!ADV) { ctx.fillStyle = skyAt(f, 1); ctx.fillRect(0, 0, cv.width, OY + 2); }
   base(); ctx.drawImage(BG, 0, 0, W, H);
+  if (TOUCH && !ADV) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = skyAt(f, 1); ctx.fillRect(0, 0, cv.width, OY + 2); }   // no seam where the sky starts
   if (!ADV) drawSky(f);
   drawPads();
   if (ADV) for (const sl of G.slime) { base(); ctx.globalAlpha = Math.min(1, sl.t/2)*.5; ctx.fillStyle = '#e6f2d0'; ctx.beginPath(); ctx.ellipse(sl.x, sl.y, sl.r, sl.r*.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
@@ -5880,14 +6161,17 @@ function draw(){
   if (!winZoom()) for (const p of G.players) drawMarker(p);
   if (ADV && MAP && ALV().night) drawNight();
   if (G.state === 'play' || G.state === 'count') drawTip();
+  if (UPR) drawEdgePests();
+  WT.s = SC; WT.x = OX; WT.y = OY;   // where the field is on screen, for the numbers and the flying sheaves
   OX = OX0; OY = OY0; SC = SC0;   // HUD and panels don't shake (or zoom)
   base();
-  const C = LV.cam && !ADV ? LV.cam : {cx:W/2, cy:H/2, z:1};   // the numbers float at the spot on screen, whatever the zoom
-  for (const tx of G.texts) { ctx.globalAlpha = 1 - tx.life; txt(tx.txt, W/2 + (tx.x - C.cx)*C.z, H/2 + (tx.y - C.cy)*C.z - tx.life*30, tx.size, tx.col, 'center', 4); }
+  const panelTx = G.state === 'nigiri' || G.state === 'pick';   // the numbers float at the spot on screen, whatever the zoom
+  if (!(UPR && panelTx)) for (const tx of G.texts) { const [x, y] = panelTx ? [tx.x, tx.y] : fromField(tx.x, tx.y); ctx.globalAlpha = 1 - tx.life; txt(tx.txt, x, y - tx.life*30, tx.size, tx.col, 'center', 4); }
   ctx.globalAlpha = 1;
   drawHUD();
   drawFx();
-  if (G.state === 'title') drawTitle();
+  if (TOUCH) { uiPlace(); drawTouch(); }
+  if (G.state === 'title') TOUCH ? drawTouchTitle() : drawTitle();
   else if (G.state === 'lobby') drawLobby();
   else if (G.state === 'count') {
     const pre = (G.countLen || COUNT) - COUNT, n = 3 - Math.floor(Math.max(0, G.countT - pre)/(COUNT/3));
@@ -5905,14 +6189,16 @@ function draw(){
   else if (G.state === 'pick') drawPick();
   else if (G.state === 'nigiri') drawNigiri();
   else if (G.state === 'map') drawMap();
-  else if (G.state === 'menu') drawMenu();
+  else if (G.state === 'menu') UPR ? drawTallMenu() : drawMenu();
   else if (G.state === 'end') drawEnd();
   if (G.toast) {
+    if (TOUCH) toastPlace();
     base(); const a = clamp(Math.min(G.toast.t/.15, (2.6 - G.toast.t)/.4), 0, 1);
     ctx.globalAlpha = a; ctx.font = `700 18px ${FONT}`; const tw = ctx.measureText(G.toast.msg).width + 40;
     ctx.fillStyle = 'rgba(40,26,16,.85)'; rr(ctx, W/2 - tw/2, SKY_H + 10, tw, 38, 19); ctx.fill();
     txt(G.toast.msg, W/2, SKY_H + 29, 18, '#fff3dc', 'center', 0, 700); ctx.globalAlpha = 1;
   }
+  OX = OX0; OY = OY0; SC = SC0;
 }
 
 // ---- audio (Web Audio, starts after a click or key; paused while the tab is hidden) ----
@@ -5933,7 +6219,7 @@ function unlockAudio(){
     loadVoice();
   } catch(e) {}
 }
-addEventListener('pointerdown', () => { unlockAudio(); wake(); });
+for (const ev of ['pointerdown', 'pointerup', 'touchend']) addEventListener(ev, () => { unlockAudio(); wake(); });   // phones only allow sound when the finger lifts
 const live = () => AC && AC.state === 'running' && !muted;
 function tone(freq, dur, type='sine', vol=.2, slideTo=null, delay=0){
   if (!live()) return;
@@ -6127,7 +6413,7 @@ function drawPestSheet(dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  if (cv.width !== Math.round(innerWidth*Math.min(2, devicePixelRatio || 1))) resize();
+  { const d = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(innerWidth*d) || cv.height !== Math.round(innerHeight*d)) resize(); }
   const raw = (now - last)/1000, dt = Math.min(1/30, raw); last = now;
   if (SHEET) { (SHEET === 'items' ? drawItemSheet : SHEET === 'cards' ? drawCardSheet : drawPestSheet)(dt); return; }
   idleT += dt; if (idleT > 3) document.body.classList.add('idle');
@@ -6186,6 +6472,7 @@ function drawDebug(){
   });
   txt('` (backquote) hides this', x + 12, y + h - 8, 10, 'rgba(255,240,210,.6)', 'left', 0, 600);
 }
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) G.lastIn = 'touch';
 syncRunMode(); applyMode(); resize(); toTitle();
 requestAnimationFrame(frame);
 
