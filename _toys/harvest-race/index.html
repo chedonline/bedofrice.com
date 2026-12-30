@@ -6484,6 +6484,10 @@ function drawDebug(){
 }
 if (matchMedia('(hover: none) and (pointer: coarse)').matches) G.lastIn = 'touch';
 syncRunMode(); applyMode(); resize(); toTitle();
+if (location.hash === '#play') {   // from Play on bedofrice.com, which already is the title: a newcomer starts the first field, everyone else gets the menu
+  history.replaceState(null, '', location.pathname);
+  if (onTouch()) touchPlay(); else { titlePress('A'); if (G.state === 'title') startPressed(); }
+}
 requestAnimationFrame(frame);
 
 window.__harvest = {
