@@ -9,6 +9,7 @@
   :root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
   canvas{display:block;width:100vw;height:100vh;touch-action:none}
   body.idle canvas{cursor:none}
+  @font-face{font-family:'DynaPuff';src:url(../../fonts/dynapuff-bold.woff2) format('woff2');font-weight:700;font-display:swap}
   #fs{position:fixed;top:10px;right:10px;z-index:2;font:600 14px ui-rounded,system-ui,sans-serif;
       background:rgba(40,28,18,.7);color:#fff3d0;border:0;border-radius:999px;padding:8px 14px;cursor:pointer}
   body.idle #fs,:fullscreen #fs,body.touch #fs{display:none}
@@ -5432,98 +5433,115 @@ function menuOption(){
   let best = 0; try { best = +localStorage.getItem('harvestMiniBest_' + MINI_SEL) || 0; } catch(e) {}
   return `${MINI[MINI_SEL].icon} ${MINI[MINI_SEL].name}${best ? `   (best ${best}%)` : ''}`;
 }
+// ---- the street snap look: the title and the menu match the cover on bedofrice.com ----
+const SNAP = {yellow:'#ffd21f', red:'#ff2e4c', blue:'#1b4dff', ink:'#3a2b24', cream:'#fff8e6'}, PUFF = `'DynaPuff',${FONT}`;
+if (document.fonts) document.fonts.load(`700 40px 'DynaPuff'`).catch(() => {});   // a canvas doesn't load a font by itself
+// the four friends in the first outfits they wear on the cover (friends.js there), in the order of COLORS
+const DRESSED = ['s', 'm', 't', 'u'].map(k => { const i = new Image(); i.src = `friends/${k}.webp`; return i; });
+function puff(s, x, y, size, col, align = 'center'){ ctx.font = `700 ${size}px ${PUFF}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(s, x, y); }
+// yellow page, dark strip along the top, red band from y = band down (none if there's no band). top / bot: the edges of the window
+function snapPage(top, bot, strip, size, band){
+  ctx.fillStyle = SNAP.yellow; ctx.fillRect(-2000, top - 4, W + 4000, bot - top + 8);
+  ctx.fillStyle = SNAP.ink; ctx.fillRect(-2000, top - 4, W + 4000, strip + 4);
+  puff('Bed of Rice presents', W/2, top + strip - size*.95, size, SNAP.yellow);
+  if (band) { ctx.fillStyle = SNAP.red; ctx.fillRect(-2000, band, W + 4000, bot - band + 8); ctx.fillStyle = SNAP.ink; ctx.fillRect(-2000, band, W + 4000, 6); }
+}
+const winTop = () => -OY0/SC, winBot = () => H + OY0/SC;
+function drawDressed(i, x, y, h, t){   // standing on (x, y), h tall, hopping in turn
+  const im = DRESSED[i], hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*h*.1, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.08;
+  ctx.save(); ctx.translate(x, y - hop); ctx.rotate([-.05, .04, -.03, .05][i]); ctx.scale(1 + sq, 1 - sq);
+  if (im.complete && im.naturalWidth) { const w = h*im.naturalWidth/im.naturalHeight; ctx.drawImage(im, -w/2, -h, w, h); }
+  else { ctx.scale(h/52, h/52); drawRiceBody(COLORS[i], 0, 0, false, false, 'none'); }
+  ctx.restore();
+}
+function snapBox(x, y, w, h, r, fill, lw = 4){ ctx.fillStyle = fill; rr(ctx, x, y, w, h, r); ctx.fill(); ctx.strokeStyle = SNAP.ink; ctx.lineWidth = lw; ctx.stroke(); }
+// Play, as on the cover: white, thick outline, hard shadow
+function snapBtn(cx, cy, label){
+  const cap = onTouch() ? '' : actName(), kw = cap === 'A' ? 42 : cap ? 88 : 0;
+  ctx.font = `700 32px ${PUFF}`; const bw = Math.max(320, ctx.measureText(label).width + 108 + kw), bh = 64, pop = 1 + Math.sin(G.t*4)*.015;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop);
+  ctx.fillStyle = SNAP.ink; rr(ctx, -bw/2 - 2, -bh/2 + 7, bw + 4, bh + 2, 16); ctx.fill();
+  snapBox(-bw/2, -bh/2, bw, bh, 14, '#fff');
+  const ax = -bw/2 + 19 + kw/2;   // the green A, like the controller, or the key
+  if (cap) { ctx.fillStyle = cap === 'A' ? '#3fae3a' : SNAP.yellow; rr(ctx, ax - kw/2, -21, kw, 42, cap === 'A' ? 21 : 10); ctx.fill(); txt(cap, ax, 1, cap === 'A' ? 24 : 20, cap === 'A' ? '#fff' : SNAP.ink, 'center', 0, 900); }
+  puff(label, (kw - 20)/2, 2, 32, SNAP.ink); txt('▶', bw/2 - 34, 1, 22, SNAP.red, 'center', 0, 900);
+  ctx.restore();
+  return {x: cx - bw/2, y: cy - bh/2, w: bw, h: bh};
+}
 function drawMenu(){
-  base(); ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '8px';
-  txt('BED OF RICE PRESENTS', 90, 56, 16, '#ffd84a', 'left', 0, 900); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  txt('PADDY PANIC', 88, 96, 44, '#fff3dc', 'left', 0, 900);
+  base(); snapPage(winTop(), winBot(), 44, 20);
+  puff('Paddy Panic', 80, 108, 64, SNAP.red, 'left');
   // the mode list
   MODES.forEach((m, i) => {
     const I = MODE_INFO[m], y = 160 + i*72, on = m === MODE;
-    ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.08)'; rr(ctx, 80, y, 360, 60, 30); ctx.fill();
-    if (on) { ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3; rr(ctx, 80, y, 360, 60, 30); ctx.stroke(); }
+    snapBox(80, y, 360, 60, 14, on ? SNAP.red : '#fff');
     txt(I.icon, 118, y + 31, 28, '#fff', 'center', 0, 900);
-    txt(I.name, 152, y + 31, 24, on ? '#3a2b24' : '#fff3dc', 'left', 0, 900);
+    puff(I.name, 152, y + 32, 25, on ? '#fff' : SNAP.ink, 'left');
   });
   // what the chosen mode is, and its option
   const I = MODE_INFO[MODE];
-  ctx.fillStyle = 'rgba(255,243,220,.06)'; rr(ctx, 480, 160, 720, 420, 30); ctx.fill();
+  snapBox(480, 160, 720, 420, 18, SNAP.blue, 5);
   txt(I.icon, 540, 222, 50, '#fff', 'center', 0, 900);
-  txt(I.name, 590, 222, 46, '#ffe7a0', 'left', 0, 900);
-  I.desc.forEach((l, k) => txt(l, 520, 290 + k*32, 22, '#fff3dc', 'left', 0, 700));
+  puff(I.name, 590, 224, 48, SNAP.yellow, 'left');
+  I.desc.forEach((l, k) => txt(l, 520, 290 + k*32, 22, '#fff', 'left', 0, 700));
   const opt = menuOption(), fixed = MODE === 'run';
-  ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, 520, 380, 640, 64, 32); ctx.fill();
-  if (!fixed) { txt('◀', 556, 413, 26, '#ffd84a', 'center', 0, 900); txt('▶', 1124, 413, 26, '#ffd84a', 'center', 0, 900); }
-  txt(opt, 840, 413, 24, '#fff3dc', 'center', 0, 900);
-  txt(fixed ? '' : onTouch() ? 'tap to change' : onKeys() ? 'left / right changes this' : 'left / right (or LB / RB) changes this', 840, 462, TOUCH ? 18 : 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
-  G.menuBtn = G.players.length ? bigBtn(840, 512, 'Play') : null;
+  snapBox(520, 380, 640, 64, 14, SNAP.yellow);
+  if (!fixed) { txt('◀', 556, 413, 26, SNAP.red, 'center', 0, 900); txt('▶', 1124, 413, 26, SNAP.red, 'center', 0, 900); }
+  txt(opt, 840, 413, 24, SNAP.ink, 'center', 0, 900);
+  txt(fixed ? '' : onTouch() ? 'tap to change' : onKeys() ? 'left / right changes this' : 'left / right (or LB / RB) changes this', 840, 462, TOUCH ? 18 : 14, '#fff', 'center', 0, 700);
+  G.menuBtn = G.players.length ? snapBtn(840, 512, 'Play') : null;
   const other = keyPlayers().length > 1 ? '' : `      ${actName() === 'Enter' ? 'Space' : 'Enter'}: a second player joins`;
-  if (TOUCH) menuZones(); else txt(onKeys() ? `Up / down: choose a game${other}      C: add a CPU` : 'More players: press A on your controller to join      View: add a CPU      Y: change hat', 840, 560, 14, 'rgba(255,243,220,.6)', 'center', 0, 700);
+  if (TOUCH) menuZones(); else txt(onKeys() ? `Up / down: choose a game${other}      C: add a CPU` : 'More players: press A on your controller to join      View: add a CPU      Y: change hat', 840, 562, 14, '#fff', 'center', 0, 700);
   // who's playing
   G.players.forEach((p, i) => {
     const x = 540 + i*160, y = 650;
     ctx.save(); ctx.translate(x, y); ctx.scale(.9, .9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
-    txt(`P${p.slot + 1} ${p.col.n}`, x + 30, y - 22, 16, p.col.c, 'left', 0, 900);
-    txt(deviceLabel(p), x + 30, y - 2, 12, 'rgba(255,243,220,.6)', 'left', 0, 700);
+    txt(`P${p.slot + 1} ${p.col.n}`, x + 30, y - 22, 16, SNAP.ink, 'left', 0, 900);
+    txt(deviceLabel(p), x + 30, y - 2, 13, SNAP.ink, 'left', 0, 700);
   });
-  if (!G.players.length && !TOUCH) txt(onKeys() ? 'Press Space to join' : 'Press A on a controller to join', 840, 640, 20, '#fff3dc', 'center', 0, 900);
+  if (!G.players.length && !TOUCH) txt(onKeys() ? 'Press Space to join' : 'Press A on a controller to join', 840, 640, 20, SNAP.ink, 'center', 0, 900);
 }
 function drawTitle(){
-  base(); const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1);
-  ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
-  // rice stalks swaying along the bottom
-  for (let i=0; i<72; i++) {
-    const x = i*18.5 - 10, h0 = 30 + (i*37 % 24), sw = Math.sin(t*1.3 + i*.55)*7;
-    ctx.strokeStyle = `rgba(214,170,74,${.16 + (i % 3)*.07})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x, H + 10); ctx.quadraticCurveTo(x + sw*.3, H - h0*.5, x + sw, H - h0); ctx.stroke();
-    ctx.fillStyle = `rgba(232,190,90,${.22 + (i % 3)*.08})`; ctx.beginPath(); ctx.ellipse(x + sw + 2, H - h0 - 6, 3.5, 9, .25 + sw*.02, 0, 7); ctx.fill();
-  }
+  base(); const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1), first = !FIRST_DONE && !G.players.length;
+  snapPage(winTop(), winBot(), 44, 20, first ? 500 : 548);
   // the wordmark
-  ctx.save(); ctx.globalAlpha = k; if ('letterSpacing' in ctx) ctx.letterSpacing = '12px';
-  txt('BED OF RICE PRESENTS', W/2 + 6, 96, 24, '#ffd84a', 'center', 0, 900);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.restore();
-  ctx.save(); ctx.translate(W/2, 214); const s = .7 + .3*(1 - (1 - k)**3), wob = Math.sin(t*2.2)*.012; ctx.scale(s, s); ctx.rotate(wob); ctx.globalAlpha = k;
-  txt('PADDY PANIC', 0, 0, 160, '#fff3dc', 'center', 0, 900);
+  ctx.save(); ctx.translate(W/2, first ? 150 : 158); const s = .7 + .3*(1 - (1 - k)**3); ctx.scale(s, s); ctx.rotate(Math.sin(t*2.2)*.012); ctx.globalAlpha = k;
+  puff('Paddy Panic', 0, 0, first ? 176 : 166, SNAP.red);
   ctx.restore();
-  if (!FIRST_DONE && !G.players.length) return drawFirstTitle(t);
+  if (first) return drawFirstTitle(t);
   // four player slots
   const freeKeys = ['A', 'B'].filter(set => !keyPlayers().some(p => p.input.set === set)).map(set => set === 'A' ? 'Press Space' : 'Press Enter');
-  const sw = 236, gap = 24, x0 = W/2 - (4*sw + 3*gap)/2, y0 = 340, sh = 224;
+  const sw = 236, gap = 24, x0 = W/2 - (4*sw + 3*gap)/2, y0 = 282, sh = 224;
   for (let sl=0; sl<4; sl++) {
     const p = G.players.find(q => q.slot === sl), x = x0 + sl*(sw + gap);
     if (p) {
-      ctx.fillStyle = p.col.c + '33'; rr(ctx, x, y0, sw, sh, 24); ctx.fill();
-      ctx.strokeStyle = p.col.c; ctx.lineWidth = 5; rr(ctx, x, y0, sw, sh, 24); ctx.stroke();
+      snapBox(x, y0, sw, sh, 18, p.col.c, 5);
       const jt = G.t - (p.joinT ?? -9), drop = jt < .3 ? -((1 - jt/.3)**2)*170 : -Math.abs(Math.sin((jt - .3)*9))*26*Math.exp(-(jt - .3)*4);
       const idle = Math.abs(Math.sin(t*3 + sl))*4;
       ctx.save(); ctx.translate(x + sw/2, y0 + 138 + drop - idle); ctx.scale(1.9, 1.9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
-      txt(`P${sl + 1} ${p.col.n}`, x + sw/2, y0 + 172, 26, '#fff3dc', 'center', 0, 900);
-      txt(deviceLabel(p) + (p.helper ? ' · helper' : ''), x + sw/2, y0 + 200, 14, 'rgba(255,243,220,.7)', 'center', 0, 700);
+      puff(`P${sl + 1} ${p.col.n}`, x + sw/2, y0 + 173, 27, SNAP.ink);
+      txt(deviceLabel(p) + (p.helper ? ' · helper' : ''), x + sw/2, y0 + 202, 15, SNAP.ink, 'center', 0, 700);
     } else {
-      ctx.save(); ctx.setLineDash([12, 10]); ctx.strokeStyle = 'rgba(255,243,220,.3)'; ctx.lineWidth = 4; rr(ctx, x, y0, sw, sh, 24); ctx.stroke(); ctx.restore();
-      txt(`P${sl + 1}`, x + sw/2, y0 + 86, 54, 'rgba(255,243,220,.16)', 'center', 0, 900);
-      ctx.globalAlpha = .45 + .35*Math.sin(t*3 + sl); txt(onKeys() ? freeKeys.shift() || 'Add a controller' : 'Press A', x + sw/2, y0 + 148, 24, '#fff3dc', 'center', 0, 900); ctx.globalAlpha = 1;
+      ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.55)'; rr(ctx, x, y0, sw, sh, 18); ctx.fill(); ctx.setLineDash([12, 10]); ctx.strokeStyle = SNAP.ink; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+      puff(`P${sl + 1}`, x + sw/2, y0 + 88, 60, SNAP.red);
+      ctx.globalAlpha = .75 + .25*Math.sin(t*3 + sl); txt(onKeys() ? freeKeys.shift() || 'Add a controller' : 'Press A', x + sw/2, y0 + 150, 24, SNAP.ink, 'center', 0, 900); ctx.globalAlpha = 1;
     }
   }
   const go = G.players.length > 0;
-  if (onKeys()) G.titleBtn = bigBtn(W/2, 600, 'Play');
+  if (onKeys()) G.titleBtn = snapBtn(W/2, 606, 'Play');
   else {
     G.titleBtn = null; ctx.globalAlpha = .65 + .35*Math.sin(t*4);
-    txt(go ? 'Press Start to play' : 'Press A to join', W/2, 604, 38, go ? '#ffd84a' : '#fff3dc', 'center', 0, 900); ctx.globalAlpha = 1;
+    txt(go ? 'Press Start to play' : 'Press A to join', W/2, 604, 38, '#fff', 'center', 0, 900); ctx.globalAlpha = 1;
   }
-  txt(onKeys() ? 'C: add a CPU      E: change hat      M: sound      Controllers: press A to join' : 'More players: press A on each controller.   View: add a CPU.   Y: change hat.   Keys: Space or Enter joins, G plays', W/2, onKeys() ? 647 : 640, 14, 'rgba(255,243,220,.55)', 'center', 0, 700);
-  txt(VERSION, W - 20, 20, 13, 'rgba(255,243,220,.4)', 'right', 0, 800);
+  txt(onKeys() ? 'C: add a CPU      E: change hat      M: sound      Controllers: press A to join' : 'More players: press A on each controller.   View: add a CPU.   Y: change hat.   Keys: Space or Enter joins, G plays', W/2, onKeys() ? 668 : 656, 15, '#fff', 'center', 0, 700);
+  txt(VERSION, W - 20, H - 16, 13, 'rgba(255,255,255,.8)', 'right', 0, 800);
 }
 // a newcomer's title: the four friends, one button
 function drawFirstTitle(t){
-  COLORS.forEach((col, i) => {
-    const x = W/2 + (i - 1.5)*178, hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*30, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.12;
-    ctx.fillStyle = 'rgba(255,243,220,.07)'; ctx.beginPath(); ctx.ellipse(x, 474, 62 - hop*.5, 11, 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.translate(x, 472 - hop); ctx.scale(3.3*(1 + sq), 3.3*(1 - sq)); drawRiceBody(col, Math.sin(t*.8)*2.5, 0, false, hop > 8, 'none'); drawSickle(19, -14, .3 + Math.sin(t*2 + i)*.15, 1); ctx.restore();
-  });
-  G.titleBtn = bigBtn(W/2, 560, 'Play');
-  txt('Cut a small field and learn as you go.', W/2, 616, 18, '#fff3dc', 'center', 0, 700);
-  txt('Play with a keyboard or a controller. Up to 4 friends on one screen.', W/2, 644, 14, 'rgba(255,243,220,.6)', 'center', 0, 700);
+  for (let i=0; i<4; i++) drawDressed(i, W/2 + (i - 1.5)*218, 524, 292, t);
+  G.titleBtn = snapBtn(W/2, 588, 'Play');
+  txt('Cut a small field and learn as you go.', W/2, 652, 21, '#fff', 'center', 0, 800);
+  txt('Play with a keyboard or a controller. Up to 4 friends on one screen.', W/2, 682, 16, '#fff', 'center', 0, 700);
 }
 function drawLobby(){
   const {x, y, w, h} = LOBBY;
@@ -5893,6 +5911,7 @@ function tallPick(){
     card:(i, j) => i === me ? {x:x + 14, y:y(i) + 94 + j*(ch + 12), w:w - 28, h:ch} : {x, y:y(i), w:0, h:0}};
 }
 function pillBtn(cx, cy, w, h, label, size, act, on){
+  if (G.state === 'menu') { snapBox(cx - w/2, cy - h/2, w, h, 14, on ? SNAP.red : '#fff'); puff(label, cx, cy + 1, size, on ? '#fff' : SNAP.ink); if (act) zone(cx - w/2 - 6, cy - h/2 - 6, w + 12, h + 12, act); return; }
   ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.14)'; rr(ctx, cx - w/2, cy - h/2, w, h, h/2); ctx.fill();
   txt(label, cx, cy + 1, size, on ? '#3a2b24' : '#fff3dc', 'center', 0, 900); if (act) zone(cx - w/2 - 6, cy - h/2 - 6, w + 12, h + 12, act);
 }
@@ -5904,28 +5923,20 @@ function touchPlay(){   // Play on the title: straight into the first field, or 
 function drawTouchTitle(){
   const t = G.t, k = clamp((G.titleT || 0)/.6, 0, 1), s = UPR ? IW/640 : Math.min(IW/W, IH/H), vh = IH/s;
   place(s, W/2, 0, IW/2, 0);
-  ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -10, W + 2000, vh + 20);
-  const n = Math.ceil(IW/s/18.5) + 2, x0 = W/2 - IW/s/2;
-  for (let i=0; i<n; i++) {
-    const x = x0 + i*18.5 - 10, h0 = 30 + (i*37 % 24), sw = Math.sin(t*1.3 + i*.55)*7;
-    ctx.strokeStyle = `rgba(214,170,74,${.16 + (i % 3)*.07})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x, vh + 10); ctx.quadraticCurveTo(x + sw*.3, vh - h0*.5, x + sw, vh - h0); ctx.stroke();
-    ctx.fillStyle = `rgba(232,190,90,${.22 + (i % 3)*.08})`; ctx.beginPath(); ctx.ellipse(x + sw + 2, vh - h0 - 6, 3.5, 9, .25 + sw*.02, 0, 7); ctx.fill();
-  }
-  const y0 = UPR ? Math.max(30, (vh - 860)/2) : 0, sc = .7 + .3*(1 - (1 - k)**3), fy = UPR ? y0 + 560 : 430, gap = UPR ? 142 : 178, fs = UPR ? 2.9 : 3.1;
-  ctx.save(); ctx.globalAlpha = k; if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
-  txt('BED OF RICE PRESENTS', W/2 + 5, UPR ? y0 + 30 : 80, 24, '#ffd84a', 'center', 0, 900); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  ctx.translate(W/2, UPR ? y0 + 210 : 190); ctx.scale(sc, sc); ctx.rotate(Math.sin(t*2.2)*.012);
-  if (UPR) { txt('PADDY', 0, -78, 178, '#fff3dc', 'center', 0, 900); txt('PANIC', 0, 84, 178, '#fff3dc', 'center', 0, 900); } else txt('PADDY PANIC', 0, 0, 160, '#fff3dc', 'center', 0, 900);
+  const strip = SAFE.t/s + (UPR ? 60 : 50), band = vh - SAFE.b/s - (UPR ? 262 : 214), sc = .7 + .3*(1 - (1 - k)**3);
+  snapPage(0, vh, strip, UPR ? 27 : 23, band);
+  // upright: the name on two lines, then as much of the crowd as fits; sideways: one line, one row
+  const room = band - strip, big = UPR ? Math.min(172, room*.26) : 150, crowd = UPR && room > 700;
+  ctx.save(); ctx.globalAlpha = k; ctx.translate(W/2, strip + (UPR ? big*1.12 : 96)); ctx.scale(sc, sc); ctx.rotate(Math.sin(t*2.2)*.012);
+  if (UPR) { puff('Paddy', 0, -big*.44, big, SNAP.red); puff('Panic', 0, big*.5, big, SNAP.red); } else puff('Paddy Panic', 0, 0, big, SNAP.red);
   ctx.restore();
-  COLORS.forEach((col, i) => {
-    const x = W/2 + (i - 1.5)*gap, hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*30, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.12;
-    ctx.save(); ctx.translate(x, fy - hop); ctx.scale(fs*(1 + sq), fs*(1 - sq)); drawRiceBody(col, Math.sin(t*.8)*2.5, 0, false, hop > 8, 'none'); drawSickle(19, -14, .3 + Math.sin(t*2 + i)*.15, 1); ctx.restore();
-  });
-  const by = UPR ? y0 + 680 : 526, bs = UPR ? 1.5 : 1.35; ctx.save(); ctx.translate(W/2, by); ctx.scale(bs, bs); const b = bigBtn(0, 0, 'Play'); ctx.restore();
+  const left = room - (UPR ? big*2.1 : 186), feet = band + 20;
+  if (crowd) { const h = Math.min(300, left*.62); [[3, 0, left - h], [0, -196, h*.36], [1, 196, h*.36], [2, 0, 0]].forEach(([i, x, up]) => drawDressed(i, W/2 + x, feet - up, h, t)); }
+  else { const h = Math.min(UPR ? 230 : 270, left + 10); for (let i=0; i<4; i++) drawDressed(i, W/2 + (i - 1.5)*(UPR ? 150 : 206), feet, h, t); }
+  const by = band + (UPR ? 84 : 72), bs = UPR ? 1.4 : 1.25; ctx.save(); ctx.translate(W/2, by); ctx.scale(bs, bs); const b = snapBtn(0, 0, 'Play'); ctx.restore();
   zone(W/2 + b.x*bs, by + b.y*bs, b.w*bs, b.h*bs, touchPlay);
-  txt(FIRST_DONE ? 'Welcome back! Six games to choose from.' : 'Cut a small field and learn as you go.', W/2, by + (UPR ? 88 : 74), UPR ? 27 : 24, '#fff3dc', 'center', 0, 700);
-  txt(UPR ? 'Turn your phone sideways for a bigger field.' : 'Two thumbs: walk with the left, swing with the right.', W/2, by + (UPR ? 126 : 108), UPR ? 22 : 20, 'rgba(255,243,220,.65)', 'center', 0, 700);
+  txt(FIRST_DONE ? 'Welcome back! Six games to choose from.' : 'Cut a small field and learn as you go.', W/2, by + (UPR ? 92 : 78), UPR ? 28 : 25, '#fff', 'center', 0, 800);
+  txt(UPR ? 'Turn your phone sideways for a bigger field.' : 'Two thumbs: walk with the left, swing with the right.', W/2, by + (UPR ? 132 : 112), UPR ? 23 : 21, '#fff', 'center', 0, 700);
 }
 // who's playing, on the menu: tap your friend for another hat, tap + for a CPU friend
 function menuFriends(x0, y, gap, addX){
@@ -5943,24 +5954,23 @@ function menuZones(){
   G.players.forEach((p, i) => { if (p.input.type !== 'bot') zone(500 + i*160, 590, 150, 84, () => cycleHat(p)); });
 }
 function drawTallMenu(){
-  const s = IW/640, vh = IH/s, y = Math.max(SAFE.t/s + 14, (vh - 880)/2), I = MODE_INFO[MODE];
-  place(s, W/2, 0, IW/2, 0); ctx.fillStyle = '#120e0b'; ctx.fillRect(-1000, -10, W + 2000, vh + 20);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'; txt('BED OF RICE PRESENTS', W/2 + 3, y + 20, 16, '#ffd84a', 'center', 0, 900); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  txt('PADDY PANIC', W/2, y + 68, 62, '#fff3dc', 'center', 0, 900);
+  const s = IW/640, vh = IH/s, y = Math.max(SAFE.t/s + 46, (vh - 880)/2), I = MODE_INFO[MODE];
+  place(s, W/2, 0, IW/2, 0); snapPage(0, vh, SAFE.t/s + 60, 27);
+  puff('Paddy Panic', W/2, y + 62, 84, SNAP.red);
   MODES.forEach((m, i) => {
     const M = MODE_INFO[m], x = W/2 - 304 + (i % 2)*310, my = y + 118 + Math.floor(i/2)*86, on = m === MODE;
-    ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.08)'; rr(ctx, x, my, 298, 74, 37); ctx.fill();
-    txt(M.icon, x + 42, my + 38, 30, '#fff', 'center', 0, 900); txt(M.name, x + 76, my + 38, 26, on ? '#3a2b24' : '#fff3dc', 'left', 0, 900);
+    snapBox(x, my, 298, 74, 16, on ? SNAP.red : '#fff');
+    txt(M.icon, x + 42, my + 38, 30, '#fff', 'center', 0, 900); puff(M.name, x + 76, my + 39, 26, on ? '#fff' : SNAP.ink, 'left');
     zone(x - 3, my - 5, 304, 84, () => { if (m !== MODE) { setMode(m); tone(784, .05, 'triangle', .06); } });
   });
-  const cy = y + 390; ctx.fillStyle = 'rgba(255,243,220,.06)'; rr(ctx, W/2 - 304, cy, 608, 250, 30); ctx.fill();
-  txt(`${I.icon}  ${I.name}`, W/2, cy + 44, 38, '#ffe7a0', 'center', 0, 900);
-  I.desc.forEach((l, k) => txt(l, W/2, cy + 92 + k*32, 23, '#fff3dc', 'center', 0, 700));
+  const cy = y + 390; snapBox(W/2 - 304, cy, 608, 250, 18, SNAP.blue, 5);
+  puff(`${I.icon}  ${I.name}`, W/2, cy + 46, 40, SNAP.yellow);
+  I.desc.forEach((l, k) => txt(l, W/2, cy + 92 + k*32, 23, '#fff', 'center', 0, 700));
   const oy = cy + 158, fixed = MODE === 'run';
-  ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, W/2 - 284, oy, 568, 70, 35); ctx.fill();
-  if (!fixed) { txt('◀', W/2 - 246, oy + 36, 30, '#ffd84a', 'center', 0, 900); txt('▶', W/2 + 246, oy + 36, 30, '#ffd84a', 'center', 0, 900); zone(W/2 - 290, oy - 6, 290, 84, () => switchLevel(-1)); zone(W/2, oy - 6, 290, 84, () => switchLevel(1)); }
-  txt(menuOption(), W/2, oy + 36, 24, '#fff3dc', 'center', 0, 900);
-  const by = cy + 316; ctx.save(); ctx.translate(W/2, by); ctx.scale(1.4, 1.4); const b = bigBtn(0, 0, 'Play'); ctx.restore(); zone(W/2 + b.x*1.4, by + b.y*1.4, b.w*1.4, b.h*1.4, startPressed);
+  snapBox(W/2 - 284, oy, 568, 70, 14, SNAP.yellow);
+  if (!fixed) { txt('◀', W/2 - 246, oy + 36, 30, SNAP.red, 'center', 0, 900); txt('▶', W/2 + 246, oy + 36, 30, SNAP.red, 'center', 0, 900); zone(W/2 - 290, oy - 6, 290, 84, () => switchLevel(-1)); zone(W/2, oy - 6, 290, 84, () => switchLevel(1)); }
+  txt(menuOption(), W/2, oy + 36, 24, SNAP.ink, 'center', 0, 900);
+  const by = cy + 316; ctx.save(); ctx.translate(W/2, by); ctx.scale(1.4, 1.4); const b = snapBtn(0, 0, 'Play'); ctx.restore(); zone(W/2 + b.x*1.4, by + b.y*1.4, b.w*1.4, b.h*1.4, startPressed);
   menuFriends(W/2 - 250, cy + 454, 88, W/2 + 200);
 }
 function endZones(best, y1){
