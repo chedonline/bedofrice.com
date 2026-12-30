@@ -2909,30 +2909,87 @@ function drawFruit(fr){
   ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(-2, -2, 1.8, 0, 7); ctx.fill();
   ctx.restore();
 }
-// the pests: one picture, eight across, four faces down (happy, chomping or flapping, cross, dazed).
+// the pests: one body, two eyes, one mouth, and one thing that says which animal it is.
+// Drawn in the rice friends' own space with the same line, so the stroke matches at every size.
 // Pink ones stay on the ground; lilac ones fly or hop.
-const PESTS = new Image(); PESTS.src = 'friends/pests.webp';
+const LINE = 2;   // the one stroke width, for rice friends and pests alike
+const PEST_PINK = '#ffa3c7', PEST_LILAC = '#c4adff', PEST_CREAM = '#fff3e2', PEST_MOUTH = '#5a1430';
 // everyone is a paper cut-out: turning round is a quick flip, edge-on for a moment
 function paperTurn(o, to){
   o.turn = o.turn === undefined ? to : o.turn + clamp(to - o.turn, -.2, .2);
   return (o.turn < 0 ? -1 : 1)*Math.max(.1, Math.abs(o.turn));
 }
-const PEST_COL = {boar:0, weevil:1, mouse:2, crab:3, snail:4, sparrow:5, crow:6, frog:7};
-const PEST_K = f => f.kind === 'boar' ? .135 : .08;   // half the height of a rice friend; the boar is about as tall as one
-let pestWhite = null;
-function pestFlash(){   // the white blink when one is hit
-  if (pestWhite) return pestWhite;
-  const c = document.createElement('canvas'); c.width = PESTS.naturalWidth; c.height = PESTS.naturalHeight;
-  const x = c.getContext('2d'); x.drawImage(PESTS, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  return pestWhite = c;
+const oval = (x, y, rx, ry = rx, rot = 0) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, rot, 0, 7); return p; };
+// parts are drawn back to front: [shape, fill]. No fill means it's only a line (legs, tail)
+const PEST_ART = {
+  boar:   {fill:PEST_PINK, eyes:[8, -21], mouth:[0, -13, 20, 9], parts:() => [
+    [new Path2D('M-15 -3Q-17 -14 -15 -24L-10 -30 -5 -26 0 -33 5 -26 10 -30 15 -24Q17 -14 15 -3Q14 0 10 0H-10Q-14 0 -15 -3Z'), PEST_PINK]],
+    top:() => [[new Path2D('M-17 -20Q-18 -11 -10 -11L-10 -15Q-14 -15 -17 -20ZM17 -20Q18 -11 10 -11L10 -15Q14 -15 17 -20Z'), PEST_CREAM]]},
+  weevil: {fill:PEST_PINK, eyes:[4.4, -10], mouth:[0, -6.8, 9, 4.4], parts:() => [
+    [new Path2D('M-9 -4L-13 -1M9 -4L13 -1M-4 -14Q-5 -19 -8 -20M4 -14Q5 -19 8 -20')], [oval(-9, -20.5, 2.2), PEST_CREAM], [oval(9, -20.5, 2.2), PEST_CREAM],
+    [oval(0, -8, 10.5, 8), PEST_PINK], [new Path2D('M0 -16V-12.5')]]},
+  mouse:  {fill:PEST_PINK, eyes:[4, -11], mouth:[0, -7.5, 11, 5], parts:() => [
+    [new Path2D('M-9 -4Q-16 -3 -15 -9')], [oval(-7.5, -16, 5), PEST_PINK], [oval(7.5, -16, 5), PEST_PINK], [oval(0, -8, 10.5, 8), PEST_PINK]]},
+  crab:   {fill:PEST_PINK, eyes:[4, -10], mouth:[0, -6.8, 12, 4.4], parts:() => [
+    [new Path2D('M-11 -8L-14 -12M11 -8L14 -12')],
+    [new Path2D('M-14 -11Q-20 -14 -17 -21L-14 -17 -10 -21Q-8 -13 -14 -11ZM14 -11Q20 -14 17 -21L14 -17 10 -21Q8 -13 14 -11Z'), PEST_PINK],
+    [oval(0, -7, 12, 7), PEST_PINK]]},
+  snail:  {fill:PEST_PINK, eyes:[3.6, -19], at:-8, small:1, cheek:[5.2, -8], mouth:[-8, -8, 8, 4.6], parts:() => [
+    [oval(6, -9.5, 9), '#ff84b3'], [new Path2D('M6 -9.5Q8.5 -12.5 10.5 -9Q10 -4.5 5 -5')], [new Path2D('M-10 -11L-11.6 -17M-6 -11L-4.4 -17')], [oval(-11.8, -19, 3), '#fff'], [oval(-4.2, -19, 3), '#fff'],
+    [new Path2D('M-16 0Q-17 -13 -8 -13Q0 -13 0 -4.5L12 -3Q15.5 0 12 0Z'), PEST_PINK]]},
+  sparrow:{fill:PEST_LILAC, eyes:[5, -11.5], beak:[0, -9, 5], parts:w => [
+    [new Path2D(w > 0 ? 'M-7 -9Q-17 -18 -15 -6ZM7 -9Q17 -18 15 -6Z' : 'M-7 -9Q-17 -8 -13 -1ZM7 -9Q17 -8 13 -1Z'), PEST_LILAC], [oval(0, -8.5, 10, 8.5), PEST_LILAC]]},
+  crow:   {fill:PEST_LILAC, eyes:[5, -15], beak:[0, -12, 7], parts:w => [
+    [new Path2D(w > 0 ? 'M-7 -12L-20 -21 -18 -10ZM7 -12L20 -21 18 -10Z' : 'M-7 -13L-20 -8 -14 -2ZM7 -13L20 -8 14 -2Z'), PEST_LILAC],
+    [new Path2D('M-1 -26L4 -21Q11 -18 11 -10Q11 0 0 0Q-11 0 -11 -10Q-11 -19 -3 -21Z'), PEST_LILAC]]},
+  frog:   {fill:PEST_LILAC, eyes:[6.4, -14.4], cheek:[9, -8.5], mouth:[0, -8.5, 13, 5.4], parts:() => [
+    [oval(-6.4, -13.6, 5.2), PEST_LILAC], [oval(6.4, -13.6, 5.2), PEST_LILAC], [oval(0, -7, 12.5, 7), PEST_LILAC]],
+    skin:oval(0, -9.6, 9.6, 3.8)},
+};
+const pestTall = kind => kind === 'boar' ? 33 : 21;
+// mood: 'ok', 'chomp' (mouth half shut), 'mean' or 'dazed'; wing: 1 up, -1 down; big: how much larger the shape is, never the line
+function drawPestArt(kind, mood = 'ok', wing = -1, big = 1, white = false){
+  const A = PEST_ART[kind], lw = LINE/big, parts = A.parts(wing), top = A.top ? A.top() : [];
+  ctx.save(); ctx.scale(big, big); ctx.lineJoin = ctx.lineCap = 'round';
+  const part = ([p, fill]) => { if (fill) { ctx.fillStyle = white ? '#fff' : fill; ctx.fill(p); } ctx.strokeStyle = white ? '#fff' : INK; ctx.lineWidth = lw; ctx.stroke(p); };
+  ctx.save(); ctx.fillStyle = ctx.strokeStyle = '#e9d3bd'; ctx.lineWidth = lw;   // the thickness of the paper, on one side
+  for (let k=0; k<3; k++) { ctx.translate(.8/big, .25/big); for (const [p, fill] of [...parts, ...top]) { if (fill) ctx.fill(p); ctx.stroke(p); } }
+  ctx.restore();
+  parts.forEach(part);
+  if (A.skin) { ctx.fillStyle = white ? '#fff' : A.fill; ctx.fill(A.skin); }
+  if (white) { top.forEach(part); ctx.restore(); return; }
+  if (A.mouth) {
+    const [x, y, w, h0] = A.mouth, h = mood === 'chomp' ? h0*.5 : h0;
+    const m = new Path2D(`M${x - w/2} ${y}H${x + w/2}Q${x + w/2} ${y + h} ${x} ${y + h}Q${x - w/2} ${y + h} ${x - w/2} ${y}Z`);
+    ctx.save(); ctx.fillStyle = PEST_MOUTH; ctx.fill(m); ctx.clip(m);
+    ctx.fillStyle = '#ff7f9d'; ctx.beginPath(); ctx.ellipse(x, y + h, w*.27, h*.36, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; const n = kind === 'boar' ? 4 : 2, tw = w*.7/n; for (let i=0; i<n; i++) ctx.fillRect(x - w*.35 + i*tw + .3, y - 1, tw - .6, 1 + h0*.34);
+    ctx.restore();
+  }
+  if (A.beak) {
+    const [x, y, r] = A.beak, o = mood === 'chomp' ? .55 : 1;
+    ctx.fillStyle = PEST_MOUTH; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.quadraticCurveTo(x, y + r*2.2*o, x + r, y); ctx.fill();
+    ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.moveTo(x - r, y + .4); ctx.quadraticCurveTo(x, y - r*1.1, x + r, y + .4); ctx.quadraticCurveTo(x, y + 1.6, x - r, y + .4); ctx.fill();
+  }
+  top.forEach(part);
+  if (kind === 'boar') { part([oval(0, -18, 4.6, 3.2), PEST_CREAM]); ctx.fillStyle = INK; for (const x of [-1.7, 1.7]) { ctx.beginPath(); ctx.arc(x, -18, .9, 0, 7); ctx.fill(); } }
+  const [ex, ey] = A.eyes, ax = A.at || 0, r = kind === 'boar' ? 2.4 : A.small ? 1.4 : 1.9, [cx, cy] = A.cheek || [ex + 3.1, ey + 3];   // eyes: the rice friends' plain dots
+  ctx.fillStyle = 'rgba(255,90,130,.45)'; if (A.mouth) for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(ax + s*cx, cy, r*.95, r*.6, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = ctx.strokeStyle = INK; ctx.lineWidth = lw*.85;
+  for (const s of [-1, 1]) {
+    const x = ax + s*ex;
+    if (mood === 'dazed') { ctx.beginPath(); ctx.moveTo(x - r*.8, ey - r*.8); ctx.lineTo(x + r*.8, ey + r*.8); ctx.moveTo(x + r*.8, ey - r*.8); ctx.lineTo(x - r*.8, ey + r*.8); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(x, ey, r, 0, 7); ctx.fill(); if (mood === 'mean') { ctx.beginPath(); ctx.moveTo(x - s*r*1.3, ey - r*.5); ctx.lineTo(x + s*r*1.1, ey - r*1.6); ctx.stroke(); } }
+  }
+  ctx.restore();
 }
-// a small pest in the tall rice keeps its head above it, so you can see who it is
-const peeking = f => ADV && !PESTSHEET && !f.big && f.kind !== 'boar' && !(f.daze > 0) && f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18);
+// a pest in the tall rice keeps its head above it, so you can see who it is
+const peeking = f => ADV && !PESTSHEET && !(f.daze > 0) && f.state !== 'stun' && f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18);
 function peekFoe(f){
-  if (!PESTS.complete || !PESTS.naturalWidth) return;
-  base(); const w = 340*PEST_K(f), C = 288, row = f.daze > 0 ? 3 : G.hurry || f.angry > 0 ? 2 : 0;
-  ctx.save(); ctx.beginPath(); ctx.rect(f.x - w, f.y - 34 - w, w*2, w); ctx.clip();
-  ctx.translate(f.x, f.y - 26); ctx.scale(paperTurn(f, f.face), 1); ctx.drawImage(f.flash > 0 ? pestFlash() : PESTS, PEST_COL[f.kind]*C, row*C, C, C, -w/2, -w*(1 - 18/340), w, w); ctx.restore();
+  const boar = f.kind === 'boar', tall = boar || f.big, cut = tall ? 26 : 36;
+  base(); ctx.save(); ctx.beginPath(); ctx.rect(f.x - 60, f.y - cut - 90, 120, 90); ctx.clip();
+  ctx.translate(f.x, f.y - (boar && f.big ? 0 : tall ? 12 : 28)); ctx.scale(paperTurn(f, f.face)*PLAYER_SCALE, PLAYER_SCALE);
+  drawPestArt(f.kind, G.hurry || f.angry > 0 || f.state === 'wind' || f.state === 'charge' ? 'mean' : 'ok', -1, f.big ? 1.7 : 1, f.flash > 0); ctx.restore();
 }
 function drawFoe(f){
   if (foeHidden(f)) return;   // in the tall rice: only the eyes peek out (drawn later)
@@ -2940,21 +2997,21 @@ function drawFoe(f){
   if (k <= 0) return;
   ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f)*.75, foeR(f)*.24, 0, 0, 7); ctx.fill();
   const SZ = f.big ? 1.7 : 1;
-  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(paperTurn(f, f.face)*k*SZ, k*SZ);
+  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(paperTurn(f, f.face)*k, k);
   const flash = (f.flash = Math.max(0, (f.flash || 0) - 1/60)) > 0, boar = f.kind === 'boar', stun = boar && f.state === 'stun';
   const mean = G.hurry || f.angry > 0 || (boar && (f.state === 'wind' || f.state === 'charge')) || (f.kind === 'crow' && (f.state === 'aim' || f.state === 'swoop'));
   const air = f.kind === 'crow' ? f.state !== 'rest' : f.kind === 'sparrow' && f.state === 'fly';
   const beat = Math.sin(air ? G.t*(f.state === 'swoop' ? 40 : 22) : f.walk*8 + G.t*3);
-  const row = f.daze > 0 || stun ? 3 : air ? (beat > 0 ? 1 : 0) : mean ? 2 : beat > .45 ? 1 : 0;   // chomp chomp, or flap flap
-  if (PESTS.complete && PESTS.naturalWidth && !peeking(f)) {
-    const C = 288, w = 340*PEST_K(f), img = flash ? pestFlash() : PESTS;
-    ctx.rotate(boar && f.state === 'wind' ? Math.sin(G.t*50)*.05 : air ? 0 : beat*.05);
-    const sq = f.kind === 'frog' && f.state === 'hop' ? 1.1 : 1 + beat*.03; ctx.scale(2 - sq, sq);
-    ctx.drawImage(img, PEST_COL[f.kind]*C, row*C, C, C, -w/2, -w*(1 - 18/340), w, w);
+  const mood = f.daze > 0 || stun ? 'dazed' : mean ? 'mean' : beat > .45 && !air ? 'chomp' : 'ok';
+  if (!peeking(f)) {
+    ctx.save(); ctx.rotate(boar && f.state === 'wind' ? Math.sin(G.t*50)*.05 : air ? 0 : beat*.05);
+    const sq = f.kind === 'frog' && f.state === 'hop' ? 1.1 : 1 + beat*.03; ctx.scale((2 - sq)*PLAYER_SCALE, sq*PLAYER_SCALE);
+    drawPestArt(f.kind, mood, air && beat > 0 ? 1 : -1, SZ, flash); ctx.restore();
   }
   if (f.kind === 'mouse' && f.carry) ctx.drawImage(SHEAF, -5, -34, 10, 12);
   if (f.kind === 'crow' && f.state === 'rest' && !(f.daze > 0)) { ctx.scale(f.face, 1); ctx.fillStyle = '#fff'; ctx.font = `700 10px ${FONT}`; ctx.fillText('z', 8, -20 - Math.sin(G.t*4)*2); }
   if (boar) {
+    ctx.scale(SZ, SZ);
     if (stun) for (let k=0; k<3; k++) { const a = G.t*5 + k*2.1; drawStar(Math.cos(a)*13, -42 + Math.sin(a)*4, 5, '#ffe066', INK); }
     for (let h=0; h<3; h++) { ctx.fillStyle = h < f.hp ? '#ff7b6b' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(-10 + h*10, -50, 3.5, 0, 7); ctx.fill(); }
   }
@@ -4765,7 +4822,7 @@ function drawRiceBody(col, lx, ly, dizzy, happy, hat){
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-20, -27, 40, 2);
   ctx.fillStyle = '#24342a'; rr(ctx, -8, -8, 16, 9, 2); ctx.fill();
   ctx.restore();
-  onigiri(ctx, 34, 34); ctx.strokeStyle = '#3a2b24'; ctx.lineWidth = 2.4; ctx.stroke();
+  onigiri(ctx, 34, 34); ctx.strokeStyle = '#3a2b24'; ctx.lineWidth = LINE; ctx.stroke();
   ctx.fillStyle = 'rgba(255,140,140,.55)';
   ctx.beginPath(); ctx.ellipse(-10+lx*.5, -12, 3.2, 2, 0, 0, 7); ctx.ellipse(10+lx*.5, -12, 3.2, 2, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = ctx.fillStyle = '#2a1f1a'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
@@ -4888,7 +4945,7 @@ function drawPlayer(p){
   ctx.strokeStyle = p.col.d; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   const fl = Math.sin(G.t*12 + p.slot)*3;
   ctx.beginPath(); ctx.moveTo(-side*12, -31); ctx.quadraticCurveTo(-side*20, -33+fl, -side*24, -28+fl); ctx.stroke();
-  ctx.save(); ctx.lineJoin = 'round'; ctx.fillStyle = ctx.strokeStyle = '#e9d3bd'; ctx.lineWidth = 2.4;   // the thickness of the paper, on one side
+  ctx.save(); ctx.lineJoin = 'round'; ctx.fillStyle = ctx.strokeStyle = '#e9d3bd'; ctx.lineWidth = LINE;   // the thickness of the paper, on one side
   for (let k=0; k<3; k++) { ctx.translate(.8, .25); onigiri(ctx, 34, 34); ctx.fill(); ctx.stroke(); }
   ctx.restore();
   drawRiceBody(p.col, p.fx*3, p.fy*2, p.dizzy > 0, p.catchT > 0 || (p.comboT > 0 && p.combo > 4), p.hat);
@@ -6102,8 +6159,7 @@ function draw(){
   for (const fr of G.fruits) drawFruit(fr);
   if (ADV) { drawItems(); drawKegs(); if (isEndless() && RUN.shop) drawShopRoom(); }
   if (ADV) for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18)) {   // peeking out over the rice
-    if (f.big || f.kind === 'boar') continue;   // tall enough to see
-    if (f.daze > 0) { drawFoe(f); continue; }   // dazed: on top of the rice, bubble and all
+    if (f.daze > 0 || f.state === 'stun') { drawFoe(f); continue; }   // dazed: on top of the rice, bubble and all
     if (!foeHidden(f)) { peekFoe(f); continue; }
     base(); const y = f.y - 48 + Math.sin(G.t*4 + f.x)*2, red = G.hurry || f.angry > 0;
     for (const dx of [-4, 4]) { ctx.fillStyle = red ? '#ffd2c8' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x + dx, y, 3.6, 4.4, 0, 0, 7); ctx.fill(); ctx.stroke();
