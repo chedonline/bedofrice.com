@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>bed of rice: tiny rice friends and their game, Paddy Panic</title>
-    <meta name="description" content="A little world of rice friends, and Paddy Panic, the game they star in. Cut the rice, bonk the pests, grab the fruit. Free in your browser, for 1 to 4 players." />
+    <title>Paddy Panic, presented by bed of rice</title>
+    <meta name="description" content="Cut the rice, bonk the pests, grab the fruit. Paddy Panic is free in your browser, for 1 to 4 players." />
     <meta name="theme-color" content="#3a2b24" />
-    <meta property="og:title" content="bed of rice" />
-    <meta property="og:description" content="Tiny rice friends, and Paddy Panic, the game they star in. Free in your browser, for 1 to 4 players." />
+    <meta property="og:title" content="bed of rice presents Paddy Panic" />
+    <meta property="og:description" content="Cut the rice, bonk the pests, grab the fruit. Free in your browser, for 1 to 4 players." />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%99%3C/text%3E%3C/svg%3E"
@@ -38,12 +38,13 @@
       .play svg { width: 16px; height: 18px; flex: none; }
 
       /* the cover */
-      .cover { position: relative; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) clamp(286px, 23.4vw, 380px); min-height: min(100svh, 72vw); }
+      .cover { position: relative; display: grid; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) clamp(286px, 23.4vw, 380px); min-height: min(100svh, 72vw); }
       .bar { position: relative; overflow: hidden; grid-column: 1 / -1; display: flex; justify-content: space-between; padding: 10px 36px; background: var(--ink); color: var(--yellow); font-size: 18px; line-height: 24px; }
       .bar .count { position: absolute; left: 50%; top: 5px; transform: translate(-50%, -230%); padding: 3px 16px; border-radius: 99px; background: var(--yellow); color: var(--ink); white-space: nowrap; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
       .bar .count.on { transform: translate(-50%, 0); }
-      h1 { grid-column: 1 / -1; padding: .17em 0 .02em; font: 700 min(17.3vw, 37svh)/.86 var(--title); color: var(--red); white-space: nowrap; }
-      .cast { grid-row: 3; display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 6px 12px 14px; min-height: 270px; }
+      .presents { grid-column: 1 / -1; padding-top: 20px; font: 700 clamp(24px, 2.7vw, 42px)/1.1 var(--title); }
+      h1 { grid-column: 1 / -1; padding: .06em 0 .04em; font: 700 min(15.6vw, 33svh)/.94 var(--title); color: var(--red); white-space: nowrap; }
+      .cast { grid-row: 4; display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 6px 12px 14px; min-height: 270px; }
       .friend { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
       .friend svg { flex: 1 1 0; width: 100%; min-height: 0; overflow: visible; transform-origin: 50% 96%; animation: idle 2.6s ease-in-out infinite; }
       .friend:nth-child(2) svg { animation-delay: -.7s; } .friend:nth-child(3) svg { animation-delay: -1.5s; } .friend:nth-child(4) svg { animation-delay: -2.1s; }
@@ -65,7 +66,7 @@
       @keyframes frame { 0% { opacity: 0; transform: scale(1.18); } 30%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
       @keyframes pose { 0% { transform: scale(1.1, .82); } 40% { transform: translateY(-9%) scale(.95, 1.07) rotate(-4deg); } 75% { transform: scale(1.05, .95) rotate(2deg); } 100% { transform: none; } }
 
-      .side { grid-row: 3; display: flex; flex-direction: column; justify-content: flex-end; }
+      .side { grid-row: 4; display: flex; flex-direction: column; justify-content: flex-end; }
       .stamps { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 0; padding: 4px 0 12px; }
       .free { width: 136px; } .code { width: 122px; transform: rotate(8deg) translateY(26px); }
       .pitch { padding: 24px 14px 22px; background: var(--red); color: #fff; border: solid var(--ink); border-width: 6px 0 0 6px; }
@@ -79,16 +80,17 @@
       @media (max-width: 760px), (max-aspect-ratio: 1/1) {
         .cover { display: flex; flex-direction: column; min-height: min(100svh, 900px); }
         .bar { justify-content: center; padding: 6px; font-size: 15px; line-height: 22px; } .bar span:nth-child(2) { display: none; } .bar .count { top: 3px; padding: 2px 14px; }
-        h1 { padding: .1em 0 0; font-size: min(27.5vw, 14.5svh); line-height: .84; } h1 b { display: block; font-size: 1.23em; line-height: .8; }
+        .presents { padding-top: 14px; font-size: clamp(21px, 6.4vw, 30px); } h1 { padding: .02em 0 0; font-size: min(28vw, 14.5svh); line-height: .88; } h1 b { display: block; line-height: .86; }
         .cast { flex: 1 1 auto; min-height: 176px; padding: 4px 4px 8px; }
         .name { font-size: 14px; padding: 4px 9px 5px; } .wearing { display: none; }
         .side { display: contents; } .stamps { display: none; }
-        .pitch { border-width: 6px 0 0; padding: 20px 16px 20px; } .tagline { font-size: clamp(16px, 4.8vw, 20px); max-width: none; margin-bottom: 14px; } .needs { margin-top: 20px; }
+        .pitch { border-width: 6px 0 0; padding: 16px 16px 18px; } .tagline { font-size: clamp(16px, 4.8vw, 20px); max-width: none; margin-bottom: 14px; } .needs { margin-top: 18px; }
         .pitch .play { padding: 17px 24px; font-size: clamp(19px, 5.4vw, 22px); }
       }
+      @media (min-width: 761px) and (max-height: 450px) { .bar { padding: 5px 24px; font-size: 15px; } .presents { padding-top: 8px; font-size: 20px; } h1 { font-size: min(15.6vw, 27svh); } .cast { min-height: 200px; } .wearing { display: none; } }
       /* tall phones: the friends pose in a group */
       @media (max-width: 760px) and (min-height: 740px) and (max-aspect-ratio: 3/5) {
-        .cast { position: relative; display: block; flex: 1 1 330px; min-height: 330px; }
+        .cast { position: relative; display: block; flex: 1 1 300px; min-height: 300px; }
         .friend { position: absolute; width: 33%; height: 56%; } .name { display: none; }
         #f-u { left: 33.5%; top: -1%; } #f-s { left: 2%; top: 21%; } #f-m { left: 65%; top: 21%; } #f-t { left: 33.5%; top: 43.5%; z-index: 1; }
         .side { display: block; position: relative; } .stamps { display: block; position: static; padding: 0; } .free, .code { position: absolute; z-index: 1; } .free { width: 21vw; left: 5vw; bottom: calc(100% + 8px); } .code { width: 20vw; right: 5vw; bottom: calc(100% + 18px); transform: none; }
@@ -96,8 +98,7 @@
 
       /* the game */
       .game { position: relative; background: var(--blue); color: #fff; padding: 72px 20px 0; border-top: 6px solid var(--ink); }
-      .kicker { display: inline-block; padding: 7px 18px; background: var(--lime); color: var(--ink); font-size: 17px; line-height: 1.2; transform: rotate(-3deg); border: 3px solid var(--ink); }
-      .game h2 { margin-top: 18px; font: 700 clamp(46px, 14vw, 150px)/.92 var(--title); color: var(--yellow); animation: wobble 4s ease-in-out infinite; }
+      .game h2 { font: 700 clamp(46px, 12vw, 128px)/.95 var(--title); color: var(--yellow); animation: wobble 4s ease-in-out infinite; }
       @keyframes wobble { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
       .blurb { margin: 22px auto 0; max-width: 34ch; font-size: 19px; line-height: 1.5; text-wrap: balance; }
       .shot { display: block; width: min(880px, 100%); height: auto; margin: 36px auto 0; border: clamp(8px, 1.4vw, 14px) solid #fff; border-radius: 10px; outline: 4px solid var(--ink); transform: rotate(-1.2deg); }
@@ -133,7 +134,8 @@
     <main>
       <section class="cover" id="cover">
         <div class="bar"><span lang="ja">ごはんのともだち</span><span lang="ja">原宿スナップ</span><div class="count" role="status"><span id="found"></span></div></div>
-        <h1>bed of <b>rice</b></h1>
+        <p class="presents">bed of rice presents</p>
+        <h1>Paddy <b>Panic</b></h1>
         <div class="cast" role="group" aria-label="The rice friends">
           <button class="friend" id="f-s" type="button"><svg viewBox="-19 -44 38 66" preserveAspectRatio="xMidYMax" aria-hidden="true"></svg><span class="name">Salmon</span><span class="wearing">beret, checks</span></button>
           <button class="friend" id="f-m" type="button"><svg viewBox="-19 -44 38 66" preserveAspectRatio="xMidYMax" aria-hidden="true"></svg><span class="name">Matcha</span><span class="wearing">bucket hat, stripes</span></button>
@@ -146,20 +148,19 @@
             <svg class="code" viewBox="0 0 118 66"><path d="M0 0h118v66H0z" fill="#fff"/><g stroke="#3a2b24"><path d="M6 6v42" stroke-width="4"/><path d="M11 6v42" stroke-width="2"/><path d="M15 6v42" stroke-width="2"/><path d="M21 6v42" stroke-width="4"/><path d="M25 6v42" stroke-width="2"/><path d="M31 6v42" stroke-width="2"/><path d="M35 6v42" stroke-width="4"/><path d="M41 6v42" stroke-width="2"/><path d="M46 6v42" stroke-width="2"/><path d="M50 6v42" stroke-width="4"/><path d="M56 6v42" stroke-width="2"/><path d="M61 6v42" stroke-width="2"/><path d="M67 6v42" stroke-width="4"/><path d="M70 6v42" stroke-width="2"/><path d="M76 6v42" stroke-width="2"/><path d="M82 6v42" stroke-width="4"/><path d="M86 6v42" stroke-width="2"/><path d="M91 6v42" stroke-width="2"/><path d="M97 6v42" stroke-width="4"/><path d="M100 6v42" stroke-width="2"/><path d="M106 6v42" stroke-width="2"/><path d="M112 6v42" stroke-width="4"/></g><text x="59" y="61" font-size="11" text-anchor="middle" font-family="Mochiy Pop One" fill="#3a2b24">est. 2026</text></svg>
           </div>
           <div class="pitch">
-            <p class="tagline">A little world of rice friends, and the game they star in.</p>
-            <a class="play" href="/paddy-panic/"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Play Paddy Panic</a>
+            <p class="tagline">Cut the rice, bonk the pests, grab the fruit.</p>
+            <a class="play" href="/_toys/harvest-race/#play"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Play</a>
             <p class="needs"><span class="mouse">Free, in your browser. Or click a friend for a new outfit.</span><span class="touch">Free, and made for two thumbs. Or tap a friend for a new outfit!</span></p>
           </div>
         </div>
       </section>
 
       <section class="game" aria-labelledby="game">
-        <div class="kicker">The game</div>
-        <h2 id="game">PADDY PANIC</h2>
-        <p class="blurb">Couch co-op for 1 to 4 rice friends. Cut the rice, bonk the pests, grab the fruit, beat the big boar.</p>
+        <h2 id="game">Six ways<br />to panic</h2>
+        <p class="blurb">For 1 to 4 rice friends on one couch. Race each other, or team up and beat the big boar.</p>
         <img class="shot" src="/paddy-panic/field.webp" width="1600" height="900" loading="lazy" alt="Paddy Panic: a rice ball farmer cutting a path through a paddy of tall golden rice" />
         <ul class="modes"><li>Race</li><li>Co-op days</li><li>Adventure</li><li>Roguelite</li><li>Seed to Shelf</li><li>Mini games</li></ul>
-        <a class="play" href="/paddy-panic/"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Play now</a>
+        <a class="play" href="/_toys/harvest-race/#play"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Play now</a>
         <p class="best"><span class="mouse">Best on a big screen with controllers. A keyboard works too, and so does your phone.</span><span class="touch">Plays with two thumbs, upright or sideways. Or gather round a big screen with controllers.</span></p>
         <p class="tip">Warm up here: <span class="mouse">click</span><span class="touch">tap</span> the rice!</p>
         <div class="paddy" id="hero">
