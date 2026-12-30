@@ -2912,7 +2912,13 @@ function drawFruit(fr){
 // the pests: one picture, eight across, four faces down (happy, chomping or flapping, cross, dazed).
 // Pink ones stay on the ground; lilac ones fly or hop.
 const PESTS = new Image(); PESTS.src = 'friends/pests.webp';
+// everyone is a paper cut-out: turning round is a quick flip, edge-on for a moment
+function paperTurn(o, to){
+  o.turn = o.turn === undefined ? to : o.turn + clamp(to - o.turn, -.2, .2);
+  return (o.turn < 0 ? -1 : 1)*Math.max(.1, Math.abs(o.turn));
+}
 const PEST_COL = {boar:0, weevil:1, mouse:2, crab:3, snail:4, sparrow:5, crow:6, frog:7};
+const PEST_K = f => f.kind === 'boar' ? .135 : .08;   // half the height of a rice friend; the boar is about as tall as one
 let pestWhite = null;
 function pestFlash(){   // the white blink when one is hit
   if (pestWhite) return pestWhite;
@@ -2921,55 +2927,56 @@ function pestFlash(){   // the white blink when one is hit
   return pestWhite = c;
 }
 // a small pest in the tall rice keeps its head above it, so you can see who it is
+const peeking = f => ADV && !PESTSHEET && !f.big && f.kind !== 'boar' && !(f.daze > 0) && f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18);
 function peekFoe(f){
   if (!PESTS.complete || !PESTS.naturalWidth) return;
-  base(); const w = 340*.155, C = 288, row = f.daze > 0 ? 3 : G.hurry || f.angry > 0 ? 2 : 0;
-  ctx.save(); ctx.beginPath(); ctx.rect(f.x - w, f.y - 17 - w, w*2, w); ctx.clip();
-  ctx.translate(f.x, f.y); ctx.scale(f.face, 1); ctx.drawImage(PESTS, PEST_COL[f.kind]*C, row*C, C, C, -w/2, -w*(1 - 18/340), w, w); ctx.restore();
+  base(); const w = 340*PEST_K(f), C = 288, row = f.daze > 0 ? 3 : G.hurry || f.angry > 0 ? 2 : 0;
+  ctx.save(); ctx.beginPath(); ctx.rect(f.x - w, f.y - 34 - w, w*2, w); ctx.clip();
+  ctx.translate(f.x, f.y - 26); ctx.scale(paperTurn(f, f.face), 1); ctx.drawImage(f.flash > 0 ? pestFlash() : PESTS, PEST_COL[f.kind]*C, row*C, C, C, -w/2, -w*(1 - 18/340), w, w); ctx.restore();
 }
 function drawFoe(f){
   if (foeHidden(f)) return;   // in the tall rice: only the eyes peek out (drawn later)
   base(); const k = f.spawnT > 0 ? clamp(1 - f.spawnT/.6, 0, 1) : 1;
   if (k <= 0) return;
-  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f), foeR(f)*.35, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f)*.75, foeR(f)*.24, 0, 0, 7); ctx.fill();
   const SZ = f.big ? 1.7 : 1;
-  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(f.face*k*SZ, k*SZ);
+  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(paperTurn(f, f.face)*k*SZ, k*SZ);
   const flash = (f.flash = Math.max(0, (f.flash || 0) - 1/60)) > 0, boar = f.kind === 'boar', stun = boar && f.state === 'stun';
   const mean = G.hurry || f.angry > 0 || (boar && (f.state === 'wind' || f.state === 'charge')) || (f.kind === 'crow' && (f.state === 'aim' || f.state === 'swoop'));
   const air = f.kind === 'crow' ? f.state !== 'rest' : f.kind === 'sparrow' && f.state === 'fly';
   const beat = Math.sin(air ? G.t*(f.state === 'swoop' ? 40 : 22) : f.walk*8 + G.t*3);
   const row = f.daze > 0 || stun ? 3 : air ? (beat > 0 ? 1 : 0) : mean ? 2 : beat > .45 ? 1 : 0;   // chomp chomp, or flap flap
-  if (PESTS.complete && PESTS.naturalWidth) {
-    const C = 288, w = 340*(boar ? .25 : .155), img = flash ? pestFlash() : PESTS;
+  if (PESTS.complete && PESTS.naturalWidth && !peeking(f)) {
+    const C = 288, w = 340*PEST_K(f), img = flash ? pestFlash() : PESTS;
     ctx.rotate(boar && f.state === 'wind' ? Math.sin(G.t*50)*.05 : air ? 0 : beat*.05);
     const sq = f.kind === 'frog' && f.state === 'hop' ? 1.1 : 1 + beat*.03; ctx.scale(2 - sq, sq);
     ctx.drawImage(img, PEST_COL[f.kind]*C, row*C, C, C, -w/2, -w*(1 - 18/340), w, w);
   }
-  if (f.kind === 'mouse' && f.carry) ctx.drawImage(SHEAF, -7, -52, 14, 17);
-  if (f.kind === 'crow' && f.state === 'rest' && !(f.daze > 0)) { ctx.scale(f.face, 1); ctx.fillStyle = '#fff'; ctx.font = `700 10px ${FONT}`; ctx.fillText('z', 12, -38 - Math.sin(G.t*4)*2); }
+  if (f.kind === 'mouse' && f.carry) ctx.drawImage(SHEAF, -5, -34, 10, 12);
+  if (f.kind === 'crow' && f.state === 'rest' && !(f.daze > 0)) { ctx.scale(f.face, 1); ctx.fillStyle = '#fff'; ctx.font = `700 10px ${FONT}`; ctx.fillText('z', 8, -20 - Math.sin(G.t*4)*2); }
   if (boar) {
-    if (stun) for (let k=0; k<3; k++) { const a = G.t*5 + k*2.1; drawStar(Math.cos(a)*18, -70 + Math.sin(a)*5, 5, '#ffe066', INK); }
-    for (let h=0; h<3; h++) { ctx.fillStyle = h < f.hp ? '#ff7b6b' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(-10 + h*10, -80, 3.5, 0, 7); ctx.fill(); }
+    if (stun) for (let k=0; k<3; k++) { const a = G.t*5 + k*2.1; drawStar(Math.cos(a)*13, -42 + Math.sin(a)*4, 5, '#ffe066', INK); }
+    for (let h=0; h<3; h++) { ctx.fillStyle = h < f.hp ? '#ff7b6b' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(-10 + h*10, -50, 3.5, 0, 7); ctx.fill(); }
   }
   ctx.restore();
   if (f.daze > 0) {   // dazed: a wobbly bubble and stars; walk into it to pop it
-    base(); const r = foeR(f) + 12, a = clamp(f.daze/.4, 0, 1), blink = f.daze < .8 && Math.floor(G.t*10) % 2;
+    base(); const r = foeR(f) + 5, a = clamp(f.daze/.4, 0, 1), blink = f.daze < .8 && Math.floor(G.t*10) % 2;
     ctx.globalAlpha = blink ? .35 : .8*a;
     ctx.fillStyle = 'rgba(200,235,255,.25)'; ctx.strokeStyle = 'rgba(235,250,255,.95)'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(f.x, f.y - 18*SZ, r + Math.sin(G.t*9)*1.5, r - Math.sin(G.t*9)*1.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(f.x - r*.4, f.y - 18*SZ - r*.45, 4, 2.5, -.6, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(f.x, f.y - 10*SZ, r + Math.sin(G.t*9)*1.5, r - Math.sin(G.t*9)*1.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(f.x - r*.4, f.y - 10*SZ - r*.45, 4, 2.5, -.6, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
-    for (let k=0; k<3; k++) { const an = G.t*6 + k*2.1; drawStar(f.x + Math.cos(an)*12, f.y - 46*SZ + Math.sin(an)*4, 4.5, '#ffe066', INK); }
+    for (let k=0; k<3; k++) { const an = G.t*6 + k*2.1; drawStar(f.x + Math.cos(an)*12, f.y - 27*SZ + Math.sin(an)*4, 4.5, '#ffe066', INK); }
   }
   if (f.kind === 'crow' && f.state === 'aim') {
     base(); ctx.setLineDash([6, 8]); ctx.lineDashOffset = -G.t*80; ctx.strokeStyle = 'rgba(40,40,60,.8)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(f.aim)*300, f.y + Math.sin(f.aim)*300); ctx.stroke(); ctx.setLineDash([]);
-    txt('!', f.x, f.y - f.z - 48, 26, '#ff5a4a', 'center', 5, 900);
+    txt('!', f.x, f.y - f.z - 32, 26, '#ff5a4a', 'center', 5, 900);
   }
   if (f.kind === 'boar' && f.state === 'wind') {   // the line it's about to charge along
     base(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t*60; ctx.strokeStyle = 'rgba(255,80,60,.8)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(f.aim)*500, f.y + Math.sin(f.aim)*500); ctx.stroke(); ctx.setLineDash([]);
-    txt('!', f.x, f.y - 100, 34, '#ff5a4a', 'center', 6, 900);
+    txt('!', f.x, f.y - 68, 34, '#ff5a4a', 'center', 6, 900);
   }
 }
 // CPUs on a grid: walk square to square around the water (breadth-first over the squares)
@@ -4876,10 +4883,14 @@ function drawPlayer(p){
   // the spin swing turns you all the way around (squash the width to fake a 3D turn)
   if (spinning) { const c = Math.cos((1 - p.slashT/p.slashDur)*Math.PI*2); ctx.scale((c < 0 ? -1 : 1)*Math.max(.2, Math.abs(c)), 1); }
   const side = p.fx >= 0 ? 1 : -1;
+  ctx.scale(Math.abs(paperTurn(p, side)), 1);
   // headscarf tails, behind the body
   ctx.strokeStyle = p.col.d; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   const fl = Math.sin(G.t*12 + p.slot)*3;
   ctx.beginPath(); ctx.moveTo(-side*12, -31); ctx.quadraticCurveTo(-side*20, -33+fl, -side*24, -28+fl); ctx.stroke();
+  ctx.save(); ctx.lineJoin = 'round'; ctx.fillStyle = ctx.strokeStyle = '#e9d3bd'; ctx.lineWidth = 2.4;   // the thickness of the paper, on one side
+  for (let k=0; k<3; k++) { ctx.translate(.8, .25); onigiri(ctx, 34, 34); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
   drawRiceBody(p.col, p.fx*3, p.fy*2, p.dizzy > 0, p.catchT > 0 || (p.comboT > 0 && p.combo > 4), p.hat);
   ctx.restore();
   if (p.hasSickle && !F.plant && !p.sack && !p.hold) {
@@ -6092,6 +6103,7 @@ function draw(){
   if (ADV) { drawItems(); drawKegs(); if (isEndless() && RUN.shop) drawShopRoom(); }
   if (ADV) for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18)) {   // peeking out over the rice
     if (f.big || f.kind === 'boar') continue;   // tall enough to see
+    if (f.daze > 0) { drawFoe(f); continue; }   // dazed: on top of the rice, bubble and all
     if (!foeHidden(f)) { peekFoe(f); continue; }
     base(); const y = f.y - 48 + Math.sin(G.t*4 + f.x)*2, red = G.hurry || f.angry > 0;
     for (const dx of [-4, 4]) { ctx.fillStyle = red ? '#ffd2c8' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x + dx, y, 3.6, 4.4, 0, 0, 7); ctx.fill(); ctx.stroke();
