@@ -1446,17 +1446,17 @@ function drawSeasonHud(){
 }
 function drawStageCard(){
   const st = STAGES[SEASON.stage];
-  panel(W/2 - 330, 150, 660, 96);
-  txt(`Stage ${SEASON.stage + 1} of 4: ${st.name}`, W/2, 186, 34, '#ffe7a0', 'center', 0, 900);
-  txt(st.hint, W/2, 222, 15, '#fff3dc', 'center', 0, 700);
+  base(); snapCard(W/2 - 330, 146, 660, 104, SNAP.blue);
+  puffy(`Stage ${SEASON.stage + 1} of 4: ${st.name}`, W/2, 184, 36, SNAP.yellow);
+  txt(st.hint, W/2, 224, TOUCH ? 19 : 16, '#fff', 'center', 0, 700);
 }
 function drawSeasonResult(LX, LW, y){
   const lc = LX + LW/2;
-  for (let i=0; i<3; i++) drawStar(lc - 70 + i*70, y + 120, 30, i < G.starsGot ? '#ffd84a' : 'rgba(255,255,255,.12)', i < G.starsGot ? '#b07d10' : 'rgba(255,255,255,.3)');
-  txt(`Score: ${G.team}${G.newBest ? '   (new best!)' : `   best ${SEASON_BEST}`}`, lc, y + 180, 26, '#fff', 'center', 0, 900);
+  for (let i=0; i<3; i++) drawStar(lc - 70 + i*70, y + 120, 30, i < G.starsGot ? SNAP.red : 'rgba(255,255,255,.6)', INK);
+  txt(`Score: ${G.team}${G.newBest ? '   (new best!)' : `   best ${SEASON_BEST}`}`, lc, y + 180, 28, INK, 'center', 0, 900);
   const rows = [`🌱 sown ${SEASON.sown}`, `🌾 rice ${SEASON.rice}`, `🛍 bags ${SEASON.bags}`, `🪙 sold ${SEASON.sold}${SEASON.lost ? ` (${SEASON.lost} walked out)` : ''}`];
-  txt(rows.join('     '), lc, y + 214, 14, 'rgba(255,240,210,.85)', 'center', 0, 800);
-  txt(`${G.cleared ? `${Math.floor(SEASON.left)} s left on the clock` : `out of time on stage ${SEASON.stage + 1}`}${G.nigiri ? `   ·   nigiri ${Math.round(G.nigiri.score)}%` : ''}`, lc, y + 240, 14, 'rgba(255,240,210,.7)', 'center', 0, 800);
+  txt(rows.join('     '), lc, y + 214, 16, INK, 'center', 0, 800);
+  txt(`${G.cleared ? `${Math.floor(SEASON.left)} s left on the clock` : `out of time on stage ${SEASON.stage + 1}`}${G.nigiri ? `   ·   nigiri ${Math.round(G.nigiri.score)}%` : ''}`, lc, y + 242, 16, INK2, 'center', 0, 800);
 }
 
 // ---- CPU helpers for the factory and the shop ----
@@ -1655,7 +1655,7 @@ function drawCookerScene(NG){
   // the guide marks: the rice line, and (once the rice is in) the knuckle line
   ctx.setLineDash([8, 6]); ctx.strokeStyle = 'rgba(95,194,74,.9)'; ctx.lineWidth = 3;
   if (NG.step === 0 && !NG.done) { const y = wy + wh*(1 - .42); ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + ww + 14, y); ctx.stroke(); }
-  if (NG.step === 1 && !NG.done) { const y = wy + wh*(1 - (rice + .16)); ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + ww + 14, y); ctx.stroke(); txt('👆 one knuckle', wx + ww + 70, y, 14, '#d6ffb8', 'center', 3, 900); }
+  if (NG.step === 1 && !NG.done) { const y = wy + wh*(1 - (rice + .16)); ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + ww + 14, y); ctx.stroke(); txt('👆 one knuckle', wx + ww + 70, y, 15, '#d6ffb8', 'center', 5, 900); }
   ctx.setLineDash([]);
   // the lid: hinged at the back, swinging shut; crooked if you missed
   // the lid: leaning on the side until step 3; then it hovers, tilting with the needle; then it drops (crooked if you missed)
@@ -1672,8 +1672,8 @@ function drawCookerScene(NG){
   ctx.fillStyle = lightCol; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx + 150, bot - 64, 13, 0, 7); ctx.fill(); ctx.stroke();
   if (cooking) for (let k=0; k<5; k++) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(cx - 60 + k*30 + Math.sin(NG.t*4 + k)*8, top - 30 - ((NG.t*60 + k*20) % 80), 10, 0, 7); ctx.fill(); }
   kawaiiFace(cx, bot - 66, .9, !done || cooking ? 0 : sc >= 70 && Math.abs(waterOff) <= .12 ? 1 : -1);
-  if (cooking) txt('cooking...', cx, top - 60, 26, '#fff3dc', 'center', 4, 900);
-  else if (done) txt(waterOff > .12 ? 'mushy!' : waterOff < -.12 ? 'crunchy!' : Math.abs(lidOff) > .12 ? 'steam everywhere!' : 'fluffy!', cx, top - 60, 30, Math.abs(waterOff) <= .12 && Math.abs(lidOff) <= .12 ? '#d6ffb8' : '#ffd2c8', 'center', 4, 900);
+  if (cooking) txt('cooking...', cx, top - 60, 26, INK, 'center', 0, 900);
+  else if (done) txt(waterOff > .12 ? 'mushy!' : waterOff < -.12 ? 'crunchy!' : Math.abs(lidOff) > .12 ? 'steam everywhere!' : 'fluffy!', cx, top - 60, 30, INK, 'center', 0, 900);
 }
 function drawMicroScene(NG){
   kitchenCounter();
@@ -1727,36 +1727,42 @@ function drawMicroScene(NG){
 }
 function drawNigiri(){
   const NG = G.nigiri; if (!NG) return;
-  base(); ctx.fillStyle = '#20160f'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
+  base(); snapBack(636);
   const M = MG(); M.scene(NG);
+  if (UPR && !NG.done) {   // a phone's red floor is one big button: tapping anywhere works
+    const p = ngPlayer(), cpu = p && p.input.type === 'bot', k = 1 + Math.max(0, Math.sin(G.t*6))*.05;
+    ctx.save(); ctx.translate(W/2, 900); ctx.scale(k, k); puffy(cpu ? 'Watch!' : 'Tap!', 0, 0, 170, cpu ? '#fff' : SNAP.yellow); ctx.restore();
+  }
   if (UPR) { nigiriTop(); if (G.texts.length) for (const tx of G.texts) { ctx.globalAlpha = 1 - tx.life; txt(tx.txt, tx.x, tx.y - tx.life*30, tx.size, tx.col, 'center', 4); } ctx.globalAlpha = 1; }
   if (NG.done) {
     const sc = Math.round(NG.score), wait = NG.kind && NG.kind !== 'nigiri' && NG.doneT < 1.3;
     if (!wait) {
-      txt(sc >= 99 ? M.perfect : `${sc}% ${M.unit}`, W/2, 120, 64, sc >= 99 ? '#ffe066' : '#fff3dc', 'center', 8, 900);
-      txt((sc < 99 && M.line && M.line(NG)) || M.lines[sc >= 99 ? 0 : sc >= 80 ? 1 : sc >= 50 ? 2 : 3], W/2, 172, 22, '#fff3dc', 'center', 4, 800);
+      puffy(sc >= 99 ? M.perfect : `${sc}% ${M.unit}`, W/2, 112, 68, SNAP.red);
+      txt((sc < 99 && M.line && M.line(NG)) || M.lines[sc >= 99 ? 0 : sc >= 80 ? 1 : sc >= 50 ? 2 : 3], W/2, 172, 24, INK, 'center', 0, 800);
     }
-    const tp = ngPlayer(); if (tp && !NG.final) txt(`P${tp.slot + 1} ${tp.col.n}`, W/2, 36, 22, tp.col.c, 'center', 5, 900);
+    const tp = ngPlayer(); if (tp && !NG.final) nameTag(`P${tp.slot + 1} ${tp.col.n}`, W/2, 38, tp.col.c);
     if (NG.final) {   // everyone's score, and what it earns
-      panel(W/2 - 300, 230, 600, 70 + NG.scores.length*44);
-      txt(MODE === 'shelf' ? 'The chefs' : 'The chefs (fruit for the purse; 100% earns a stat)', W/2, 262, 20, '#ffe7a0', 'center', 0, 900);
-      NG.scores.forEach((x, i) => txt(`P${x.p.slot + 1} ${x.p.col.n}: ${Math.round(x.score)}%${MODE === 'shelf' ? '' : `   +🍒 ${Math.round(x.score*15)}`}`, W/2, 304 + i*44, 22, x.p.col.c, 'center', 4, 900));
+      snapCard(W/2 - 300, 206, 600, 58 + NG.scores.length*44, '#fff');
+      txt(MODE === 'shelf' ? 'The chefs' : 'The chefs (fruit for the purse; 100% earns a stat)', W/2, 234, 20, INK, 'center', 0, 900);
+      NG.scores.forEach((x, i) => txt(`P${x.p.slot + 1} ${x.p.col.n}: ${Math.round(x.score)}%${MODE === 'shelf' ? '' : `   +🍒 ${Math.round(x.score*15)}`}`, W/2, 270 + i*44, 23, x.p.col.d, 'center', 0, 900));
     }
     return;
   }
   // the meter for this step
   const S = M.steps[NG.step], n = M.steps.length;
-  const tp = ngPlayer(); if (tp) txt(`${M.icon} ${M.name}   ·   P${tp.slot + 1} ${tp.col.n}'s turn${tp.input.type === 'bot' ? ' (CPU)' : ''}`, W/2, 32, 22, tp.col.c, 'center', 5, 900);
-  txt(`${NG.step + 1}/${n}  ${S.name}`, W/2, 80, 44, '#ffe7a0', 'center', 6, 900);
-  txt(`${S.tip}. Press A when the needle is in the green.`, W/2, 120, TOUCH ? 21 : 18, '#fff3dc', 'center', 4, 700);
+  const tp = ngPlayer(); if (tp) nameTag(`${M.icon} ${M.name}   ·   P${tp.slot + 1} ${tp.col.n}'s turn${tp.input.type === 'bot' ? ' (CPU)' : ''}`, W/2, 32, tp.col.c);
+  puffy(`${NG.step + 1}/${n}  ${S.name}`, W/2, 84, 46, SNAP.red);
+  txt(`${S.tip}. Press A when the needle is in the green.`, W/2, 126, TOUCH ? 21 : 18, INK, 'center', 0, 700);
   const mx = W/2 - 300, my = 170, mw = 600, mh = 34;
   ctx.fillStyle = '#fff6e4'; ctx.strokeStyle = INK; ctx.lineWidth = 4; rr(ctx, mx, my, mw, mh, 17); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#ffb0a8'; rr(ctx, mx + 4, my + 4, mw - 8, mh - 8, 13); ctx.fill();
   ctx.fillStyle = '#ffe27a'; rr(ctx, mx + mw*(.5 - S.zone), my + 4, mw*S.zone*2, mh - 8, 8); ctx.fill();
   ctx.fillStyle = '#7fcf86'; rr(ctx, mx + mw*(.5 - S.zone*.25), my + 4, mw*S.zone*.5, mh - 8, 6); ctx.fill();
   const nx = mx + mw*NG.pos; ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(nx, my - 6); ctx.lineTo(nx - 10, my - 20); ctx.lineTo(nx + 10, my - 20); ctx.closePath(); ctx.fill(); ctx.fillRect(nx - 2.5, my - 6, 5, mh + 12);
-  M.steps.forEach((s, i) => { const done = i < NG.step; txt(`${done ? (NG.res[i].pts >= 100 ? '★' : '✓') : '○'} ${s.name}`, W/2 + (i - (n - 1)/2)*(UPR ? Math.min(205, 630/n) : 250), UPR ? 245 : 656, 15, done ? '#ffe066' : 'rgba(255,243,220,.6)', 'center', 0, 900); });
+  M.steps.forEach((s, i) => { const done = i < NG.step; txt(`${done ? (NG.res[i].pts >= 100 ? '★' : '✓') : '○'} ${s.name}`, W/2 + (i - (n - 1)/2)*(UPR ? Math.min(205, 630/n) : 250), UPR ? 245 : 676, UPR ? 16 : 18, UPR ? (done ? SNAP.red : INK2) : done ? SNAP.yellow : '#fff', 'center', 0, 900); });
 }
+// whose turn it is: a little label in the player's colour
+function nameTag(s, x, y, col){ ctx.font = `900 21px ${FONT}`; const w = ctx.measureText(s).width + 40; snapBox(x - w/2, y - 19, w, 38, 19, col, 3); txt(s, x, y + 1, 21, INK, 'center', 0, 900); }
 
 
 // ---- the run map (Slay the Spire style): pick your path through fields, shops, mini games and events to the boss ----
@@ -1823,39 +1829,47 @@ function updateMap(dt){
   if (!G.players.some(p => p.input.type !== 'bot') && G.mapT > 1) { G.mapSel = Math.floor(Math.random()*mapNext().length); mapChoose(); }
 }
 function drawMap(){
-  if (UPR) mapPlace();
-  base(); ctx.fillStyle = '#20160f'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
-  ctx.fillStyle = '#f6e7c6'; ctx.strokeStyle = INK; ctx.lineWidth = 5; rr(ctx, 40, 120, W - 80, H - 170, 26); ctx.fill(); ctx.stroke();
-  if (!UPR) txt(RUN.node ? 'Where next?' : 'Choose your path', W/2, 50, 40, '#ffe7a0', 'center', 6, 900);
-  if (!UPR) txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   ${onTouch() ? 'tap where to go' : 'stick or d-pad to choose, A to go'}`, W/2, 92, 16, '#fff3dc', 'center', 4, 700);
-  const X = r => 110 + r*((W - 220)/(RUN_BOSS - 1)), Y = c => 190 + c*118;
+  base();
+  let pos, B;   // where a stop goes, and the board behind them all. Upright, the path climbs the phone: start at the bottom, the boss on top
+  if (UPR) {
+    const m = mapPlace(), y0 = m.top + 112, y1 = m.band - 22, gap = (y1 - y0 - 118)/(RUN_BOSS - 1);
+    snapBack(m.band); B = [W/2 - 316, y0, 632, y1 - y0]; pos = n => [W/2 + (n.col - 1.5)*150, y1 - 48 - n.row*gap];
+    puffy(RUN.node ? 'Where next?' : 'Choose your path', W/2, m.top + 40, 50, SNAP.red);
+    txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   tap where to go`, W/2, m.top + 84, 21, INK, 'center', 0, 700);
+  } else {
+    snapBack(612); B = [40, 112, W - 80, 480]; pos = n => [110 + n.row*((W - 220)/(RUN_BOSS - 1)), 175 + n.col*118];
+    puffy(RUN.node ? 'Where next?' : 'Choose your path', W/2, 46, 44, SNAP.red);
+    txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   ${onTouch() ? 'tap where to go' : onKeys() ? `arrow keys to choose, ${actName()} to go` : 'stick or d-pad to choose, A to go'}`, W/2, 88, onTouch() ? 20 : 17, INK, 'center', 0, 700);
+  }
+  snapCard(...B, '#fff', 24);
   const nx = mapNext(), sel = nx[G.mapSel], visited = new Set(RUN.path || []);
-  for (const [a, b] of RUN.map.edges) {   // the paths: dotted, gold where you've been
+  for (const [a, b] of RUN.map.edges) {   // the paths: dotted, red where you've been
     const A = mapNode(a), B = mapNode(b); if (!A || !B) continue;
     const walked = visited.has(a) && visited.has(b);
-    ctx.strokeStyle = walked ? '#e0a400' : 'rgba(58,43,36,.35)'; ctx.lineWidth = walked ? 6 : 3; ctx.setLineDash(walked ? [] : [6, 8]);
-    ctx.beginPath(); ctx.moveTo(X(A.row), Y(A.col)); ctx.lineTo(X(B.row), Y(B.col)); ctx.stroke();
+    ctx.strokeStyle = walked ? SNAP.red : 'rgba(58,43,36,.4)'; ctx.lineWidth = walked ? 7 : 3; ctx.setLineDash(walked ? [] : [6, 8]);
+    ctx.beginPath(); ctx.moveTo(...pos(A)); ctx.lineTo(...pos(B)); ctx.stroke();
   }
   ctx.setLineDash([]);
   for (const n of RUN.map.nodes) {
-    const T = NODE[n.type], x = X(n.row), y = Y(n.col), on = nx.includes(n), here = RUN.node === n, done = visited.has(n.key) && !here;
+    const T = NODE[n.type], [x, y] = pos(n), on = nx.includes(n), here = RUN.node === n, done = visited.has(n.key) && !here;
     const r = (n.type === 'boss' ? 38 : 26)*(n === sel ? 1.2 + Math.sin(G.t*6)*.05 : 1);
     if (TOUCH && on) zone(x - 46, y - 46, 92, 92, () => { if (n === mapNext()[G.mapSel]) mapChoose(); else { G.mapSel = nx.indexOf(n); tone(660, .05, 'triangle', .06); } });
-    if (n === sel) { ctx.fillStyle = 'rgba(255,216,74,.45)'; ctx.beginPath(); ctx.arc(x, y, r + 16, 0, 7); ctx.fill(); }
-    ctx.globalAlpha = on || here || done || n.type === 'boss' ? 1 : .55;
+    if (n === sel) { ctx.fillStyle = SNAP.yellow; ctx.beginPath(); ctx.arc(x, y, r + 16, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = on || here || done || n.type === 'boss' ? 1 : .75;
     ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.fill();
-    ctx.fillStyle = done ? '#ffd84a' : T.col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = done ? SNAP.yellow : T.col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     txt(n.mg ? MINI[n.mg].icon : T.icon, x, y + 1, n.type === 'boss' ? 34 : 24, '#fff', 'center', 0, 900);
-    if (on) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 9 + Math.sin(G.t*5)*2, 0, 7); ctx.stroke(); }
-    if (here) txt('you', x, y - r - 14, 13, '#3a2b24', 'center', 0, 900);
+    if (on) { ctx.strokeStyle = SNAP.red; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, r + 9 + Math.sin(G.t*5)*2, 0, 7); ctx.stroke(); }
+    if (here) { snapBox(x - 26, y - r - 28, 52, 24, 12, SNAP.red, 2.5); txt('you', x, y - r - 15, 15, '#fff', 'center', 0, 900); }
     ctx.globalAlpha = 1;
   }
   if (TOUCH) return mapTouch(sel);
-  if (sel) {   // what the chosen node is
-    const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg]; panel(W/2 - 260, H - 116, 520, 58);
-    txt(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, W/2, H - 98, 20, '#ffe7a0', 'center', 0, 900); txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, W/2, H - 74, 14, '#fff3dc', 'center', 0, 700);
+  if (sel) {   // what the chosen stop is
+    const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg];
+    puffy(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, W/2, 642, 28, '#fff');
+    txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, W/2, 670, 16, '#fff', 'center', 0, 700);
   }
-  txt('🌾 field   🛒 shop   🍣 🍚 ♨️ mini games   ❓ event   🐗 boss', W/2, H - 22, 15, 'rgba(255,243,220,.7)', 'center', 0, 800);
+  txt('🌾 field   🛒 shop   🍣 🍚 ♨️ mini games   ❓ event   🐗 boss', W/2, 699, 14, '#fff', 'center', 0, 800);
 }
 
 // ---- events: two deals (a good thing with a catch) or walk away. Each player decides for themselves ----
@@ -1890,12 +1904,11 @@ function applyEvent(p, c){
   saveHearts();
 }
 function drawEventFace(c, b, o){
-  ctx.fillStyle = o.sel || o.picked ? '#f3ecff' : 'rgba(250,246,255,.92)'; rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.fill();
-  ctx.strokeStyle = o.picked ? o.col : o.sel ? '#9a72d4' : 'rgba(58,43,36,.35)'; ctx.lineWidth = o.sel || o.picked ? 6 : 2; rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
+  cardPaper(b, '#fff', o.sel || o.picked);
   if (o.rows) {
     txt(c.icon, b.x + 34, b.y + b.h/2, 30, '#3a2b24', 'center', 0, 900);
-    txt(c.name, b.x + 66, b.y + b.h*.3, 17, '#3a2b24', 'left', 0, 900);
-    txt(c.good, b.x + 66, b.y + b.h*.58, 14, '#2f7a2a', 'left', 0, 900); if (c.bad) txt(c.bad, b.x + 66, b.y + b.h*.82, 13, '#c4473b', 'left', 0, 900);
+    txt(c.name, b.x + 66, b.y + b.h*(c.bad ? .24 : .34), UPR ? 24 : 17, '#3a2b24', 'left', 0, 900);
+    txt(c.good, b.x + 66, b.y + b.h*(c.bad ? .53 : .68), UPR ? 19 : 14, '#2f7a2a', 'left', 0, 900); if (c.bad) txt(c.bad, b.x + 66, b.y + b.h*.79, UPR ? 19 : 13, '#c4473b', 'left', 0, 900);
   } else {
     txt(c.icon, b.x + b.w/2, b.y + 62, 54, '#3a2b24', 'center', 0, 900);
     wrapTxt(c.name, b.x + b.w/2, b.y + 122, b.w - 20, 21, '#3a2b24');
@@ -2007,20 +2020,23 @@ function pickLayout(){
       const cw = Math.min(250, (w0 - (m - 1)*14)/m); return {x:x0 + (w0 - m*cw - (m - 1)*14)/2 + j*(cw + 14), y:top + 104, w:cw, h:290};
     }};
 }
-function statRow(s, x, y, size = 15, gap = 52, center = false){
-  const x0 = center ? x - gap*STATS.length/2 + gap/2 : x;
+function statRow(s, x, y, size = 15, gap = 52, light = false){
+  const x0 = x;
   STATS.forEach((st, i) => {
     const v = s ? s[st.k] || 0 : 0, cx = x0 + i*gap;
     txt(st.icon, cx - size*.55, y, size, '#fff', 'center', 0, 700);
     const vv = Math.round(v*10)/10;
-    txt(vv > 0 ? '+' + vv : String(vv), cx + size*.45, y, size, v > 0 ? st.col : v < 0 ? '#ff8a7a' : 'rgba(255,255,255,.45)', 'left', 0, 900);
+    txt(vv > 0 ? '+' + vv : String(vv), cx + size*.45, y, size, light ? (v > 0 ? '#1f7a1a' : v < 0 ? '#c4473b' : 'rgba(58,43,36,.5)') : v > 0 ? st.col : v < 0 ? '#ff8a7a' : 'rgba(255,255,255,.45)', 'left', 0, 900);
   });
+}
+// a card to pick: white paper with a dark outline, and a red ring when it's the one
+function cardPaper(b, fill, on){
+  if (on) { ctx.fillStyle = SNAP.ink; rr(ctx, b.x - 8, b.y - 8, b.w + 16, b.h + 16, 25); ctx.fill(); ctx.fillStyle = SNAP.red; rr(ctx, b.x - 5.5, b.y - 5.5, b.w + 11, b.h + 11, 23); ctx.fill(); }
+  snapBox(b.x, b.y, b.w, b.h, 18, fill, on ? 3 : 4);
 }
 function drawCardFace(c, b, o){
   const {gold, sel, picked, rows, col, colD, showA} = o, main = Object.keys(c.add)[0];
-      ctx.fillStyle = gold ? (sel || picked ? '#fff4c8' : '#f6e6b0') : sel || picked ? '#fff6dc' : 'rgba(255,250,240,.9)'; rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.fill();
-      ctx.strokeStyle = picked ? col : sel ? (gold ? '#e0a400' : col) : gold ? 'rgba(176,125,16,.6)' : 'rgba(58,43,36,.35)'; ctx.lineWidth = sel || picked ? 6 : 2;
-      rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
+      cardPaper(b, gold ? '#fff0a8' : '#fff', sel || picked);
       if (c.rar && c.rar !== 'common') {   // rare / legendary: a coloured glow, a ribbon and a shimmer
         const RY = RARITY[c.rar];
         ctx.save(); ctx.shadowColor = RY.col; ctx.shadowBlur = 18 + Math.sin(G.t*5)*6; ctx.strokeStyle = RY.col; ctx.lineWidth = 4; rr(ctx, b.x + 3, b.y + 3, b.w - 6, b.h - 6, 15); ctx.stroke(); ctx.restore();
@@ -2031,8 +2047,10 @@ function drawCardFace(c, b, o){
       const adds = Object.entries(c.add);
       if (rows) {   // a row: icon on the left, name and changes on the right
         txt(STAT[main].icon, b.x + 38, b.y + b.h/2, 34, '#3a2b24', 'center', 0, 900);
-        txt(c.name, b.x + 74, b.y + 30, 20, '#3a2b24', 'left', 0, 900);
-        adds.forEach(([k, v], q) => txt(`${STAT[k].icon}${v > 0 ? '+' : ''}${v}`, b.x + 74 + q*64, b.y + 64, 16, v > 0 ? '#2f7a2a' : '#c4473b', 'left', 0, 900));
+        txt(c.name, b.x + 74, b.y + 32, UPR ? 25 : 20, '#3a2b24', 'left', 0, 900);
+        if (adds.length > 2) txt(`Every stat +${adds[0][1]}`, b.x + 74, b.y + (UPR ? 70 : 64), UPR ? 21 : 16, '#2f7a2a', 'left', 0, 900);
+        else { const step = Math.min(UPR ? 84 : 64, (b.w - 78)/adds.length);
+        adds.forEach(([k, v], q) => txt(`${STAT[k].icon}${v > 0 ? '+' : ''}${v}`, b.x + 74 + q*step, b.y + (UPR ? 70 : 64), UPR ? 21 : 16, v > 0 ? '#2f7a2a' : '#c4473b', 'left', 0, 900)); }
       } else {
         txt(adds.length > 2 ? '🌟' : STAT[main].icon, b.x + b.w/2, b.y + 62, 54, '#3a2b24', 'center', 0, 900);
         txt(c.name, b.x + b.w/2, b.y + 128, b.w < 200 ? 20 : 24, '#3a2b24', 'center', 0, 900);
@@ -2047,33 +2065,31 @@ function drawCardFace(c, b, o){
 function drawPick(){
   const P = G.pick; if (!P) return;
   if (P.kind === 'shop') return drawShop();
-  base(); ctx.fillStyle = 'rgba(18,12,26,.78)'; if (TOUCH) ctx.fillRect(-2000, -2000, 6000, 6000); else ctx.fillRect(0, 0, W, H);
-  if (P.kind === 'event') { ctx.fillStyle = '#1c1426'; ctx.fillRect(-1000, -1000, W + 2000, H + 2000); }
-  txt(P.kind === 'event' ? '❓ A stranger by the paddy' : P.big ? '✨ Golden pick! ✨' : `Field ${RUN.n} cleared!`, W/2, 62, UPR && P.kind === 'event' ? 38 : P.big ? 48 : 44, P.big ? '#ffd84a' : '#ffe7a0', 'center', 8, 900);
-  txt(P.kind === 'event' ? (UPR ? 'Two deals, each with a catch. Or walk away.' : 'Two deals, each with a catch. Or walk away. Everyone decides for themselves.') : P.big ? 'Every 3rd field: a big upgrade. Some come with a catch.' : UPR ? 'Pick an upgrade. It lasts the whole run.' : 'Everyone picks an upgrade. It lasts the whole run, and they stack.', W/2, 104, UPR ? 21 : 17, '#fff3dc', 'center', 4, 700);
+  base(); snapBack();
+  puffy(P.kind === 'event' ? '❓ A stranger by the paddy' : P.big ? '✨ Golden pick! ✨' : `Field ${RUN.n} cleared!`, W/2, 58, UPR && P.kind === 'event' ? 42 : 52, SNAP.red);
+  txt(P.kind === 'event' ? (UPR ? 'Two deals, each with a catch. Or walk away.' : 'Two deals, each with a catch. Or walk away. Everyone decides for themselves.') : P.big ? 'Every 3rd field: a big upgrade. Some come with a catch.' : UPR ? 'Pick an upgrade. It lasts the whole run.' : 'Everyone picks an upgrade. It lasts the whole run, and they stack.', W/2, 106, UPR ? 21 : 18, INK, 'center', 0, 700);
   drawRunTrack(W/2, 146);
   const L = pickLayout();
   P.lanes.forEach((l, i) => {
     const r = L.lane(i), p = l.p, s = RUN.stats[p.slot];
-    ctx.fillStyle = 'rgba(255,250,240,.07)'; rr(ctx, r.x, r.y, r.w, r.h, 20); ctx.fill();
-    ctx.fillStyle = p.col.c; rr(ctx, r.x, r.y, r.w, 8, [20, 20, 0, 0]); ctx.fill();
+    snapCard(r.x, r.y, r.w, r.h, p.col.c, 20);
     ctx.save(); ctx.translate(r.x + 36, r.y + 58); ctx.scale(.8, .8); drawRiceBody(p.col, 0, 0, false, l.locked >= 0, p.hat); ctx.restore();
-    txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 34, 20, '#fff', 'left', 0, 900);
+    txt(`P${p.slot + 1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, r.x + 66, r.y + 30, 21, INK, 'left', 0, 900);
     const slim = UPR && r.h < 100;   // upright: a CPU friend's strip
-    if (!slim) statRow(s, r.x + 80, r.y + 64, L.rows || L.n > 1 ? 13 : 15, L.rows ? Math.min(46, (r.w - 80)/6) : 48);
+    if (!slim) { const g = L.rows ? Math.min(UPR ? 78 : 46, (r.w - 80)/6) : 48; ctx.fillStyle = 'rgba(255,255,255,.75)'; rr(ctx, r.x + (UPR ? 52 : 60), r.y + 48, g*STATS.length + (UPR ? 14 : 8), UPR ? 32 : 26, 13); ctx.fill(); statRow(s, r.x + 80, r.y + (UPR ? 65 : 62), UPR ? 20 : L.rows || L.n > 1 ? 13 : 15, g, true); }
     l.cards.forEach((c, j) => {
       const b = L.card(i, j), sel = j === l.sel, picked = l.locked === j; if (b.w <= 0) return; if (TOUCH && p.input.type === 'touch') zone(b.x, b.y, b.w, b.h, () => { l.sel = j; pickChoose(l, j); });
       const  dim = l.locked >= 0 && !picked;
       const lift = picked ? -6 - Math.max(0, .3 - l.lockT)*30 : sel && l.locked < 0 ? -8 - Math.sin(G.t*6)*3 : 0;
-      ctx.save(); ctx.globalAlpha = dim ? .35 : 1; ctx.translate(0, lift);
+      ctx.save(); ctx.globalAlpha = dim ? .4 : 1; ctx.translate(0, lift);
       (P.kind === 'event' ? drawEventFace : drawCardFace)(c, b, {gold:P.big, sel, picked, rows:L.rows, col:p.col.c, colD:p.col.d, showA:sel && l.locked < 0 && p.input.type !== 'bot' && p.input.type !== 'touch'});
       ctx.restore();
     });
-    if (l.locked >= 0) txt('Ready!', slim ? r.x + r.w - 80 : r.x + r.w/2, slim ? r.y + 44 : r.y + r.h - 22, 18, p.col.c, 'center', 4, 900);
-    else if (p.input.type !== 'bot') txt(p.input.type === 'key' ? (p.input.set === 'A' ? 'A / D, then Space' : '← →, then Enter') : p.input.type === 'touch' ? 'Tap a card' : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, TOUCH ? 19 : 14, 'rgba(255,240,210,.8)', 'center', 0, 700);
-    else txt('thinking...', slim ? r.x + r.w - 80 : r.x + r.w/2, slim ? r.y + 44 : r.y + r.h - 22, 14, 'rgba(255,240,210,.6)', 'center', 0, 700);
+    if (l.locked >= 0) txt('Ready!', slim ? r.x + r.w - 80 : r.x + r.w/2, slim ? r.y + 44 : r.y + r.h - 22, 20, INK, 'center', 0, 900);
+    else if (p.input.type !== 'bot') txt(p.input.type === 'key' ? (p.input.set === 'A' ? 'A / D, then Space' : '← →, then Enter') : p.input.type === 'touch' ? 'Tap a card' : 'Stick or d-pad, then A', r.x + r.w/2, r.y + r.h - 22, TOUCH ? 19 : 14, INK, 'center', 0, 700);
+    else txt('thinking...', slim ? r.x + r.w - 80 : r.x + r.w/2, slim ? r.y + 44 : r.y + r.h - 22, 14, INK2, 'center', 0, 700);
   });
-  if (P.doneT >= 0) txt(`Field ${RUN.n + 1}${(RUN.n + 1) % RUN_BOSS === 0 ? ': THE BOSS!' : ''}`, W/2, H - 24, 24, '#ffe7a0', 'center', 6, 900);
+  if (P.doneT >= 0) txt(`Field ${RUN.n + 1}${(RUN.n + 1) % RUN_BOSS === 0 ? ': THE BOSS!' : ''}`, W/2, H - 24, 26, SNAP.red, 'center', 0, 900);
 }
 // the run so far: ten dots, the boss at the end
 // ---- hearts (Roguelite): 3 to start, a pest touch costs half (a big one a whole), soul hearts on top ----
@@ -2233,15 +2249,15 @@ function drawRunTrack(cx, cy, small = false){
   const loop = RUN.loop || 0, gap = small ? 22 : 32, x0 = cx - gap*(RUN_BOSS - 1)/2, path = (RUN.path || []).map(mapNode).filter(Boolean);
   ctx.lineWidth = small ? 3 : 4; ctx.lineCap = 'round';
   const reached = RUN.node ? RUN.node.row : -1;
-  for (let r=0; r<RUN_BOSS - 1; r++) { ctx.strokeStyle = r < reached ? '#ffd84a' : 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x0 + r*gap, cy); ctx.lineTo(x0 + (r + 1)*gap, cy); ctx.stroke(); }
+  for (let r=0; r<RUN_BOSS - 1; r++) { ctx.strokeStyle = r < reached ? (small ? '#ffd84a' : SNAP.red) : small ? 'rgba(255,255,255,.35)' : 'rgba(58,43,36,.35)'; ctx.beginPath(); ctx.moveTo(x0 + r*gap, cy); ctx.lineTo(x0 + (r + 1)*gap, cy); ctx.stroke(); }
   for (let r=0; r<RUN_BOSS; r++) {
     const n = path.find(q => q.row === r), x = x0 + r*gap, now = n && n === RUN.node, boss = r === RUN_BOSS - 1, T = n ? NODE[n.type] : boss ? NODE.boss : null;
     const rad = (boss ? 11 : 8)*(small ? .75 : 1)*(now ? 1.2 + Math.sin(G.t*6)*.08 : 1);
     ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, cy, rad + 2.5, 0, 7); ctx.fill();
-    ctx.fillStyle = now ? '#fff' : n ? T.col : boss ? '#ff9a8a' : '#5a4636'; ctx.beginPath(); ctx.arc(x, cy, rad, 0, 7); ctx.fill();
+    ctx.fillStyle = now ? '#fff' : n ? T.col : boss ? '#ff9a8a' : small ? '#5a4636' : '#fff8e6'; ctx.beginPath(); ctx.arc(x, cy, rad, 0, 7); ctx.fill();
     if (T) txt(n && n.mg ? MINI[n.mg].icon : T.icon, x, cy + 1, small ? 9 : 12, '#fff', 'center', 0, 900);
   }
-  if (loop) txt(`loop ${loop + 1}`, x0 + gap*RUN_BOSS - (small ? 6 : 0), cy, small ? 11 : 13, '#ffd2c8', 'left', 3, 900);
+  if (loop) txt(`loop ${loop + 1}`, x0 + gap*RUN_BOSS - (small ? 6 : 0), cy, small ? 11 : 13, small ? '#ffd2c8' : INK, 'left', small ? 3 : 0, 900);
 }
 function wrapTxt(s, x, y, maxW, size, col){
   ctx.font = `700 ${size}px ${FONT}`; const words = s.split(' '); let line = '', yy = y;
@@ -5438,14 +5454,22 @@ const SNAP = {yellow:'#ffd21f', red:'#ff2e4c', blue:'#1b4dff', ink:'#3a2b24', cr
 if (document.fonts) document.fonts.load(`700 40px 'DynaPuff'`).catch(() => {});   // a canvas doesn't load a font by itself
 // the four friends in the first outfits they wear on the cover (friends.js there), in the order of COLORS
 const DRESSED = ['s', 'm', 't', 'u'].map(k => { const i = new Image(); i.src = `friends/${k}.webp`; return i; });
-function puff(s, x, y, size, col, align = 'center'){ ctx.font = `700 ${size}px ${PUFF}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(s, x, y); }
+function puffy(s, x, y, size, col, align = 'center'){ ctx.font = `700 ${size}px ${PUFF}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(s, x, y); }
 // yellow page, dark strip along the top, red band from y = band down (none if there's no band). top / bot: the edges of the window
 function snapPage(top, bot, strip, size, band){
   ctx.fillStyle = SNAP.yellow; ctx.fillRect(-2000, top - 4, W + 4000, bot - top + 8);
   ctx.fillStyle = SNAP.ink; ctx.fillRect(-2000, top - 4, W + 4000, strip + 4);
-  puff('Bed of Rice presents', W/2, top + strip - size*.95, size, SNAP.yellow);
+  puffy('Bed of Rice presents', W/2, top + strip - size*.95, size, SNAP.yellow);
   if (band) { ctx.fillStyle = SNAP.red; ctx.fillRect(-2000, band, W + 4000, bot - band + 8); ctx.fillStyle = SNAP.ink; ctx.fillRect(-2000, band, W + 4000, 6); }
 }
+const INK2 = 'rgba(58,43,36,.72)';   // smaller print on yellow or white
+// every screen that isn't a field: a flat yellow page, with a red floor from y = floor down if there is one
+function snapBack(floor){
+  ctx.fillStyle = SNAP.yellow; ctx.fillRect(-3000, -3000, 8000, 8000);
+  if (floor) { ctx.fillStyle = SNAP.red; ctx.fillRect(-3000, floor, 8000, 5000); ctx.fillStyle = SNAP.ink; ctx.fillRect(-3000, floor, 8000, 6); }
+}
+// a card with a hard shadow, like the Play button
+function snapCard(x, y, w, h, fill = SNAP.yellow, r = 22){ ctx.fillStyle = SNAP.ink; rr(ctx, x - 2, y + 6, w + 4, h + 5, r + 2); ctx.fill(); snapBox(x, y, w, h, r, fill, 5); }
 const winTop = () => -OY0/SC, winBot = () => H + OY0/SC;
 function drawDressed(i, x, y, h, t){   // standing on (x, y), h tall, hopping in turn
   const im = DRESSED[i], hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*h*.1, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.08;
@@ -5456,33 +5480,34 @@ function drawDressed(i, x, y, h, t){   // standing on (x, y), h tall, hopping in
 }
 function snapBox(x, y, w, h, r, fill, lw = 4){ ctx.fillStyle = fill; rr(ctx, x, y, w, h, r); ctx.fill(); ctx.strokeStyle = SNAP.ink; ctx.lineWidth = lw; ctx.stroke(); }
 // Play, as on the cover: white, thick outline, hard shadow
-function snapBtn(cx, cy, label){
+function snapBtn(cx, cy, label, t = 9){
   const cap = onTouch() ? '' : actName(), kw = cap === 'A' ? 42 : cap ? 88 : 0;
-  ctx.font = `700 32px ${PUFF}`; const bw = Math.max(320, ctx.measureText(label).width + 108 + kw), bh = 64, pop = 1 + Math.sin(G.t*4)*.015;
+  ctx.font = `700 32px ${PUFF}`; const bw = Math.max(320, ctx.measureText(label).width + 108 + kw), bh = 64;
+  const pop = t < .2 ? .7 + t/.2*.38 : t < .35 ? 1.08 - (t - .2)/.15*.08 : 1 + Math.sin(G.t*4)*.015;   // pop in, then breathe
   ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop);
   ctx.fillStyle = SNAP.ink; rr(ctx, -bw/2 - 2, -bh/2 + 7, bw + 4, bh + 2, 16); ctx.fill();
   snapBox(-bw/2, -bh/2, bw, bh, 14, '#fff');
   const ax = -bw/2 + 19 + kw/2;   // the green A, like the controller, or the key
   if (cap) { ctx.fillStyle = cap === 'A' ? '#3fae3a' : SNAP.yellow; rr(ctx, ax - kw/2, -21, kw, 42, cap === 'A' ? 21 : 10); ctx.fill(); txt(cap, ax, 1, cap === 'A' ? 24 : 20, cap === 'A' ? '#fff' : SNAP.ink, 'center', 0, 900); }
-  puff(label, (kw - 20)/2, 2, 32, SNAP.ink); txt('▶', bw/2 - 34, 1, 22, SNAP.red, 'center', 0, 900);
+  puffy(label, (kw - 20)/2, 2, 32, SNAP.ink); txt('▶', bw/2 - 34, 1, 22, SNAP.red, 'center', 0, 900);
   ctx.restore();
   return {x: cx - bw/2, y: cy - bh/2, w: bw, h: bh};
 }
 function drawMenu(){
   base(); snapPage(winTop(), winBot(), 44, 20);
-  puff('Paddy Panic', 80, 108, 64, SNAP.red, 'left');
+  puffy('Paddy Panic', 80, 108, 64, SNAP.red, 'left');
   // the mode list
   MODES.forEach((m, i) => {
     const I = MODE_INFO[m], y = 160 + i*72, on = m === MODE;
     snapBox(80, y, 360, 60, 14, on ? SNAP.red : '#fff');
     txt(I.icon, 118, y + 31, 28, '#fff', 'center', 0, 900);
-    puff(I.name, 152, y + 32, 25, on ? '#fff' : SNAP.ink, 'left');
+    puffy(I.name, 152, y + 32, 25, on ? '#fff' : SNAP.ink, 'left');
   });
   // what the chosen mode is, and its option
   const I = MODE_INFO[MODE];
   snapBox(480, 160, 720, 420, 18, SNAP.blue, 5);
   txt(I.icon, 540, 222, 50, '#fff', 'center', 0, 900);
-  puff(I.name, 590, 224, 48, SNAP.yellow, 'left');
+  puffy(I.name, 590, 224, 48, SNAP.yellow, 'left');
   I.desc.forEach((l, k) => txt(l, 520, 290 + k*32, 22, '#fff', 'left', 0, 700));
   const opt = menuOption(), fixed = MODE === 'run';
   snapBox(520, 380, 640, 64, 14, SNAP.yellow);
@@ -5506,7 +5531,7 @@ function drawTitle(){
   snapPage(winTop(), winBot(), 44, 20, first ? 500 : 548);
   // the wordmark
   ctx.save(); ctx.translate(W/2, first ? 150 : 158); const s = .7 + .3*(1 - (1 - k)**3); ctx.scale(s, s); ctx.rotate(Math.sin(t*2.2)*.012); ctx.globalAlpha = k;
-  puff('Paddy Panic', 0, 0, first ? 176 : 166, SNAP.red);
+  puffy('Paddy Panic', 0, 0, first ? 176 : 166, SNAP.red);
   ctx.restore();
   if (first) return drawFirstTitle(t);
   // four player slots
@@ -5519,11 +5544,11 @@ function drawTitle(){
       const jt = G.t - (p.joinT ?? -9), drop = jt < .3 ? -((1 - jt/.3)**2)*170 : -Math.abs(Math.sin((jt - .3)*9))*26*Math.exp(-(jt - .3)*4);
       const idle = Math.abs(Math.sin(t*3 + sl))*4;
       ctx.save(); ctx.translate(x + sw/2, y0 + 138 + drop - idle); ctx.scale(1.9, 1.9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
-      puff(`P${sl + 1} ${p.col.n}`, x + sw/2, y0 + 173, 27, SNAP.ink);
+      puffy(`P${sl + 1} ${p.col.n}`, x + sw/2, y0 + 173, 27, SNAP.ink);
       txt(deviceLabel(p) + (p.helper ? ' · helper' : ''), x + sw/2, y0 + 202, 15, SNAP.ink, 'center', 0, 700);
     } else {
       ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.55)'; rr(ctx, x, y0, sw, sh, 18); ctx.fill(); ctx.setLineDash([12, 10]); ctx.strokeStyle = SNAP.ink; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
-      puff(`P${sl + 1}`, x + sw/2, y0 + 88, 60, SNAP.red);
+      puffy(`P${sl + 1}`, x + sw/2, y0 + 88, 60, SNAP.red);
       ctx.globalAlpha = .75 + .25*Math.sin(t*3 + sl); txt(onKeys() ? freeKeys.shift() || 'Add a controller' : 'Press A', x + sw/2, y0 + 150, 24, SNAP.ink, 'center', 0, 900); ctx.globalAlpha = 1;
     }
   }
@@ -5632,7 +5657,7 @@ function drawLobby(){
 }
 function drawEnd(){
   const k = clamp((G.endT - END0())/.6, 0, 1);
-  base(); ctx.fillStyle = `rgba(20,14,30,${.35*k})`; if (TOUCH) ctx.fillRect(-2000, -2000, 6000, 6000); else ctx.fillRect(0, ADV ? 0 : SKY_H, W, ADV ? H : H-SKY_H);
+  base(); ctx.fillStyle = `rgba(58,43,36,${.45*k})`; ctx.fillRect(-2000, -2000, 6000, 6000);
   const zk = winZoom();
   if (zk > .5 && G.zoomOn) {
     const w = G.zoomOn;
@@ -5643,48 +5668,51 @@ function drawEnd(){
   if (F.plant && G.endT < END0() + .6) { txt('...and by autumn', W/2, SKY_H + 60, 40, '#ffe7a0', 'center', 8, 900); return; }
   if (G.endT < END0() + .6) return;
   const ranked = [...G.players].sort((a, b) => b.score - a.score), aw = G.awards;
-  const leftH = ADV ? 350 : COOP ? 350 : 100 + ranked.length*70 + (UPR && isFirst() ? 80 : 0), rightH = aw.length ? 100 + aw.length*72 : 0;
+  const leftH = ADV ? 350 : COOP ? 350 : 100 + ranked.length*70 + (isFirst() ? 80 : 0), rightH = aw.length ? 100 + aw.length*72 : 0;
   // + room for the big Continue button. On an upright phone the awards go under the result instead of beside it
-  const x = UPR ? W/2 - 290 : 130, w = UPR ? 580 : 1020, y = TOUCH && !UPR ? 60 : 124, h = (UPR ? leftH + rightH - (aw.length ? 20 : 0) : Math.max(leftH, rightH)) + 52 + 70 + (TOUCH ? 54 : 0);
-  const LX = UPR ? x + 20 : x + 24, LW = 540, lc = LX + LW/2, RX = UPR ? LX : x + 594, RW = UPR ? 540 : 402, AY = UPR ? y + leftH - 20 : y;
+  const slim = UPR || !aw.length, x = slim ? W/2 - 290 : 130, w = slim ? 580 : 1020, y = TOUCH && !UPR ? 60 : 124, h = (UPR ? leftH + rightH - (aw.length ? 20 : 0) : Math.max(leftH, rightH)) + 52 + 70 + (TOUCH ? 54 : 0);
+  const LX = slim ? x + 20 : x + 24, LW = 540, lc = LX + LW/2, RX = UPR ? LX : x + 594, RW = UPR ? 540 : 402, AY = UPR ? y + leftH - 20 : y;
   if (UPR) endPlace(y, h);
-  panel(x, y, w, h);
-  txt(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : G.fainted ? 'Everyone fainted!' : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : MODE === 'shelf' ? (G.cleared ? 'Season complete!' : 'Out of time!') : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 34 : 44, '#ffe7a0', 'center', 0, 900);
+  // the friends who played, in their outfits: standing on the card (upright) or beside it
+  if (UPR) G.players.forEach((p, i) => drawDressed(p.slot, W/2 + (i - (G.players.length - 1)/2)*132, y + 10, 150, G.t));
+  else if (slim) G.players.forEach((p, i) => { const far = i > 1, left = i % 2; drawDressed(p.slot, W/2 + (left ? -1 : 1)*(far ? 540 : 410), y + h - 10, far ? 190 : 270, G.t); });
+  snapCard(x, y, w, h);
+  puffy(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : G.fainted ? 'Everyone fainted!' : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : MODE === 'shelf' ? (G.cleared ? 'Season complete!' : 'Out of time!') : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 38 : 50, SNAP.red);
   if (MODE === 'shelf' && SEASON) drawSeasonResult(LX, LW, y);
   else if (COOP) drawCoopResult(LX, LW, y);
   else {
     const top = ranked[0].score, max = Math.max(1, top);
     ranked.forEach((p, i) => {
       const ry = y + 100 + i*70;
-      ctx.fillStyle = 'rgba(255,250,240,.1)'; rr(ctx, LX, ry, LW, 60, 14); ctx.fill();
-      ctx.fillStyle = p.col.c; rr(ctx, LX, ry, LW*clamp((G.endT-.6)/1, 0, 1)*p.score/max, 60, 14); ctx.globalAlpha = .45; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff'; rr(ctx, LX, ry, LW, 60, 14); ctx.fill();
+      ctx.fillStyle = p.col.c; rr(ctx, LX, ry, LW*clamp((G.endT-.6)/1, 0, 1)*p.score/max, 60, 14); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; rr(ctx, LX, ry, LW, 60, 14); ctx.stroke();
       ctx.save(); ctx.translate(LX+40, ry+50); drawRiceBody(p.col, 0, 0, false, p.score === top, p.hat); ctx.restore();
       if (p.score === top && p.hat !== 'crown') txt('👑', LX+62, ry+12, 18, '#fff', 'center');
-      txt(`P${p.slot+1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, LX+76, ry+30, 22, '#fff', 'left', 0, 800);
-      txt(String(Math.round(p.score)), LX+LW-20, ry+30, 34, '#fff', 'right', 0, 900);
+      txt(`P${p.slot+1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, LX+76, ry+31, 23, INK, 'left', 0, 900);
+      txt(String(Math.round(p.score)), LX+LW-20, ry+31, 34, INK, 'right', 0, 900);
     });
   }
   if (isFirst()) {
-    txt(`${G.clock.toFixed(1)} s`, lc, y + 200, 40, '#fff', 'center', 0, 900);
-    txt(G.newBest ? 'Your best time!' : `Best ${FIRST_BEST.toFixed(1)} s`, lc, y + 234, 16, '#d6ffb8', 'center', 0, 800);
+    txt(`${G.clock.toFixed(1)} s`, lc, y + 200, 44, INK, 'center', 0, 900);
+    txt(G.newBest ? 'Your best time!' : `Best ${FIRST_BEST.toFixed(1)} s`, lc, y + 234, 18, SNAP.blue, 'center', 0, 900);
   }
   // awards, one by one
-  if (aw.length) txt('Awards', RX + RW/2, AY+50, 30, '#ffe7a0', 'center', 0, 900);
+  if (aw.length) puffy('Awards', RX + RW/2, AY+52, 34, SNAP.red);
   aw.forEach((a, i) => {
     const t = G.endT - awardAt(i); if (t < 0) return;
     const cy = AY + 100 + i*72, sc = t < .15 ? .6 + t/.15*.5 : Math.max(1, 1.1 - (t - .15)*.6);
     ctx.save(); ctx.translate(RX + RW/2, cy + 30); ctx.scale(sc, sc); ctx.translate(-(RX + RW/2), -(cy + 30));
-    ctx.fillStyle = 'rgba(255,250,240,.12)'; rr(ctx, RX, cy, RW, 60, 14); ctx.fill();
-    ctx.fillStyle = a.p.col.c; rr(ctx, RX, cy, 10, 60, [14,0,0,14]); ctx.fill();
+    snapBox(RX, cy, RW, 60, 14, '#fff', 4);
+    ctx.fillStyle = a.p.col.c; rr(ctx, RX + 2, cy + 2, 12, 56, [12,0,0,12]); ctx.fill();
     ctx.save(); ctx.translate(RX + 44, cy + 53); ctx.scale(.8, .8); drawRiceBody(a.p.col, 0, 0, a.title === 'Bonk Magnet', a.title !== 'Bonk Magnet', a.p.hat); ctx.restore();
-    txt(a.title, RX + 78, cy + 22, 21, '#ffe7a0', 'left', 0, 900);
-    txt(`P${a.p.slot+1} ${a.p.col.n}: ${a.desc}`, RX + 78, cy + 44, 14, '#fff3dc', 'left', 0, 700);
+    txt(a.title, RX + 78, cy + 22, 21, INK, 'left', 0, 900);
+    txt(`P${a.p.slot+1} ${a.p.col.n}: ${a.desc}`, RX + 78, cy + 44, 15, INK2, 'left', 0, 700);
     ctx.restore();
   });
   // the big Continue button (A, Start, Space/Enter or a click)
   drawEndBtn(W/2, y + h - 78 - (TOUCH ? 54 : 0));
   const best = isFirst() ? 'Next up: pests to bonk and fruit to grab' : ADV && !isEndless() ? (G.newBest ? `New best: ${G.coopBest}` : '') : isEndless() || MODE === 'shelf' ? '' : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
-  if (TOUCH) endZones(best, y + h); else txt(`${best ? best + '      ' : ''}${onKeys() ? 'Q: all the games' : 'View: all the games'}`, W/2, y + h - 18, 14, 'rgba(255,240,210,.7)', 'center', 0, 700);
+  if (TOUCH) endZones(best, y + h); else txt(`${best ? best + '      ' : ''}${onKeys() ? 'Q: all the games' : 'View: all the games'}`, W/2, y + h - 18, 15, INK, 'center', 0, 700);
   if (COOP) drawHatCard(y + h + 14);
 }
 const endReady = () => G.state === 'end' && G.endT > END0() + 1.2;
@@ -5696,24 +5724,7 @@ function endLabel(){
 function drawEndBtn(cx, cy){
   const t = G.endT - (END0() + 1.2); if (t < 0) { G.endBtn = null; return; }
   const label = endLabel();
-  G.endBtn = bigBtn(cx, cy, label, t);
-}
-// the big yellow button, with the key or controller button that presses it; returns where to click
-function bigBtn(cx, cy, label, t = 9){
-  const cap = onTouch() ? '' : actName(), kw = cap === 'A' ? 42 : cap ? 88 : 0;
-  ctx.font = `900 30px ${FONT}`; const bw = Math.max(320, ctx.measureText(label).width + 108 + kw), bh = 62;
-  const pop = t < .2 ? .7 + t/.2*.38 : t < .35 ? 1.08 - (t - .2)/.15*.08 : 1 + Math.sin(t*4)*.025;   // pop in, then breathe
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(ctx, -bw/2, -bh/2 + 5, bw, bh, bh/2); ctx.fill();
-  ctx.fillStyle = '#ffd84a'; rr(ctx, -bw/2, -bh/2, bw, bh, bh/2); ctx.fill();
-  ctx.strokeStyle = '#fff3c0'; ctx.lineWidth = 3; rr(ctx, -bw/2 + 3, -bh/2 + 3, bw - 6, bh - 6, bh/2 - 3); ctx.stroke();
-  const ax = -bw/2 + 19 + kw/2;   // the green A, like the controller, or the key
-  if (cap) { ctx.fillStyle = cap === 'A' ? '#3fae3a' : '#fffaf0'; rr(ctx, ax - kw/2, -21, kw, 42, cap === 'A' ? 21 : 14); ctx.fill(); }
-  if (cap) txt(cap, ax, 1, cap === 'A' ? 24 : 20, cap === 'A' ? '#fff' : '#3a2b24', 'center', 0, 900);
-  txt(label, (kw - 20)/2, 1, 30, '#3a2b24', 'center', 0, 900);
-  txt('▶', bw/2 - 34, 1, 22, '#3a2b24', 'center', 0, 900);
-  ctx.restore();
-  return {x: cx - bw/2, y: cy - bh/2, w: bw, h: bh};
+  G.endBtn = snapBtn(cx, cy, label, t);
 }
 // under the end panel: a new hat (big moment), or how far it is to the next one
 function drawHatCard(cy){
@@ -5721,23 +5732,22 @@ function drawHatCard(cy){
   const nh = G.newHats && G.newHats.length ? G.newHats[G.newHats.length - 1] : null, next = nextHat();
   if (!nh) {
     if (!next) return;
-    panel(W/2 - 260, cy, 520, 44);
+    snapBox(W/2 - 260, cy, 520, 44, 22, '#fff');
     const have = totalStars(), prev = [...HATS].reverse().find(h => h.cost <= have).cost;
-    ctx.fillStyle = 'rgba(255,250,240,.15)'; rr(ctx, W/2 - 40, cy + 16, 200, 12, 6); ctx.fill();
-    ctx.fillStyle = '#ffd84a'; rr(ctx, W/2 - 40, cy + 16, Math.max(12, 200*(have - prev)/(next.cost - prev)), 12, 6); ctx.fill();
-    txt(`Next hat: ${next.name}`, W/2 - 56, cy + 22, 15, '#fff3dc', 'right', 0, 800);
-    txt(`★ ${have} / ${next.cost}`, W/2 + 172, cy + 22, 15, '#ffe7a0', 'left', 0, 900);
+    ctx.fillStyle = 'rgba(58,43,36,.18)'; rr(ctx, W/2 - 40, cy + 16, 200, 12, 6); ctx.fill();
+    ctx.fillStyle = SNAP.red; rr(ctx, W/2 - 40, cy + 16, Math.max(12, 200*(have - prev)/(next.cost - prev)), 12, 6); ctx.fill();
+    txt(`Next hat: ${next.name}`, W/2 - 56, cy + 22, 15, INK, 'right', 0, 800);
+    txt(`★ ${have} / ${next.cost}`, W/2 + 172, cy + 22, 15, INK, 'left', 0, 900);
     return;
   }
   const sc = t < .2 ? .5 + t/.2*.65 : Math.max(1, 1.15 - (t - .2)*.6);
   ctx.save(); ctx.translate(W/2, cy + 44); ctx.scale(sc, sc); ctx.translate(-W/2, -(cy + 44));
-  ctx.fillStyle = 'rgba(255,216,74,.95)'; rr(ctx, W/2 - 250, cy, 500, 88, 22); ctx.fill();
-  ctx.strokeStyle = '#b07d10'; ctx.lineWidth = 4; rr(ctx, W/2 - 250, cy, 500, 88, 22); ctx.stroke();
+  snapBox(W/2 - 250, cy, 500, 88, 22, SNAP.blue);
   // the new hat on a big spinning-in onigiri
   ctx.save(); ctx.translate(W/2 - 180, cy + 80); ctx.scale(1.15, 1.15); ctx.rotate(Math.sin(G.t*3)*.08);
   drawRiceBody(COLORS[0], 0, 0, false, true, nh.id); ctx.restore();
-  txt(G.newHats.length > 1 ? `${G.newHats.length} new hats!` : 'New hat unlocked!', W/2 - 120, cy + 30, 26, '#3a2b24', 'left', 0, 900);
-  txt(`${G.newHats.map(h => h.name).join(' + ')}. ${onTouch() ? 'Change hats in the menu.' : 'Y changes hats in the lobby.'}`, W/2 - 120, cy + 60, 14, '#5d4426', 'left', 0, 800);
+  puffy(G.newHats.length > 1 ? `${G.newHats.length} new hats!` : 'New hat unlocked!', W/2 - 120, cy + 31, 28, SNAP.yellow, 'left');
+  txt(`${G.newHats.map(h => h.name).join(' + ')}. ${onTouch() ? 'Change hats in the menu.' : `${onKeys() ? 'E' : 'Y'} changes hats on the title screen.`}`, W/2 - 120, cy + 61, 15, '#fff', 'left', 0, 800);
   ctx.restore();
 }
 function drawCoopResult(LX, LW, y){
@@ -5745,18 +5755,18 @@ function drawCoopResult(LX, LW, y){
   for (let i=0; i<3; i++) {
     const sx = lc + (i - 1)*100, sy = y + 132, since = G.endT - END0() - .9 - i*.45, on = i < G.starsGot && since > 0;
     const sc = !on ? 1 : since < .18 ? .4 + since/.18*.9 : Math.max(1, 1.3 - (since - .18)*1.5);
-    drawStar(sx, sy, 38*sc, on ? '#ffd84a' : 'rgba(255,255,255,.12)', on ? '#b07d10' : 'rgba(255,255,255,.3)');
+    drawStar(sx, sy, 38*sc, on ? SNAP.red : 'rgba(255,255,255,.6)', INK);
   }
-  if (G.newStars && G.endT > END0() + 1.9) txt('new best for this day!', lc, y + 176, 14, '#d6ffb8', 'center', 0, 800);
+  if (G.newStars && G.endT > END0() + 1.9) txt(ADV ? 'Your best yet!' : 'Your best for this day!', lc, y + 176, 16, SNAP.blue, 'center', 0, 800);
   if (ADV) {
     const L = ALV(), tt = Math.round(G.clearTime ?? G.clock);
-    txt(`Score: ${G.team}`, lc, y + 206, 32, '#fff', 'center', 0, 900);
+    txt(`Score: ${G.team}`, lc, y + 206, 34, INK, 'center', 0, 900);
     if (isEndless()) {
-      txt(`★ ${RUN.stars || 0}   ·   ${G.hits ? G.hits + ' hits' : 'no hits'}   ·   Run: ${G.runDone} ${G.runDone === 1 ? 'field' : 'fields'}${G.newRunBest ? ' (new best!)' : `   best ${RUN_BEST}`}      field seed ${RUN.seed}-${RUN.n}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
-    } else txt(`Cleared in ${tt} s, ${G.hits ? G.hits + ' hits' : 'no hits!'}      ★★★ under ${L.par} s with no hits`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+      txt(`★ ${RUN.stars || 0}   ·   ${G.hits ? G.hits + ' hits' : 'no hits'}   ·   Run: ${G.runDone} ${G.runDone === 1 ? 'field' : 'fields'}${G.newRunBest ? ' (new best!)' : `   best ${RUN_BEST}`}      field seed ${RUN.seed}-${RUN.n}`, lc, y + 240, 16, INK2, 'center', 0, 700);
+    } else txt(`Cleared in ${tt} s, ${G.hits ? G.hits + ' hits' : 'no hits!'}      ★★★ under ${L.par} s with no hits`, lc, y + 240, 16, INK2, 'center', 0, 700);
   } else {
-    txt(`${F.plant ? 'Planted' : 'Basket'}: ${G.team} ${F.plant ? 'points' : 'rice'}`, lc, y + 206, 32, '#fff', 'center', 0, 900);
-    txt(`Day ${dayIdx + 1}: ${DAY.name}      ★ ${t[0]}      ★★ ${t[1]}      ★★★ ${t[2]}`, lc, y + 240, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+    txt(`${F.plant ? 'Planted' : 'Basket'}: ${G.team} ${F.plant ? 'points' : 'rice'}`, lc, y + 206, 34, INK, 'center', 0, 900);
+    txt(`Day ${dayIdx + 1}: ${DAY.name}      ★ ${t[0]}      ★★ ${t[1]}      ★★★ ${t[2]}`, lc, y + 240, 16, INK2, 'center', 0, 700);
   }
   const lost = [];
   if (G.lostDuck) lost.push(`the ducks ate ${G.lostDuck}`);
@@ -5765,36 +5775,34 @@ function drawCoopResult(LX, LW, y){
   if (ST.pen) lost.push(`${G.ducks.filter(d => d.penned).length} of ${G.ducks.length} ducks penned`);
   if (F.plant) lost.push(`${PLANT.filter(c => c.s).length} of ${PLANT.length} spots planted`);
   const line = lost.join(', ');
-  txt(line ? line[0].toUpperCase() + line.slice(1) + '.' : 'Nothing lost!', lc, y + 264, 15, 'rgba(255,240,210,.8)', 'center', 0, 700);
+  txt(line ? line[0].toUpperCase() + line.slice(1) + '.' : 'Nothing lost!', lc, y + 264, 16, INK2, 'center', 0, 700);
   const ps = G.players, cw = 126, x0 = lc - (ps.length*(cw + 8) - 8)/2;
   ps.forEach((p, i) => {
     const cx = x0 + i*(cw + 8), cy = y + 288;
-    ctx.fillStyle = p.col.c; ctx.globalAlpha = .5; rr(ctx, cx, cy, cw, 52, 14); ctx.fill(); ctx.globalAlpha = 1;
+    snapBox(cx, cy, cw, 52, 14, p.col.c, 3);
     ctx.save(); ctx.translate(cx + 28, cy + 46); ctx.scale(.75, .75); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
-    txt(`P${p.slot+1}`, cx + 56, cy + 17, 14, '#fff', 'left', 0, 800);
-    txt(String(Math.round(p.score)), cx + cw - 12, cy + 33, 24, '#fff', 'right', 0, 900);
+    txt(`P${p.slot+1}`, cx + 56, cy + 15, 13, INK, 'left', 0, 800);
+    txt(String(Math.round(p.score)), cx + cw - 12, cy + 34, 23, INK, 'right', 0, 900);
   });
 }
 const MENU = {x:350, y:150, w:580, itemY:250, itemH:64, itemW:380};
 function menuLayout(){ const n = pauseItems().length, ih = n > 5 ? 50 : 60; return {n, ih, y0:MENU.y + 100, h:120 + n*ih + 40}; }
 function drawPauseMenu(){
-  base(); ctx.fillStyle = 'rgba(20,14,30,.35)'; ctx.fillRect(TOUCH ? -2000 : 0, TOUCH ? -2000 : 0, TOUCH ? 6000 : W, TOUCH ? 6000 : H);
+  base(); ctx.fillStyle = 'rgba(58,43,36,.45)'; ctx.fillRect(-2000, -2000, 6000, 6000);
   const L = menuLayout(), items = pauseItems(); MENU.itemY = L.y0; MENU.itemH = L.ih;
   const h = L.h;
-  panel(MENU.x, MENU.y, MENU.w, h);
-  txt('Paused', W/2, MENU.y + 56, 48, '#ffe7a0', 'center', 0, 900);
+  snapCard(MENU.x, MENU.y, MENU.w, h);
+  puffy('Paused', W/2, MENU.y + 54, 56, SNAP.red);
   items.map(it => it.label).forEach((label, i) => {
     const y = MENU.itemY + i*MENU.itemH, x = W/2 - MENU.itemW/2, sel = i === G.menuSel;
-    if (TOUCH) { zone(x - 60, y - 4, MENU.itemW + 120, MENU.itemH, () => { G.menuSel = i; menuChoose(i); }); if (!sel) { ctx.fillStyle = 'rgba(255,243,220,.1)'; rr(ctx, x, y, MENU.itemW, 52, 26); ctx.fill(); } }
-    if (sel) {
-      const pulse = 1 + Math.sin(G.t*6)*.015;
-      ctx.save(); ctx.translate(W/2, y + 26); ctx.scale(pulse, pulse);
-      ctx.fillStyle = '#ffe7a0'; rr(ctx, -MENU.itemW/2, -26, MENU.itemW, 52, 26); ctx.fill(); ctx.restore();
-      txt('▶', x + 30, y + 26, 20, '#3a2b24', 'center', 0, 900);
-    }
-    txt(label, W/2, y + 26, label.length > 18 ? 22 : 28, sel ? '#3a2b24' : '#fff3dc', 'center', 0, sel ? 900 : 700);
+    if (TOUCH) zone(x - 60, y - 4, MENU.itemW + 120, MENU.itemH, () => { G.menuSel = i; menuChoose(i); });
+    const bh = MENU.itemH - 8, pulse = sel ? 1 + Math.sin(G.t*6)*.012 : 1;
+    ctx.save(); ctx.translate(W/2, y + 26); ctx.scale(pulse, pulse);
+    snapBox(-MENU.itemW/2, -bh/2, MENU.itemW, bh, 14, sel ? SNAP.red : '#fff');
+    if (sel) txt('▶', -MENU.itemW/2 + 28, 1, 18, '#fff', 'center', 0, 900);
+    puffy(label, sel ? 10 : 0, 2, label.length > 18 ? 21 : 26, sel ? '#fff' : SNAP.ink); ctx.restore();
   });
-  txt(`${onTouch() ? '' : onKeys() ? `${actName()}: choose    Esc: back` : 'A: choose      B: back to the game'}      Helper: auto-aim, bigger bubbles, gentler bumps`, W/2, MENU.y + h - 24, 13, 'rgba(255,240,210,.75)', 'center', 0, 700);
+  txt(`${onTouch() ? '' : onKeys() ? `${actName()}: choose    Esc: back` : 'A: choose      B: back to the game'}      Helper: auto-aim, bigger bubbles, gentler bumps`, W/2, MENU.y + h - 24, TOUCH ? 17 : 14, INK, 'center', 0, 700);
 }
 // mouse / touch on the pause menu
 addEventListener('pointerdown', e => {
@@ -5901,7 +5909,8 @@ function uiPlace(){
   if (st === 'pick' && UPR) return place(IW/640, W/2, 0, c, SAFE.t + Math.max(4, (IH - SAFE.t - tallPick().bottom*IW/640)/2));
   if (!UPR) place(Math.min(IW/W, IH/H), W/2, H/2, c, IH/2);
 }
-function endPlace(y, h){ const all = h + (COOP ? 112 : 0), k = Math.min((IW - 16)/580, (IH - SAFE.t - SAFE.b - 16)/all); place(k, W/2, y, IW/2, SAFE.t + Math.max(8, (IH - SAFE.t - SAFE.b - all*k)/2)); }
+const FRIENDS_UP = 150;   // upright: room for the friends standing on the result card
+function endPlace(y, h){ const all = h + FRIENDS_UP + (COOP ? 112 : 0), k = Math.min((IW - 16)/580, (IH - SAFE.t - SAFE.b - 16)/all); place(k, W/2, y - FRIENDS_UP, IW/2, SAFE.t + Math.max(8, (IH - SAFE.t - SAFE.b - all*k)/2)); }
 const nigiriTop = () => place(IW/660, W/2, 10, IW/2, SAFE.t + Math.max(10, IH*.05));
 // one player's cards as big rows; a CPU friend gets a slim strip
 function tallPick(){
@@ -5910,10 +5919,8 @@ function tallPick(){
   return {n:1, lw:w, top:196, rows:true, bottom:196 + big + (P.lanes.length - 1)*92 + 60, lane:i => ({x, y:y(i), w, h:i === me ? big : 82}),
     card:(i, j) => i === me ? {x:x + 14, y:y(i) + 94 + j*(ch + 12), w:w - 28, h:ch} : {x, y:y(i), w:0, h:0}};
 }
-function pillBtn(cx, cy, w, h, label, size, act, on){
-  if (G.state === 'menu') { snapBox(cx - w/2, cy - h/2, w, h, 14, on ? SNAP.red : '#fff'); puff(label, cx, cy + 1, size, on ? '#fff' : SNAP.ink); if (act) zone(cx - w/2 - 6, cy - h/2 - 6, w + 12, h + 12, act); return; }
-  ctx.fillStyle = on ? '#ffd84a' : 'rgba(255,243,220,.14)'; rr(ctx, cx - w/2, cy - h/2, w, h, h/2); ctx.fill();
-  txt(label, cx, cy + 1, size, on ? '#3a2b24' : '#fff3dc', 'center', 0, 900); if (act) zone(cx - w/2 - 6, cy - h/2 - 6, w + 12, h + 12, act);
+function pillBtn(cx, cy, w, h, label, size, act){
+  snapBox(cx - w/2, cy - h/2, w, h, 14, '#fff'); puffy(label, cx, cy + 1, size, SNAP.ink); if (act) zone(cx - w/2 - 6, cy - h/2 - 6, w + 12, h + 12, act);
 }
 const zoneBtn = (b, act) => { zone(b.x, b.y, b.w, b.h, act); return b; };
 function touchPlay(){   // Play on the title: straight into the first field, or the menu once you've done it
@@ -5928,7 +5935,7 @@ function drawTouchTitle(){
   // upright: the name on two lines, then as much of the crowd as fits; sideways: one line, one row
   const room = band - strip, big = UPR ? Math.min(172, room*.26) : 150, crowd = UPR && room > 700;
   ctx.save(); ctx.globalAlpha = k; ctx.translate(W/2, strip + (UPR ? big*1.12 : 96)); ctx.scale(sc, sc); ctx.rotate(Math.sin(t*2.2)*.012);
-  if (UPR) { puff('Paddy', 0, -big*.44, big, SNAP.red); puff('Panic', 0, big*.5, big, SNAP.red); } else puff('Paddy Panic', 0, 0, big, SNAP.red);
+  if (UPR) { puffy('Paddy', 0, -big*.44, big, SNAP.red); puffy('Panic', 0, big*.5, big, SNAP.red); } else puffy('Paddy Panic', 0, 0, big, SNAP.red);
   ctx.restore();
   const left = room - (UPR ? big*2.1 : 186), feet = band + 20;
   if (crowd) { const h = Math.min(300, left*.62); [[3, 0, left - h], [0, -196, h*.36], [1, 196, h*.36], [2, 0, 0]].forEach(([i, x, up]) => drawDressed(i, W/2 + x, feet - up, h, t)); }
@@ -5956,15 +5963,15 @@ function menuZones(){
 function drawTallMenu(){
   const s = IW/640, vh = IH/s, y = Math.max(SAFE.t/s + 46, (vh - 880)/2), I = MODE_INFO[MODE];
   place(s, W/2, 0, IW/2, 0); snapPage(0, vh, SAFE.t/s + 60, 27);
-  puff('Paddy Panic', W/2, y + 62, 84, SNAP.red);
+  puffy('Paddy Panic', W/2, y + 62, 84, SNAP.red);
   MODES.forEach((m, i) => {
     const M = MODE_INFO[m], x = W/2 - 304 + (i % 2)*310, my = y + 118 + Math.floor(i/2)*86, on = m === MODE;
     snapBox(x, my, 298, 74, 16, on ? SNAP.red : '#fff');
-    txt(M.icon, x + 42, my + 38, 30, '#fff', 'center', 0, 900); puff(M.name, x + 76, my + 39, 26, on ? '#fff' : SNAP.ink, 'left');
+    txt(M.icon, x + 42, my + 38, 30, '#fff', 'center', 0, 900); puffy(M.name, x + 76, my + 39, 26, on ? '#fff' : SNAP.ink, 'left');
     zone(x - 3, my - 5, 304, 84, () => { if (m !== MODE) { setMode(m); tone(784, .05, 'triangle', .06); } });
   });
   const cy = y + 390; snapBox(W/2 - 304, cy, 608, 250, 18, SNAP.blue, 5);
-  puff(`${I.icon}  ${I.name}`, W/2, cy + 46, 40, SNAP.yellow);
+  puffy(`${I.icon}  ${I.name}`, W/2, cy + 46, 40, SNAP.yellow);
   I.desc.forEach((l, k) => txt(l, W/2, cy + 92 + k*32, 23, '#fff', 'center', 0, 700));
   const oy = cy + 158, fixed = MODE === 'run';
   snapBox(W/2 - 284, oy, 568, 70, 14, SNAP.yellow);
@@ -5974,59 +5981,52 @@ function drawTallMenu(){
   menuFriends(W/2 - 250, cy + 454, 88, W/2 + 200);
 }
 function endZones(best, y1){
-  if (best) txt(best, W/2, y1 - 80, UPR ? 18 : 17, 'rgba(255,240,210,.8)', 'center', 0, 700);
+  if (best) txt(best, W/2, y1 - 80, UPR ? 18 : 17, INK, 'center', 0, 800);
   if (!endReady()) return;
   if (G.endBtn) zoneBtn(G.endBtn, startPressed);
   pillBtn(W/2, y1 - 38, 230, 46, 'All the games', 20, openMenu);
 }
-// the run map, upright: up close, on the columns you can go to next
+// the run map, upright: the whole path fits, so it's drawn as tall as the phone. Returns the top edge and where the red floor starts
 function mapPlace(){
-  const nx = mapNext(), row = nx.length ? nx[0].row : 0, s = Math.min(.95, (IH - SAFE.t - SAFE.b - 236)/570), gap = (W - 220)/(RUN_BOSS - 1), half = IW/2/s;
-  place(s, clamp(110 + (row + .8)*gap, 30 + half, W - 30 - half), 110, IW/2, SAFE.t + 82);
+  const s = Math.min(IW/660, (IH - SAFE.t - SAFE.b)/1130); place(s, W/2, 0, IW/2, 0);
+  return {top:SAFE.t/s + 6, band:(IH - SAFE.b)/s - 246};
 }
 function mapTouch(sel){
-  if (UPR) {
-    place(IW/660, W/2, 0, IW/2, SAFE.t + 6);
-    txt(RUN.node ? 'Where next?' : 'Choose your path', W/2, 40, 44, '#ffe7a0', 'center', 6, 900);
-    txt(`Loop ${(RUN.loop || 0) + 1}   ·   🍒 ${RUN.bank || 0} in the purse   ·   tap where to go`, W/2, 88, 21, '#fff3dc', 'center', 4, 700);
-    place(IW/660, W/2, 720, IW/2, IH - SAFE.b - 8);
-  }
+  const y = UPR ? mapPlace().band : 612, cx = UPR ? W/2 : W/2 - 180;
   if (sel) {
-    const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg], tx = UPR ? W/2 : W/2 - 180, py = UPR ? H - 224 : H - 104;
-    panel(UPR ? W/2 - 320 : W/2 - 460, py, UPR ? 640 : 920, UPR ? 216 : 84);
-    txt(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, tx, py + (UPR ? 34 : 28), UPR ? 30 : 26, '#ffe7a0', 'center', 0, 900);
-    txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, tx, py + (UPR ? 74 : 60), UPR ? 22 : 20, '#fff3dc', 'center', 0, 700);
-    zoneBtn(bigBtn(UPR ? W/2 : W/2 + 280, py + (UPR ? 134 : 42), 'Go'), mapChoose);
+    const T = NODE[sel.type], mg = sel.mg && MINI[sel.mg];
+    puffy(mg ? `${mg.icon} Mini game: ${mg.name}` : `${T.icon} ${T.name}`, cx, y + 40, 32, '#fff');
+    txt(mg ? 'Everyone takes a turn. Time the meters.' : T.desc, cx, y + 78, 22, '#fff', 'center', 0, 700);
+    zoneBtn(snapBtn(UPR ? W/2 : W/2 + 300, y + (UPR ? 136 : 54), 'Go'), mapChoose);
   }
-  if (UPR) pillBtn(W/2, H - 32, 220, 38, 'All the games', 18, openMenu); else pillBtn(W - 120, 56, 200, 48, 'All the games', 20, openMenu);
+  if (UPR) pillBtn(W/2, y + 208, 230, 46, 'All the games', 20, openMenu); else pillBtn(W - 120, 56, 200, 48, 'All the games', 20, openMenu);
 }
 // the controls themselves: drawn under the menus and panels, over the field
 function drawTouch(){
   const st = G.state; if (!(st === 'play' || st === 'count' || st === 'paused' || (st === 'end' && winZoom() > 0))) return;
   const me = touchP(); css();
   if (UPR) {
-    ctx.fillStyle = '#3a2b24'; rr(ctx, -4, PANEL.y, IW + 8, PANEL.h + 40, 26); ctx.fill();
-    ctx.fillStyle = 'rgba(255,243,220,.16)'; rr(ctx, IW/2 - 18, PANEL.y + 9, 36, 4, 2); ctx.fill();
+    ctx.fillStyle = SNAP.yellow; ctx.fillRect(-4, PANEL.y, IW + 8, PANEL.h + 40); ctx.fillStyle = SNAP.ink; ctx.fillRect(-4, PANEL.y, IW + 8, 4);
   }
   if (st === 'end') return;
   // the stick: a ghost at rest, then right under your thumb. It fades if your farmer walks under it
-  const K = TC.stick, sx = K ? K.x0 : HOME.x, sy = K ? K.y0 : HOME.y; let a = K ? .95 : UPR ? .6 : .5;
+  const K = TC.stick, sx = K ? K.x0 : HOME.x, sy = K ? K.y0 : HOME.y; let a = UPR ? 1 : K ? .95 : .6;
   if (me && !UPR && Math.hypot((WT.x + WT.s*me.x)/DPR - sx, (WT.y + WT.s*(me.y - 14))/DPR - sy) < STICK_R + 26) a = .22;
   const d = K ? Math.hypot(K.x - K.x0, K.y - K.y0) : 0, kx = K && d ? (K.x - K.x0)/d*Math.min(d, STICK_R) : 0, ky = K && d ? (K.y - K.y0)/d*Math.min(d, STICK_R) : 0;
   const hint = isFirst() && G.coach && G.coach.i === 0 && !K ? Math.sin(G.t*4)*16 : 0;
-  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(58,43,36,.35)'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, STICK_R, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff3dc'; ctx.beginPath(); ctx.arc(sx + kx + hint, sy + ky, 23, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(sx, sy, STICK_R, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = SNAP.blue; ctx.beginPath(); ctx.arc(sx + kx + hint, sy + ky, 23, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
   // the sickle button: sinks while held, and a ring fills up for a bigger throw
   const down = TC.btn.size > 0, ch = me && me.charging ? clamp((me.holdT - HOLD_MIN)/chargeT(me), 0, 1) : 0, want = isFirst() && G.coach && [1, 3, 4].includes(G.coach.i) && !down;
   const br = BTN.r*(want ? 1 + Math.max(0, Math.sin(G.t*7))*.07 : 1), by = BTN.y + (down ? 5 : 0);
-  ctx.fillStyle = '#b07d10'; ctx.beginPath(); ctx.arc(BTN.x, BTN.y + 7, br, 0, 7); ctx.fill();
-  ctx.fillStyle = down ? '#ffe98f' : '#ffd84a'; ctx.beginPath(); ctx.arc(BTN.x, by, br, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
-  if (ch > 0) { ctx.strokeStyle = ch >= 1 ? '#fff' : '#ff7b6b'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(BTN.x, by, br + 9, -Math.PI/2, -Math.PI/2 + Math.PI*2*ch); ctx.stroke(); }
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(BTN.x, BTN.y + 7, br + 1.5, 0, 7); ctx.fill();
+  ctx.fillStyle = down ? '#ff6b80' : SNAP.red; ctx.beginPath(); ctx.arc(BTN.x, by, br, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
+  if (ch > 0) { ctx.strokeStyle = ch >= 1 ? SNAP.blue : '#fff'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(BTN.x, by, br + 9, -Math.PI/2, -Math.PI/2 + Math.PI*2*ch); ctx.stroke(); }
   ctx.globalAlpha = me && !me.hasSickle ? .35 : 1; drawSickle(BTN.x - br*.2, by + br*.02, .35, br/17); ctx.globalAlpha = 1;
   // pause
   if (st === 'paused') return;
   const px = IW - SAFE.r - 30, py = UPR ? SAFE.t + 6 + S*142 : SAFE.t + 30;
-  ctx.fillStyle = 'rgba(40,26,16,.6)'; ctx.beginPath(); ctx.arc(px, py, 20, 0, 7); ctx.fill(); ctx.fillStyle = '#fff3dc'; rr(ctx, px - 7, py - 8, 5, 16, 2); ctx.fill(); rr(ctx, px + 2, py - 8, 5, 16, 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, 20, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; rr(ctx, px - 7, py - 8, 5, 16, 2); ctx.fill(); rr(ctx, px + 2, py - 8, 5, 16, 2); ctx.fill();
   ZONES_T.push({x:px - 26, y:py - 26, w:52, h:52, act:() => pause(true)}); base();
 }
 // what the thumbs are doing. Every press and let-go is queued, so a tap quicker than a frame still counts
@@ -6205,8 +6205,8 @@ function draw(){
     if (TOUCH) toastPlace();
     base(); const a = clamp(Math.min(G.toast.t/.15, (2.6 - G.toast.t)/.4), 0, 1);
     ctx.globalAlpha = a; ctx.font = `700 18px ${FONT}`; const tw = ctx.measureText(G.toast.msg).width + 40;
-    ctx.fillStyle = 'rgba(40,26,16,.85)'; rr(ctx, W/2 - tw/2, SKY_H + 10, tw, 38, 19); ctx.fill();
-    txt(G.toast.msg, W/2, SKY_H + 29, 18, '#fff3dc', 'center', 0, 700); ctx.globalAlpha = 1;
+    snapBox(W/2 - tw/2, SKY_H + 10, tw, 38, 19, '#fff', 3);
+    txt(G.toast.msg, W/2, SKY_H + 30, 18, INK, 'center', 0, 700); ctx.globalAlpha = 1;
   }
   OX = OX0; OY = OY0; SC = SC0;
 }
