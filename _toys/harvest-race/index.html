@@ -20,6 +20,7 @@
 <canvas id="cv"></canvas>
 <button id="fs" title="Full screen (F)">⛶ Full screen</button>
 <script src="../padkit.js"></script>
+<script src="../../playlog.js" data-site="bedofrice.com"></script>
 <script>/* controller pill + check (shared PadKit, see projects/_slate/padkit) */ window.PadKit && PadKit.mount({ shield: true, viewOpens: false, at: "bottom-left" });</script>
 <script>
 'use strict';
@@ -4190,7 +4191,11 @@ addEventListener('keydown', e => {
   if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code); G.lastIn = 'key';
-  const c = e.code;
+  const c = e.code, hs = humans();
+  if (hs.length === 1 && !canJoinNow() && hs[0].input.type === 'pad') for (const set of ['A', 'B']) {   // alone, and back to the keyboard
+    const k = KEYSETS[set]; if ([k.u, k.d, k.l, k.r, ...k.b].includes(c) && hs[0].input.type === 'pad') { hs[0].input = {type:'key', set}; hs[0].connected = true; hs[0].prev = true; }
+  }
+  if (['Space', 'Enter', 'NumpadEnter'].includes(c)) for (const p of keyPlayers()) p.byClick = false;
   if (G.state === 'title' && ['Space', 'Enter', 'NumpadEnter'].includes(c)) return titlePress(c === 'Space' ? 'A' : 'B');
   if (G.state === 'menu') {
     if (['ArrowUp', 'KeyW'].includes(c)) return menuMode(-1);
@@ -4243,22 +4248,60 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-addEventListener('gamepadconnected', e => toast(`Controller ${e.gamepad.index+1} found: press A to join`));
-addEventListener('gamepaddisconnected', e => toast(`Controller ${e.gamepad.index+1} disconnected`));
+addEventListener('gamepadconnected', e => { toast(canJoinNow() ? `Controller ${e.gamepad.index+1} found: press A to join` : 'Controller found: press any button to play'); });
+addEventListener('gamepaddisconnected', e => { toast(`Controller ${e.gamepad.index+1} disconnected`); });
 
-const padPrev = {}, padAxisPrev = {};
+const padPrev = {}, padAxisPrev = {}, padRest = {}, padLogged = {};
+const humans = () => G.players.filter(p => p.input.type !== 'bot');
+// every controller in the standard (Xbox) layout. Chrome does this itself for the ones it knows; for the rest, buttons 1 to 3
+// all swing, 4 pings, 10 is Start, and the d-pad is often one "hat" axis: -1 is up, then clockwise in steps of 2/7
+function tidyPad(pad){
+  if (pad.mapping === 'standard') return pad;
+  const raw = pad.buttons, on = i => !!(raw[i] && (raw[i].pressed || raw[i].value > .5)), b = Array(17).fill(false);
+  b[0] = on(0) || on(1) || on(2); b[3] = on(3); for (let i=4; i<9; i++) b[i] = on(i);
+  b[9] = on(9) || (raw.length <= 10 && on(7)); if (raw.length <= 10) b[7] = false;
+  for (let i=12; i<16; i++) b[i] = raw.length >= 16 && on(i);
+  const n = pad.axes.length > 9 ? (pad.axes[9] + 1)*3.5 : -1, k = Math.round(n);
+  if (k >= 0 && k <= 7 && Math.abs(n - k) < .1) { b[12] = b[12] || k === 7 || k <= 1; b[15] = b[15] || (k >= 1 && k <= 3); b[13] = b[13] || (k >= 3 && k <= 5); b[14] = b[14] || (k >= 5 && k <= 7); }
+  return {index:pad.index, id:pad.id, mapping:pad.mapping, connected:pad.connected, axes:pad.axes, buttons:b.map(v => ({pressed:v, value:v ? 1 : 0}))};
+}
+// a controller nobody holds has just been used: whose seat does it get? null = nobody's, so it can join as a new player
+function seatFor(pad, list){
+  const open = canJoinNow(), hs = humans(), h = hs.length === 1 ? hs[0] : null;
+  // someone's controller went to sleep or was plugged in again, and came back under another number
+  const lost = hs.filter(p => p.input.type === 'pad' && !list.some(q => q.index === p.input.index));
+  let p = lost.find(q => q.input.id === pad.id) || (!open || h ? lost[0] : null);
+  // playing alone: the last thing you touch drives your farmer. That matters most after a click on Play, which seats you at the keyboard
+  if (!p && h) {
+    const idle = G.t - (h.usedT ?? -9) > 3;
+    if (h.byClick || (!open && (h.input.type !== 'pad' || idle))) p = h;
+  }
+  if (!p) return null;
+  logLine(`P${p.slot + 1}: ${p.input.type} -> controller ${pad.index}`);
+  p.input = {type:'pad', index:pad.index, id:pad.id}; p.byClick = false; p.connected = true; p.prev = true; p.usedT = G.t; touchDrop();
+  toast(`P${p.slot + 1} ${p.col.n}: ${deviceLabel(p)}`);
+  return p;
+}
 function pollPads(){
   let pads = [];
   try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch(e) {}
   G.padsSeen = [];
-  for (const pad of pads) {
-    if (!pad) continue;
+  // standard ones first: some drivers show one controller twice, and only the good copy should count
+  const list = [...pads].filter(q => q && q.connected !== false).map(tidyPad).sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard'));
+  for (const i in padPrev) if (!list.some(q => q.index === +i)) { delete padPrev[i]; delete padRest[i]; }
+  let used = false;   // a standard controller was pressed this frame
+  for (const pad of list) {
     G.padsSeen.push(pad);
-    const prev = padPrev[pad.index] || [];
-    const now = pad.buttons.map(b => b.pressed || b.value > .5);
+    const now = pad.buttons.map(b => b.pressed || b.value > .5), std = pad.mapping === 'standard';
+    const prev = padPrev[pad.index] || (std ? [] : now), rest = padRest[pad.index] || (padRest[pad.index] = [...pad.axes]);   // how it looked when it turned up: a stuck button or a parked lever isn't a press
     const edge = i => now[i] && !prev[i];
-    const owner = G.players.find(p => p.input.type === 'pad' && p.input.index === pad.index);
-    if (now.some((v,i) => v && !prev[i])) { wake(); G.lastIn = 'pad'; }
+    const press = now.some((v,i) => v && !prev[i]), push = [0, 1].some(i => Math.abs(pad.axes[i] || 0) > .5 && Math.abs(pad.axes[i] - (rest[i] || 0)) > .5);
+    let owner = G.players.find(p => p.input.type === 'pad' && p.input.index === pad.index);
+    if (!owner && used && press) { padPrev[pad.index] = now; continue; }   // the same press, seen twice
+    if (!owner && (press || push)) owner = seatFor(pad, list);
+    if (std && press) used = true;
+    if (press || push) { wake(); G.lastIn = 'pad'; }
+    if ((press || push) && !padLogged[pad.index]) { padLogged[pad.index] = 1; logLine(`first use of controller ${pad.index} (${padInfo(pad)}): ${press ? 'button ' + now.findIndex((v, i) => v && !prev[i]) : 'stick'}, ${owner ? 'P' + (owner.slot + 1) : 'nobody yet'}, screen ${G.state}, ${MODE}`); }
     // stick as menu up/down (edge-triggered like a button)
     const ax = pad.axes[0] || 0, hdir = ax < -.6 ? -1 : ax > .6 ? 1 : 0, hEdge = hdir !== 0 && hdir !== (padAxisPrev['h' + pad.index] || 0);
     padAxisPrev['h' + pad.index] = hdir;
@@ -4272,7 +4315,7 @@ function pollPads(){
       else if (edge(14) || edge(4) || (hEdge && hdir < 0)) switchLevel(-1);
       else if (edge(15) || edge(5) || (hEdge && hdir > 0)) switchLevel(1);
       else if (edge(0)) { if (owner) startPressed(); else { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } }
-      else if (edge(9)) startPressed();
+      else if (edge(9)) { if (!G.players.length) { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } startPressed(); }
       else if (edge(8)) backPressed();
       else if (edge(3) && owner) cycleHat(owner);
       padPrev[pad.index] = now; continue;
@@ -4300,6 +4343,7 @@ function pollPads(){
       padPrev[pad.index] = now;
       continue;
     }
+    if (edge(9) && G.state === 'title' && !G.players.length) { owner = join({type:'pad', index:pad.index, id:pad.id}); if (owner) owner.prev = true; }
     if (edge(9) || (edge(0) && endReady())) startPressed();   // on the end screen A is the big Continue button too
     if (edge(8)) backPressed();
     if (edge(4)) switchLevel(-1);
@@ -4312,7 +4356,21 @@ function pollPads(){
     }
     padPrev[pad.index] = now;
   }
-  return pads;
+  const out = []; for (const q of list) out[q.index] = q;
+  return out;
+}
+// the play log (see /playlog.js): kept in this browser only. Read it with ?log in the address, or from the foot of the Controller check
+const logLine = m => window.PlayLog && PlayLog.add('game', m), padInfo = q => `${q.id}, layout ${q.mapping || 'not standard'}`;
+let logged = '';
+function logTick(){   // one line when the screen, the game or who's playing changes
+  const k = `${G.state}, ${MODE}${G.state === 'title' ? '' : ', ' + (humans().map(p => `P${p.slot + 1} ${p.input.type}${p.input.type === 'pad' ? ' ' + p.input.index + (p.connected ? '' : ' (off)') : ''}`).join(' + ') || 'nobody')}`;
+  if (k !== logged) { logged = k; logLine(k); }
+}
+if (window.PlayLog && document.querySelector('.pk-foot')) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Play log'; b.className = 'playlog-open';
+  b.style.cssText = 'display:block;margin-top:10px;padding:8px 14px;border:1px solid currentColor;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer';
+  b.addEventListener('click', () => { PadKit.close(); PlayLog.open(); });
+  document.querySelector('.pk-foot').append(b);
 }
 function readInput(p, pads, dt){
   const inp = p.input; let mx = 0, my = 0, b = false, ping = false;
@@ -4341,6 +4399,7 @@ function readInput(p, pads, dt){
   } else { botThink(p, dt); mx = p.ai.mx; my = p.ai.my; b = p.ai.b; }
   const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
   p.mx = mx; p.my = my; p.btn = b; p.ping = ping;
+  if (mx || my || b) { p.usedT = G.t; if (G.state === 'play') p.byClick = false; }
 }
 function rumble(p, ms, strong, weak){
   if (p.input.type === 'touch' && navigator.vibrate && ms >= 50) { try { navigator.vibrate(Math.min(60, ms*.25)); } catch(e) {} return; }
@@ -4642,7 +4701,7 @@ function endRound(cleared){
 
 function update(dt){
   G.t += dt;
-  const pads = pollPads();
+  const pads = pollPads(); logTick();
   if (G.toast) { G.toast.t += dt; if (G.toast.t > 2.6) G.toast = null; }
   if (G.state === 'paused') return;
   if (G.state === 'pick') {
@@ -5814,7 +5873,9 @@ addEventListener('pointerdown', e => {
   }
   const on = b => b && lx > b.x && lx < b.x + b.w && ly > b.y && ly < b.y + b.h;
   if (G.state === 'title' && on(G.titleBtn)) {
-    return keyPlayers().length ? startPressed() : titlePress('A');
+    if (keyPlayers().length) return startPressed();
+    titlePress('A'); for (const p of keyPlayers()) p.byClick = true;   // seated by a mouse: a controller may take over
+    return;
   }
   if (G.state === 'menu') {
     if (on(G.menuBtn)) return startPressed();
@@ -5924,7 +5985,7 @@ function pillBtn(cx, cy, w, h, label, size, act){
 }
 const zoneBtn = (b, act) => { zone(b.x, b.y, b.w, b.h, act); return b; };
 function touchPlay(){   // Play on the title: straight into the first field, or the menu once you've done it
-  if (!touchP()) { const p = join({type:'touch'}); if (!p) return; p.prev = true; }
+  if (!touchP()) { const p = join({type:'touch'}); if (!p) return; p.prev = p.byClick = true; }
   startPressed();
 }
 function drawTouchTitle(){
@@ -6038,6 +6099,7 @@ function touchRead(){
 }
 function touchDrop(){ TC.stick = null; TC.btn.clear(); TC.q = []; TC.down = false; }
 function touchDown(e){
+  if (e.pointerType === 'touch' && !touchP() && !canJoinNow() && humans().length === 1) humans()[0].input = {type:'touch'};   // alone, and back to two thumbs
   if (e.pointerType !== 'mouse' && (!G.players.length || touchP())) { G.lastIn = 'touch'; if (!TOUCH) { touchLayout(); draw(); } }
   if (!TOUCH || e.target !== cv) return TOUCH;
   const x = e.clientX, y = e.clientY, z = [...ZONES_T].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
@@ -6486,7 +6548,7 @@ if (matchMedia('(hover: none) and (pointer: coarse)').matches) G.lastIn = 'touch
 syncRunMode(); applyMode(); resize(); toTitle();
 if (location.hash === '#play') {   // from Play on bedofrice.com, which already is the title: a newcomer starts the first field, everyone else gets the menu
   history.replaceState(null, '', location.pathname);
-  if (onTouch()) touchPlay(); else { titlePress('A'); if (G.state === 'title') startPressed(); }
+  if (onTouch()) touchPlay(); else { titlePress('A'); for (const p of keyPlayers()) p.byClick = true; if (G.state === 'title') startPressed(); }
 }
 requestAnimationFrame(frame);
 
