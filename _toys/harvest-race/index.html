@@ -5774,17 +5774,17 @@ function playAgain(){ if (!endReady()) return; if (canRepeat()) beginRound(); el
 // the smaller buttons under Continue: send the score, same again, all the games
 function drawEndPills(cy){
   G.endPills = []; if (!endReady()) return;
-  const keys = onTouch() ? [] : onKeys() ? ['C', 'R', 'Q'] : ['Y', 'X', 'View'], h = TOUCH ? 54 : 46, size = TOUCH ? 22 : 19;
+  const keys = onTouch() ? [] : onKeys() ? ['C', 'R', 'Q'] : ['Y', 'X', 'View'], h = TOUCH ? 54 : 46, size = TOUCH ? 21 : 18;
   const copied = G.t - (G.copiedT ?? -9) < 2, all = [{label:copied ? 'Copied!' : canShare() ? 'Share my score' : 'Copy my score', cap:keys[0], act:sendScore, hot:true}];
   if (canRepeat()) all.push({label:'Play again', cap:keys[1], act:playAgain});
   all.push({label:'All games', cap:keys[2], act:openMenu});
   ctx.font = `700 ${size}px ${PUFF}`;
-  for (const b of all) { b.kw = b.cap ? 22 + b.cap.length*9 : 0; b.w = ctx.measureText(b.hot ? 'Copy my score' : b.label).width + 34 + (b.kw ? b.kw + 8 : 0); b.h = h; }
-  const row = (list, y) => { let x = W/2 - (list.reduce((a, b) => a + b.w, 0) + (list.length - 1)*12)/2; for (const b of list) { b.x = x; b.y = y - h/2; x += b.w + 12; } };
+  for (const b of all) { b.kw = b.cap ? 22 + b.cap.length*9 : 0; b.w = ctx.measureText(b.hot ? 'Copy my score' : b.label).width + 28 + (b.kw ? b.kw + 6 : 0); b.h = h; }
+  const row = (list, y) => { let x = W/2 - (list.reduce((a, b) => a + b.w, 0) + (list.length - 1)*10)/2; for (const b of list) { b.x = x; b.y = y - h/2; x += b.w + 10; } };
   if (UPR) { all[0].w = 360; row(all.slice(0, 1), cy - 66); for (const b of all.slice(1)) b.w = Math.max(b.w, 174); row(all.slice(1), cy); } else row(all, cy);
   for (const b of all) {
     snapBox(b.x, b.y, b.w, h, 14, b.hot ? SNAP.blue : '#fff');
-    if (b.kw) { snapBox(b.x + 12, b.y + h/2 - 13, b.kw, 26, 8, SNAP.yellow, 2.5); txt(b.cap, b.x + 12 + b.kw/2, b.y + h/2 + 1, 15, INK, 'center', 0, 900); }
+    if (b.kw) { snapBox(b.x + 10, b.y + h/2 - 13, b.kw, 26, 8, SNAP.yellow, 2.5); txt(b.cap, b.x + 10 + b.kw/2, b.y + h/2 + 1, 15, INK, 'center', 0, 900); }
     puffy(b.label, b.x + (b.kw ? b.kw + 20 : 0) + (b.w - (b.kw ? b.kw + 20 : 0) - (b.kw ? 14 : 0))/2, b.y + h/2 + 2, size, b.hot ? SNAP.yellow : INK);
     if (TOUCH) zone(b.x - 4, b.y - 5, b.w + 8, h + 10, b.hot ? () => { TC.up = b.act; } : b.act);
   }
