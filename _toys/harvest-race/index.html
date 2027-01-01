@@ -1453,11 +1453,11 @@ function drawStageCard(){
 }
 function drawSeasonResult(LX, LW, y){
   const lc = LX + LW/2;
-  for (let i=0; i<3; i++) drawStar(lc - 70 + i*70, y + 120, 30, i < G.starsGot ? SNAP.red : 'rgba(255,255,255,.6)', INK);
-  txt(`Score: ${G.team}${G.newBest ? '   (new best!)' : `   best ${SEASON_BEST}`}`, lc, y + 180, 28, INK, 'center', 0, 900);
+  for (let i=0; i<3; i++) drawStar(lc - 76 + i*76, y + 116, 32, i < G.starsGot ? SNAP.red : 'rgba(255,255,255,.6)', INK);
+  endNumber(lc, y + 196);
   const rows = [`🌱 sown ${SEASON.sown}`, `🌾 rice ${SEASON.rice}`, `🛍 bags ${SEASON.bags}`, `🪙 sold ${SEASON.sold}${SEASON.lost ? ` (${SEASON.lost} walked out)` : ''}`];
-  txt(rows.join('     '), lc, y + 214, 16, INK, 'center', 0, 800);
-  txt(`${G.cleared ? `${Math.floor(SEASON.left)} s left on the clock` : `out of time on stage ${SEASON.stage + 1}`}${G.nigiri ? `   ·   nigiri ${Math.round(G.nigiri.score)}%` : ''}`, lc, y + 242, 16, INK2, 'center', 0, 800);
+  txt(rows.join('     '), lc, y + 284, 16, INK, 'center', 0, 800);
+  txt(`${G.cleared ? `${Math.floor(SEASON.left)} s left on the clock` : `out of time on stage ${SEASON.stage + 1}`}${G.nigiri ? `   ·   nigiri ${Math.round(G.nigiri.score)}%` : ''}`, lc, y + 307, 16, INK2, 'center', 0, 800);
 }
 
 // ---- CPU helpers for the factory and the shop ----
@@ -1508,7 +1508,7 @@ function updateNigiri(dt){
     NG.doneT += dt;
     if (NG.doneT > 2.8) {
       NG.scores.push({p:ngPlayer(), score:NG.score}); NG.cur++;
-      if (NG.cur >= NG.order.length) { NG.final = true; NG.finalT = 0; }
+      if (NG.cur >= NG.order.length) { if (MODE === 'mini') return finishNigiri(); NG.final = true; NG.finalT = 0; }
       else Object.assign(NG, {step:0, pos:0, dir:1, res:[], done:false, doneT:0, lock:1.4, score:0});
     }
     return;
@@ -1539,10 +1539,9 @@ function nigiriPress(by){
 function finishNigiri(){
   const NG = G.nigiri; NG.score = NG.scores.reduce((a, x) => a + x.score, 0)/Math.max(1, NG.scores.length);
   if (MODE === 'shelf') { endRound(true); return; }
-  if (MODE === 'mini') {   // Mini games mode: remember the best, then back to the menu
-    const k = 'harvestMiniBest_' + (NG.kind || 'nigiri'), top = Math.round(Math.max(...NG.scores.map(x => x.score)));
-    try { if (top > (+localStorage.getItem(k) || 0)) { localStorage.setItem(k, top); toast(`New best: ${top}%!`); } } catch(e) {}
-    G.nigiri = null; openMenu(); return;
+  if (MODE === 'mini') {   // Mini games mode: a result like every other game
+    for (const x of NG.scores) x.p.score = Math.round(x.score);
+    G.mini = NG.kind; G.nigiri = null; endRound(true); return;
   }
   // the run: fruit for the purse; a perfect nigiri earns a stat
   for (const x of NG.scores) {
@@ -1563,12 +1562,12 @@ const MICRO_STEPS = [
   {k:'timer', name:'Set the microwave', tip:'Warm, not cold, not smoking',    speed:1.9, zone:.11},
 ];
 const MINI = {
-  nigiri: {icon:'🍣', name:'The perfect nigiri', unit:'nigiri', perfect:'PERFECT NIGIRI!', steps:NIGIRI_STEPS, scene:drawNigiriScene,
+  nigiri: {icon:'🍣', name:'The perfect nigiri', unit:'nigiri', dish:'nigiri', perfect:'PERFECT NIGIRI!', steps:NIGIRI_STEPS, scene:drawNigiriScene,
     lines:['100%. The chef weeps.', 'Very tasty.', 'It is... food.', 'Abstract art.']},
-  cooker: {icon:'🍚', name:'Rice cooker', unit:'rice', perfect:'PERFECT RICE!', steps:COOKER_STEPS, scene:drawCookerScene,
+  cooker: {icon:'🍚', name:'Rice cooker', unit:'rice', dish:'pot of rice', perfect:'PERFECT RICE!', steps:COOKER_STEPS, scene:drawCookerScene,
     lines:['Fluffy. Glossy. Ding!', 'Nice and soft.', 'Edible-ish.', 'That is soup. Or gravel.'],
     line:NG => { const [r, w, l] = NG.res.map(x => x.off); return w > .12 ? 'Too much water: rice porridge.' : w < -.12 ? 'Not enough water: crunchy.' : Math.abs(l) > .12 ? 'The lid was crooked: steam everywhere.' : Math.abs(r) > .12 ? (r > 0 ? 'A mountain of rice.' : 'A sad little bit of rice.') : null; }},
-  micro: {icon:'♨️', name:'Portion & microwave', unit:'lunch', perfect:'PERFECT LUNCH!', steps:MICRO_STEPS, scene:drawMicroScene,
+  micro: {icon:'♨️', name:'Portion & microwave', unit:'lunch', dish:'lunch', perfect:'PERFECT LUNCH!', steps:MICRO_STEPS, scene:drawMicroScene,
     lines:['Three perfect portions, piping hot.', 'Pretty good lunch.', 'Someone got the big piece.', 'Cold. And it is on fire.'],
     line:NG => { const [a, b, t] = NG.res.map(x => x.off); return t > .12 ? 'Lunch is on fire.' : t < -.12 ? 'Lunch is still frozen.' : Math.max(Math.abs(a), Math.abs(b)) > .12 ? 'Someone got the big piece.' : null; }},
 };
@@ -4231,6 +4230,8 @@ addEventListener('keydown', e => {
     if (c === 'Backspace') return pause(false);
   }
   if (endReady() && (c === 'Space' || c === 'Enter' || c === 'NumpadEnter')) return startPressed();
+  if (endReady() && c === 'KeyC') return sendScore();
+  if (endReady() && c === 'KeyR' && !e.ctrlKey && !e.metaKey) return playAgain();
   if (c === 'KeyF') toggleFullscreen();
   else if (c === 'KeyG') startPressed();
   else if (c === 'KeyP' || c === 'Escape') { if (G.state === 'play' || G.state === 'count') pause(true); else if (G.state === 'paused') pause(false); }
@@ -4344,6 +4345,7 @@ function pollPads(){
       continue;
     }
     if (edge(9) && G.state === 'title' && !G.players.length) { owner = join({type:'pad', index:pad.index, id:pad.id}); if (owner) owner.prev = true; }
+    if (owner && endReady()) { if (edge(3)) sendScore(); else if (edge(2)) { playAgain(); padPrev[pad.index] = now; continue; } }   // Y: copy the score, X: the same game again
     if (edge(9) || (edge(0) && endReady())) startPressed();   // on the end screen A is the big Continue button too
     if (edge(8)) backPressed();
     if (edge(4)) switchLevel(-1);
@@ -4639,8 +4641,8 @@ function endRound(cleared){
   for (const b of G.booms) b.owner.hasSickle = true;
   G.booms = [];
   G.awards = pickAwards(); G.endSfx = new Set();
-  G.zoomOn = [...G.players].sort((a, b) => b.score - a.score)[0] || null;
-  if (!ADV) say(cleared ? 'cleared' : 'sunset', 5, 0);
+  G.zoomOn = MODE === 'mini' ? null : [...G.players].sort((a, b) => b.score - a.score)[0] || null;
+  if (!ADV && MODE !== 'mini') say(cleared ? 'cleared' : 'sunset', 5, 0);
   if (ADV) {
     for (const f of G.flyers) G.team += f.v;
     G.flyers = []; G.fever = 0; G.team = Math.round(G.team);
@@ -4671,6 +4673,11 @@ function endRound(cleared){
     if (G.worldDone) { setTimeout(() => say(advIdx === ADV_LEVELS.length - 1 ? 'allclear' : L.world === 1 ? 'world' : 'worldx', 6, 0), 1600); confettiRain(advIdx === ADV_LEVELS.length - 1 ? 300 : 160); }
     for (const p of G.players) rumble(p, 300 + G.starsGot*120, .5, .5);
   } else if (MODE === 'shelf' && SEASON) { seasonEnd(cleared);
+  } else if (MODE === 'mini') {
+    const k = 'harvestMiniBest_' + G.mini, top = Math.max(0, ...humans().map(p => p.score));
+    G.best100 = 0; try { G.best100 = +localStorage.getItem(k) || 0; } catch(e) {}
+    G.newBest = top > G.best100; if (G.newBest) { G.best100 = top; try { localStorage.setItem(k, top); } catch(e) {} }
+    if (top >= 99) confettiRain(160);
   } else if (COOP) {
     // sheaves still flying to the basket count, and so does whatever is already in the thresher's hopper
     for (const f of G.flyers) G.team += f.v;
@@ -5714,9 +5721,78 @@ function drawLobby(){
   txt(diag, W/2, y+476, 12, 'rgba(200,235,200,.85)', 'center', 0, 600);
   if (!AC || AC.state !== 'running') txt('Sound starts after a click or a key press on this computer.', W/2, y+h+18, 13, '#fff', 'center', 4, 700);
 }
+// ---- the result: one big number, your best, and a line you can send to a friend ----
+function endInfo(){
+  const hs = humans(), me = [...(hs.length ? hs : G.players)].sort((a, b) => b.score - a.score)[0], team = hs.length > 1, we = team ? 'We' : 'I';
+  const top = Math.max(...G.players.map(p => p.score)), won = G.players.length > 1 && me.score === top && G.players.filter(p => p.score === top).length === 1;
+  const pp = `Paddy Panic${!team && /[?&]friend=/.test(location.search) ? ` as ${me.col.n}` : ''}`, n = Math.round(me.score), dare = ' Can you beat it?';   // started with "Play as": the line says who
+  if (isFirst()) { const t = G.clock.toFixed(1); return {num:t, unit:'seconds', best:FIRST_BEST && `Best ${FIRST_BEST.toFixed(1)} seconds`, fresh:G.newBest, line:`${we} cleared the first field of ${pp} in ${t} seconds.${dare}`}; }
+  if (MODE === 'mini') {
+    const M = MINI[G.mini], an = /^(8|11$|18$)/.test(n) ? 'an' : 'a'; return {num:`${n}%`, unit:M.unit, best:G.best100 && `Best ${G.best100}%`, fresh:G.newBest,
+      line:team ? `${me.col.n} made ${an} ${n}% perfect ${M.dish} in ${pp}.${dare}` : `I made ${an} ${n}% perfect ${M.dish} in ${pp}.${n >= 99 ? ' Can you match it?' : dare}`};
+  }
+  if (isEndless()) {
+    const k = G.runDone, f = pl(k, 'field'); return {num:k, unit:k === 1 ? 'field' : 'fields', best:RUN_BEST && `Best ${pl(RUN_BEST, 'field')}`, fresh:G.newRunBest,
+      line:k ? `${we} cleared ${f} in one Roguelite run of ${pp}${k >= RUN_BOSS ? ', boss included' : ''}. Can you get further?` : `The very first field of a ${pp} run got ${team ? 'us' : 'me'}. Can you get further?`};
+  }
+  if (ADV) {
+    const s = G.starsGot, b = ADV_STARS[ALV().id] || 0, L = `${ALV().world}-${ALV().num}, ${ALV().name}`, sec = Math.round(G.clearTime ?? G.clock);
+    return {num:`${s} of 3`, unit:'stars', best:b && `Best ${b} of 3`, fresh:G.newStars, line:`${we} cleared level ${L}, in ${sec} seconds${s ? ` with ${s} of 3 stars` : ''} in ${pp}.${dare}`};
+  }
+  if (MODE === 'shelf') return {num:G.team, unit:'points', best:G.coopBest && `Best ${G.coopBest}`, fresh:G.newBest, line:`${we} scored ${G.team} points taking rice from seed to shelf in ${pp}.${dare}`};
+  if (COOP) return {num:G.team, unit:F.plant ? 'points' : 'rice', best:G.coopBest && `Best ${G.coopBest}`, fresh:G.newBest,
+    line:`${we} ${F.plant ? `scored ${G.team} points` : `brought in ${G.team} rice`} on day ${dayIdx + 1}, ${DAY.name}, in ${pp}.${dare}`};
+  return {num:n, unit:'rice', best:G.best && `Best ${G.best}`, fresh:G.newBest,
+    line:team ? `${me.col.n} cut ${n} rice${won ? ' and won' : ' in'} our ${pp} race. Rematch?` : `I cut ${n} rice${won ? ' and won the race' : ' before sunset'} in ${pp}.${dare}`};
+}
+function endNumber(cx, cy, k = 1){
+  const I = endInfo(), t = G.endT - END0() - .6, pop = t < .2 ? .6 + t/.2*.55 : Math.max(1, 1.15 - (t - .2)*.8), big = 88*k, small = 34*k;
+  ctx.font = `700 ${big}px ${PUFF}`; const a = ctx.measureText(String(I.num)).width; ctx.font = `700 ${small}px ${PUFF}`; const b = ctx.measureText(I.unit).width, x = -(a + 14 + b)/2;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop); puffy(String(I.num), x, 0, big, SNAP.red, 'left'); puffy(I.unit, x + a + 14, big*.17, small, INK, 'left'); ctx.restore();
+  const by = cy + 57*k;
+  if (I.fresh) { snapBox(cx - 72, by - 15, 144, 32, 16, SNAP.blue, 3); puffy('New best!', cx, by + 2, 20, SNAP.yellow); }
+  else if (I.best) txt(I.best, cx, by, 19, INK, 'center', 0, 800);
+}
+const canShare = () => onTouch() && !!navigator.share;
+function sendScore(){
+  if (!endReady()) return;
+  const s = `${endInfo().line} https://bedofrice.com`;
+  if (canShare()) navigator.share({text:s}).catch(e => { if (!e || e.name !== 'AbortError') copyText(s); });   // closing the share sheet is fine; a browser that refuses gets a copy
+  else copyText(s);
+}
+function copyText(s){
+  const ok = () => { G.copiedT = G.t; G.toast = null; tone(988, .08, 'triangle', .08); tone(1318, .12, 'triangle', .07, null, .07); };
+  const old = () => {   // browsers and frames without the newer clipboard
+    const a = document.createElement('textarea'); a.value = s; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(a); a.select();
+    let done = false; try { done = document.execCommand('copy'); } catch(e) {} a.remove(); done ? ok() : toast('This browser blocked the copy');
+  };
+  navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(s).then(ok, old) : old();
+}
+// the very same field or level again. After a cleared Roguelite field the run goes on, so there's nothing to repeat
+const canRepeat = () => isFirst() || (ADV && !isEndless());
+function playAgain(){ if (!endReady()) return; if (canRepeat()) beginRound(); else if (!(isEndless() && G.cleared)) startPressed(); }
+// the smaller buttons under Continue: send the score, same again, all the games
+function drawEndPills(cy){
+  G.endPills = []; if (!endReady()) return;
+  const keys = onTouch() ? [] : onKeys() ? ['C', 'R', 'Q'] : ['Y', 'X', 'View'], h = TOUCH ? 54 : 46, size = TOUCH ? 21 : 18;
+  const copied = G.t - (G.copiedT ?? -9) < 2, all = [{label:copied ? 'Copied!' : canShare() ? 'Share my score' : 'Copy my score', cap:keys[0], act:sendScore, hot:true}];
+  if (canRepeat()) all.push({label:'Play again', cap:keys[1], act:playAgain});
+  all.push({label:'All games', cap:keys[2], act:openMenu});
+  ctx.font = `700 ${size}px ${PUFF}`;
+  for (const b of all) { b.kw = b.cap ? 22 + b.cap.length*9 : 0; b.w = ctx.measureText(b.hot ? 'Copy my score' : b.label).width + 28 + (b.kw ? b.kw + 6 : 0); b.h = h; }
+  const row = (list, y) => { let x = W/2 - (list.reduce((a, b) => a + b.w, 0) + (list.length - 1)*10)/2; for (const b of list) { b.x = x; b.y = y - h/2; x += b.w + 10; } };
+  if (UPR) { all[0].w = 360; row(all.slice(0, 1), cy - 66); for (const b of all.slice(1)) b.w = Math.max(b.w, 174); row(all.slice(1), cy); } else row(all, cy);
+  for (const b of all) {
+    snapBox(b.x, b.y, b.w, h, 14, b.hot ? SNAP.blue : '#fff');
+    if (b.kw) { snapBox(b.x + 10, b.y + h/2 - 13, b.kw, 26, 8, SNAP.yellow, 2.5); txt(b.cap, b.x + 10 + b.kw/2, b.y + h/2 + 1, 15, INK, 'center', 0, 900); }
+    puffy(b.label, b.x + (b.kw ? b.kw + 20 : 0) + (b.w - (b.kw ? b.kw + 20 : 0) - (b.kw ? 14 : 0))/2, b.y + h/2 + 2, size, b.hot ? SNAP.yellow : INK);
+    if (TOUCH) zone(b.x - 4, b.y - 5, b.w + 8, h + 10, b.hot ? () => { TC.up = b.act; } : b.act);
+  }
+  G.endPills = all;
+}
 function drawEnd(){
   const k = clamp((G.endT - END0())/.6, 0, 1);
-  base(); ctx.fillStyle = `rgba(58,43,36,${.45*k})`; ctx.fillRect(-2000, -2000, 6000, 6000);
+  base(); if (MODE === 'mini') snapBack(636); else { ctx.fillStyle = `rgba(58,43,36,${.45*k})`; ctx.fillRect(-2000, -2000, 6000, 6000); }
   const zk = winZoom();
   if (zk > .5 && G.zoomOn) {
     const w = G.zoomOn;
@@ -5727,33 +5803,31 @@ function drawEnd(){
   if (F.plant && G.endT < END0() + .6) { txt('...and by autumn', W/2, SKY_H + 60, 40, '#ffe7a0', 'center', 8, 900); return; }
   if (G.endT < END0() + .6) return;
   const ranked = [...G.players].sort((a, b) => b.score - a.score), aw = G.awards;
-  const leftH = ADV ? 350 : COOP ? 350 : 100 + ranked.length*70 + (isFirst() ? 80 : 0), rightH = aw.length ? 100 + aw.length*72 : 0;
-  // + room for the big Continue button. On an upright phone the awards go under the result instead of beside it
-  const slim = UPR || !aw.length, x = slim ? W/2 - 290 : 130, w = slim ? 580 : 1020, y = TOUCH && !UPR ? 60 : 124, h = (UPR ? leftH + rightH - (aw.length ? 20 : 0) : Math.max(leftH, rightH)) + 52 + 70 + (TOUCH ? 54 : 0);
+  const rows = !COOP && ranked.length > 1 ? ranked.length : 0, leftH = MODE === 'shelf' ? 326 : COOP ? (ranked.length > 1 ? 390 : 320) : 212 + rows*62, rightH = aw.length ? 100 + aw.length*72 : 0;
+  // + room for the big Continue button and the smaller ones. On an upright phone the awards go under the result instead of beside it
+  const foot = UPR ? 244 : TOUCH ? 174 : 160, slim = UPR || !aw.length, x = slim ? W/2 - 290 : 130, w = slim ? 580 : 1020, h = (UPR ? leftH + rightH - (aw.length ? 20 : 0) : Math.max(leftH, rightH)) + foot;
+  const y = TOUCH && !UPR ? 50 : COOP ? 64 : clamp((H - h)/2, 64, 150);
   const LX = slim ? x + 20 : x + 24, LW = 540, lc = LX + LW/2, RX = UPR ? LX : x + 594, RW = UPR ? 540 : 402, AY = UPR ? y + leftH - 20 : y;
   if (UPR) endPlace(y, h);
   // the friends who played, in their outfits: standing on the card (upright) or beside it
   if (UPR) G.players.forEach((p, i) => drawDressed(p.slot, W/2 + (i - (G.players.length - 1)/2)*132, y + 10, 150, G.t));
   else if (slim) G.players.forEach((p, i) => { const far = i > 1, left = i % 2; drawDressed(p.slot, W/2 + (left ? -1 : 1)*(far ? 540 : 410), y + h - 10, far ? 190 : 270, G.t); });
   snapCard(x, y, w, h);
-  puffy(isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : G.fainted ? 'Everyone fainted!' : `Sunset! ${G.runDone} fields`) : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : MODE === 'shelf' ? (G.cleared ? 'Season complete!' : 'Out of time!') : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+50, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 38 : 50, SNAP.red);
+  puffy(MODE === 'mini' ? MINI[G.mini].name : isEndless() ? (G.cleared ? (RUN.n % RUN_BOSS === 0 ? 'Boss down! Run complete!' : `Field ${RUN.n} clear!`) : G.fainted ? 'Everyone fainted!' : 'Sunset!') : ADV ? (G.worldDone ? (advIdx === ENDLESS - 1 ? 'All worlds cleared!' : `World ${ALV().world} cleared!`) : `World ${ALV().world}-${ALV().num} clear!`) : MODE === 'shelf' ? (G.cleared ? 'Season complete!' : 'Out of time!') : G.cleared ? 'Field cleared!' : 'Sunset!', lc, y+48, isEndless() && G.cleared && RUN.n % RUN_BOSS === 0 ? 36 : 42, INK);
   if (MODE === 'shelf' && SEASON) drawSeasonResult(LX, LW, y);
   else if (COOP) drawCoopResult(LX, LW, y);
   else {
     const top = ranked[0].score, max = Math.max(1, top);
-    ranked.forEach((p, i) => {
-      const ry = y + 100 + i*70;
-      ctx.fillStyle = '#fff'; rr(ctx, LX, ry, LW, 60, 14); ctx.fill();
-      ctx.fillStyle = p.col.c; rr(ctx, LX, ry, LW*clamp((G.endT-.6)/1, 0, 1)*p.score/max, 60, 14); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; rr(ctx, LX, ry, LW, 60, 14); ctx.stroke();
-      ctx.save(); ctx.translate(LX+40, ry+50); drawRiceBody(p.col, 0, 0, false, p.score === top, p.hat); ctx.restore();
+    endNumber(lc, y + 124);
+    if (rows) ranked.forEach((p, i) => {
+      const ry = y + 212 + i*62;
+      ctx.fillStyle = '#fff'; rr(ctx, LX, ry, LW, 52, 14); ctx.fill();
+      ctx.fillStyle = p.col.c; rr(ctx, LX, ry, LW*clamp((G.endT-.6)/1, 0, 1)*p.score/max, 52, 14); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; rr(ctx, LX, ry, LW, 52, 14); ctx.stroke();
+      ctx.save(); ctx.translate(LX+40, ry+45); drawRiceBody(p.col, 0, 0, false, p.score === top, p.hat); ctx.restore();
       if (p.score === top && p.hat !== 'crown') txt('👑', LX+62, ry+12, 18, '#fff', 'center');
-      txt(`P${p.slot+1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, LX+76, ry+31, 23, INK, 'left', 0, 900);
-      txt(String(Math.round(p.score)), LX+LW-20, ry+31, 34, INK, 'right', 0, 900);
+      txt(`P${p.slot+1} ${p.col.n}${p.input.type === 'bot' ? ' (CPU)' : ''}`, LX+76, ry+27, 23, INK, 'left', 0, 900);
+      txt(String(Math.round(p.score)), LX+LW-20, ry+27, 34, INK, 'right', 0, 900);
     });
-  }
-  if (isFirst()) {
-    txt(`${G.clock.toFixed(1)} s`, lc, y + 200, 44, INK, 'center', 0, 900);
-    txt(G.newBest ? 'Your best time!' : `Best ${FIRST_BEST.toFixed(1)} s`, lc, y + 234, 18, SNAP.blue, 'center', 0, 900);
   }
   // awards, one by one
   if (aw.length) puffy('Awards', RX + RW/2, AY+52, 34, SNAP.red);
@@ -5769,9 +5843,9 @@ function drawEnd(){
     ctx.restore();
   });
   // the big Continue button (A, Start, Space/Enter or a click)
-  drawEndBtn(W/2, y + h - 78 - (TOUCH ? 54 : 0));
-  const best = isFirst() ? 'Next up: pests to bonk and fruit to grab' : ADV && !isEndless() ? (G.newBest ? `New best: ${G.coopBest}` : '') : isEndless() || MODE === 'shelf' ? '' : COOP ? `${G.newBest ? 'New best basket: ' : 'Best basket: '}${G.coopBest}` : `${G.newBest ? 'New best: ' : 'Best: '}${G.best}`;
-  if (TOUCH) endZones(best, y + h); else txt(`${best ? best + '      ' : ''}${onKeys() ? 'Q: all the games' : 'View: all the games'}`, W/2, y + h - 18, 15, INK, 'center', 0, 700);
+  drawEndBtn(W/2, y + h - (UPR ? 194 : TOUCH ? 124 : 114));
+  drawEndPills(y + h - (TOUCH ? 42 : 36));
+  if (TOUCH && endReady() && G.endBtn) zoneBtn(G.endBtn, startPressed);
   if (COOP) drawHatCard(y + h + 14);
 }
 const endReady = () => G.state === 'end' && G.endT > END0() + 1.2;
@@ -5810,34 +5884,28 @@ function drawHatCard(cy){
   ctx.restore();
 }
 function drawCoopResult(LX, LW, y){
-  const lc = LX + LW/2, t = starT();
-  for (let i=0; i<3; i++) {
-    const sx = lc + (i - 1)*100, sy = y + 132, since = G.endT - END0() - .9 - i*.45, on = i < G.starsGot && since > 0;
+  const lc = LX + LW/2, t = starT(), over = isEndless() && !G.cleared;   // a run that's over has no stars for its last field
+  if (!over) for (let i=0; i<3; i++) {
+    const sx = lc + (i - 1)*90, sy = y + 118, since = G.endT - END0() - .9 - i*.45, on = i < G.starsGot && since > 0;
     const sc = !on ? 1 : since < .18 ? .4 + since/.18*.9 : Math.max(1, 1.3 - (since - .18)*1.5);
-    drawStar(sx, sy, 38*sc, on ? SNAP.red : 'rgba(255,255,255,.6)', INK);
+    drawStar(sx, sy, 34*sc, on ? SNAP.red : 'rgba(255,255,255,.6)', INK);
   }
-  if (G.newStars && G.endT > END0() + 1.9) txt(ADV ? 'Your best yet!' : 'Your best for this day!', lc, y + 176, 16, SNAP.blue, 'center', 0, 800);
-  if (ADV) {
-    const L = ALV(), tt = Math.round(G.clearTime ?? G.clock);
-    txt(`Score: ${G.team}`, lc, y + 206, 34, INK, 'center', 0, 900);
-    if (isEndless()) {
-      txt(`★ ${RUN.stars || 0}   ·   ${G.hits ? G.hits + ' hits' : 'no hits'}   ·   Run: ${G.runDone} ${G.runDone === 1 ? 'field' : 'fields'}${G.newRunBest ? ' (new best!)' : `   best ${RUN_BEST}`}      field seed ${RUN.seed}-${RUN.n}`, lc, y + 240, 16, INK2, 'center', 0, 700);
-    } else txt(`Cleared in ${tt} s, ${G.hits ? G.hits + ' hits' : 'no hits!'}      ★★★ under ${L.par} s with no hits`, lc, y + 240, 16, INK2, 'center', 0, 700);
-  } else {
-    txt(`${F.plant ? 'Planted' : 'Basket'}: ${G.team} ${F.plant ? 'points' : 'rice'}`, lc, y + 206, 34, INK, 'center', 0, 900);
-    txt(`Day ${dayIdx + 1}: ${DAY.name}      ★ ${t[0]}      ★★ ${t[1]}      ★★★ ${t[2]}`, lc, y + 240, 16, INK2, 'center', 0, 700);
-  }
+  endNumber(lc, y + (over ? 160 : 196), over ? 1.25 : 1);
+  const lines = [];
+  if (isEndless()) lines.push(`★ ${RUN.stars || 0} in this run   ·   ${G.hits ? pl(G.hits, 'hit') : 'no hits'}`);
+  else if (ADV) { const L = ALV(); lines.push(`Cleared in ${Math.round(G.clearTime ?? G.clock)} s, ${G.hits ? pl(G.hits, 'hit') : 'no hits!'}   ·   ${G.team} points`); if (G.starsGot < 3) lines.push(`★★★ under ${L.par} s with no hits`); }
+  else lines.push(`Day ${dayIdx + 1}: ${DAY.name}      ★ ${t[0]}      ★★ ${t[1]}      ★★★ ${t[2]}`);
   const lost = [];
   if (G.lostDuck) lost.push(`the ducks ate ${G.lostDuck}`);
   if (G.lostRain) lost.push(`the rain soaked ${G.lostRain}`);
   if (G.lostBirds) lost.push(`the sparrows ate ${G.lostBirds}`);
   if (ST.pen) lost.push(`${G.ducks.filter(d => d.penned).length} of ${G.ducks.length} ducks penned`);
   if (F.plant) lost.push(`${PLANT.filter(c => c.s).length} of ${PLANT.length} spots planted`);
-  const line = lost.join(', ');
-  txt(line ? line[0].toUpperCase() + line.slice(1) + '.' : 'Nothing lost!', lc, y + 264, 16, INK2, 'center', 0, 700);
+  const line = lost.join(', '); if (line) lines.push(line[0].toUpperCase() + line.slice(1) + '.');
+  lines.slice(0, 2).forEach((l, i) => txt(l, lc, y + 284 + i*23, 16, INK2, 'center', 0, 700));
   const ps = G.players, cw = 126, x0 = lc - (ps.length*(cw + 8) - 8)/2;
-  ps.forEach((p, i) => {
-    const cx = x0 + i*(cw + 8), cy = y + 288;
+  if (ps.length > 1) ps.forEach((p, i) => {   // who did what, when there's more than one of you
+    const cx = x0 + i*(cw + 8), cy = y + 324;
     snapBox(cx, cy, cw, 52, 14, p.col.c, 3);
     ctx.save(); ctx.translate(cx + 28, cy + 46); ctx.scale(.75, .75); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
     txt(`P${p.slot+1}`, cx + 56, cy + 15, 13, INK, 'left', 0, 800);
@@ -5884,6 +5952,7 @@ addEventListener('pointerdown', e => {
     if (on({x:520, y:380, w:640, h:64})) return switchLevel(lx < 840 ? -1 : 1);
     return;
   }
+  if (endReady()) { const b = (G.endPills || []).find(on); if (b) return b.act(); }
   if (endReady() && on(G.endBtn)) return startPressed();
   if (G.state !== 'paused') return;
   pauseItems().forEach((_, i) => {
@@ -6041,12 +6110,6 @@ function drawTallMenu(){
   const by = cy + 316; ctx.save(); ctx.translate(W/2, by); ctx.scale(1.4, 1.4); const b = snapBtn(0, 0, 'Play'); ctx.restore(); zone(W/2 + b.x*1.4, by + b.y*1.4, b.w*1.4, b.h*1.4, startPressed);
   menuFriends(W/2 - 250, cy + 454, 88, W/2 + 200);
 }
-function endZones(best, y1){
-  if (best) txt(best, W/2, y1 - 80, UPR ? 18 : 17, INK, 'center', 0, 800);
-  if (!endReady()) return;
-  if (G.endBtn) zoneBtn(G.endBtn, startPressed);
-  pillBtn(W/2, y1 - 38, 230, 46, 'All the games', 20, openMenu);
-}
 // the run map, upright: the whole path fits, so it's drawn as tall as the phone. Returns the top edge and where the red floor starts
 function mapPlace(){
   const s = Math.min(IW/660, (IH - SAFE.t - SAFE.b)/1130); place(s, W/2, 0, IW/2, 0);
@@ -6116,6 +6179,7 @@ addEventListener('pointermove', e => {
   const dx = K.x - K.x0, dy = K.y - K.y0, d = Math.hypot(dx, dy); if (d > STICK_R*1.3) { const over = d - STICK_R*1.3; K.x0 += dx/d*over; K.y0 += dy/d*over; }   // slide far and the stick comes along
 });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
+  const up = TC.up; TC.up = null; if (up && ev === 'pointerup') up();   // a phone only opens its share sheet when the finger lifts
   if (TC.stick && TC.stick.id === e.pointerId) TC.stick = null;
   if (TC.btn.delete(e.pointerId) && !TC.btn.size) TC.q.push(false);
 });
