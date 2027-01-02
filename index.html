@@ -96,6 +96,50 @@
         .side { display: block; position: relative; } .stamps { display: block; position: static; padding: 0; } .free, .code { position: absolute; z-index: 1; } .free { width: 21vw; left: 5vw; bottom: calc(100% + 8px); } .code { width: 20vw; right: 5vw; bottom: calc(100% + 18px); transform: none; }
       }
 
+      /* meet the friends: one street snap profile at a time (friends.js draws it) */
+      .meet { --h: clamp(300px, 41vw, 520px); --u: calc(var(--h) / 66); --far: calc(42 * var(--u)); position: relative; overflow: hidden; padding: 56px 20px 64px; border-top: 6px solid var(--ink); background: var(--c, #ff9d90); transition: background-color .25s; }
+      .meet > h2 { font: 700 clamp(38px, 7vw, 84px)/1 var(--title); }
+      .tabs { display: flex; justify-content: center; gap: clamp(6px, 1.4vw, 16px); margin: 24px auto 0; }
+      .tab { flex: 0 1 132px; min-width: 0; padding: 8px 4px 9px; border: 4px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font: 700 clamp(14px, 1.6vw, 19px)/1.1 var(--title); cursor: pointer; box-shadow: 0 5px 0 var(--ink); transition: transform .12s, box-shadow .12s; }
+      .tab svg { display: block; height: 62px; width: 100%; margin-bottom: 4px; }
+      .tab:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); }
+      .tab[aria-selected=true] { background: var(--ink); color: var(--yellow); transform: translateY(5px); box-shadow: none; }
+      .tab:focus-visible, .meet .play:focus-visible, .chip:focus-visible, .big:focus-visible, .profile:focus-visible { outline: 4px solid var(--blue); outline-offset: 4px; }
+      .profile { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 24px; max-width: 1080px; margin: 34px auto 0; border-radius: 18px; }
+      .stage { position: relative; height: var(--h); }
+      .big, .pal, .tool { position: absolute; left: 50%; pointer-events: none; }
+      .big, .pal { top: 0; width: calc(38 * var(--u)); height: var(--h); margin-left: calc(-19 * var(--u)); border: 0; background: none; transform-origin: 50% 92%; }
+      .big { pointer-events: auto; cursor: pointer; border-radius: 18px; } .big svg, .pal svg { display: block; width: 100%; height: 100%; overflow: visible; }
+      .pal, .tool { opacity: 0; } .tool { top: calc(28 * var(--u)); width: calc(22 * var(--u)); height: calc(22 * var(--u)); margin: calc(-11 * var(--u)) 0 0 calc(-11 * var(--u)); overflow: visible; }
+      .big.in { animation: pose .5s cubic-bezier(.3, 1.4, .5, 1); }
+      .card { padding: 26px 28px 30px; background: #fff; border: 4px solid var(--ink); border-radius: 18px; text-align: left; transform: rotate(.8deg); }
+      .card h3 { font: 700 clamp(46px, 6vw, 76px)/.95 var(--title); color: var(--red); }
+      .says { margin-top: 10px; font: clamp(18px, 1.7vw, 21px)/1.4 var(--note); -webkit-text-stroke: .5px var(--ink); text-wrap: balance; }
+      .card dl { margin: 18px 0 24px; } .card dl > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 13px 0; border-top: 3px dashed var(--ink); }
+      .card dl > div:last-child { border-bottom: 3px dashed var(--ink); }
+      .card dt { grid-column: 1; font-size: 14px; line-height: 1.3; } .card dd { grid-column: 1; font-size: 19px; line-height: 1.3; } .card dd.how { margin-top: 4px; font-size: 15px; line-height: 1.45; }
+      .chip { grid-column: 2; grid-row: 1 / 4; min-height: 44px; padding: 8px 14px 9px; border: 3px solid var(--ink); border-radius: 10px; background: var(--yellow); color: var(--ink); font: 15px/1.2 var(--text); cursor: pointer; } .chip:active { transform: translateY(2px); }
+      .card .play { width: 100%; background: var(--red); color: #fff; }
+      .same { margin-top: 20px; font-size: 14px; line-height: 1.4; text-align: center; text-wrap: balance; }
+      @media (max-width: 760px) {
+        .meet { --h: clamp(230px, 66vw, 300px); --far: calc(33 * var(--u)); padding: 40px 16px 44px; } .profile { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 24px; }
+        .tabs { margin-top: 18px; } .tab { border-width: 3px; } .tab svg { height: 46px; } .card { padding: 20px 18px 24px; } .card dd { font-size: 17px; } .card .play { font-size: 19px; padding: 17px 12px; }
+      }
+      /* the moves, as the game does them: swing, swing, spin; throw and catch; call it back; spin together */
+      .m-spin .big { animation: m-spin 1.5s; } .m-spin .tool { animation: m-spin-t 1.5s; }
+      .m-throw .big { animation: m-throw 1.7s; } .m-throw .tool { animation: m-throw-t 1.7s; }
+      .m-call .big { animation: m-call 1.9s; } .m-call .tool { animation: m-call-t 1.9s; }
+      .m-both .big { animation: m-both 1.9s; } .m-both .pal { animation: m-pal 1.9s; } .m-both .tool { animation: m-both-t 1.9s; }
+      @keyframes m-spin { 0%, 100% { transform: none; } 10% { transform: rotate(10deg) scale(1.06, .95); } 22% { transform: none; } 32% { transform: rotate(-10deg) scale(1.06, .95); } 44% { transform: scale(1.1, .86); } 54% { transform: translateY(-7%) scaleX(.2); } 62% { transform: translateY(-9%) scaleX(-1); } 70% { transform: translateY(-7%) scaleX(.2); } 80% { transform: none; } 88% { transform: scale(1.06, .94); } }
+      @keyframes m-spin-t { 0%, 100% { opacity: 0; transform: rotate(-70deg) translateX(calc(24 * var(--u))); } 4%, 88% { opacity: 1; } 14%, 22% { transform: rotate(50deg) translateX(calc(24 * var(--u))); } 36%, 44% { transform: rotate(-90deg) translateX(calc(24 * var(--u))); } 78%, 88% { transform: rotate(300deg) translateX(calc(27 * var(--u))); } }
+      @keyframes m-throw { 0%, 100% { transform: none; } 24% { transform: rotate(-9deg) scale(1.1, .9); } 32% { transform: rotate(9deg) scale(.95, 1.05); } 44%, 78% { transform: none; } 86% { transform: scale(1.1, .9); } }
+      @keyframes m-throw-t { 0% { opacity: 0; transform: translate(calc(-21 * var(--u)), 0) rotate(-60deg); } 6%, 24% { opacity: 1; transform: translate(calc(-23 * var(--u)), calc(-4 * var(--u))) rotate(-90deg); animation-timing-function: ease-out; } 56% { transform: translate(var(--far), calc(-12 * var(--u))) rotate(900deg); animation-timing-function: ease-in; } 84% { opacity: 1; transform: translate(calc(21 * var(--u)), 0) rotate(1800deg); } 94% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(21 * var(--u)), 0) rotate(1800deg); } }
+      @keyframes m-call { 0%, 100% { transform: none; } 8% { transform: rotate(-9deg); } 16% { transform: rotate(9deg); } 28%, 56% { transform: none; } 62% { transform: scale(1.12, .86); } 68% { transform: translateY(-9%) scale(.95, 1.06); } 80% { transform: none; } 84% { transform: scale(1.1, .9); } }
+      @keyframes m-call-t { 0% { opacity: 0; transform: translate(calc(21 * var(--u)), 0); } 6%, 14% { opacity: 1; transform: translate(calc(21 * var(--u)), 0); animation-timing-function: ease-out; } 40% { transform: translate(var(--far), calc(-18 * var(--u))) rotate(900deg); animation-timing-function: linear; } 66% { transform: translate(var(--far), calc(-19 * var(--u))) rotate(1500deg); animation-timing-function: ease-in; } 80% { opacity: 1; transform: translate(calc(21 * var(--u)), 0) rotate(2160deg); } 94% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(21 * var(--u)), 0) rotate(2160deg); } }
+      @keyframes m-both { 0%, 100% { transform: none; } 22%, 40% { transform: translateX(-34%); } 48% { transform: translate(-34%, -7%) scaleX(.2); } 56% { transform: translate(-34%, -9%) scaleX(-1); } 64% { transform: translate(-34%, -7%) scaleX(.2); } 72%, 84% { transform: translateX(-34%); } }
+      @keyframes m-pal { 0% { opacity: 1; transform: translateX(190%); } 22%, 40% { opacity: 1; transform: translateX(46%); } 48% { transform: translate(46%, -7%) scaleX(.2); } 56% { transform: translate(46%, -9%) scaleX(-1); } 64% { transform: translate(46%, -7%) scaleX(.2); } 72%, 84% { opacity: 1; transform: translateX(46%); } 100% { opacity: 1; transform: translateX(190%); } }
+      @keyframes m-both-t { 0%, 34% { opacity: 0; transform: rotate(-90deg) translateX(calc(34 * var(--u))); } 40%, 72% { opacity: 1; } 72% { transform: rotate(450deg) translateX(calc(34 * var(--u))); } 80%, 100% { opacity: 0; transform: rotate(450deg) translateX(calc(34 * var(--u))); } }
+
       /* the game */
       .game { position: relative; background: var(--blue); color: #fff; padding: 72px 20px 0; border-top: 6px solid var(--ink); }
       .game h2 { font: 700 clamp(46px, 12vw, 128px)/.95 var(--title); color: var(--yellow); animation: wobble 4s ease-in-out infinite; }
@@ -123,7 +167,7 @@
       .stickers p { margin: 10px auto 0; max-width: 24ch; font-size: 18px; line-height: 1.45; text-wrap: balance; }
       footer { padding: 26px 20px calc(26px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--yellow); font-size: 15px; line-height: 1.9; }
       footer a { color: inherit; text-underline-offset: 4px; display: inline-block; padding: 6px 4px; }
-      @media (prefers-reduced-motion: reduce) { .game h2, .friend svg, .blink, .friend.snap svg, .friend.snap::after { animation: none; } .play, .cut, .bar .count { transition: none; } .friend.snap::after { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .game h2, .friend svg, .blink, .friend.snap svg, .friend.snap::after { animation: none; } .play, .cut, .bar .count { transition: none; } .friend.snap::after { opacity: 0; } .meet, .tab { transition: none; } .big.in { animation: none; } #p-show, .tool, .pal { display: none; } }
     </style>
   </head>
   <body>
@@ -151,6 +195,28 @@
             <p class="tagline">Cut the rice, bonk the pests, grab the fruit.</p>
             <a class="play" href="/_toys/harvest-race/#play"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Play</a>
             <p class="needs"><span class="mouse">Free, in your browser. Or click a friend for a new outfit.</span><span class="touch">Free, and made for two thumbs. Or tap a friend for a new outfit!</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="meet" id="meet" aria-labelledby="meet-h" hidden>
+        <h2 id="meet-h">Meet the friends</h2>
+        <div class="tabs" id="tabs" role="tablist" aria-labelledby="meet-h"></div>
+        <div class="profile" id="profile" role="tabpanel" tabindex="0">
+          <div class="stage" id="stage">
+            <div class="pal" id="pal" aria-hidden="true"></div>
+            <button class="big" id="big" type="button"></button>
+            <svg class="tool" viewBox="-14 -11 28 28" aria-hidden="true"><g fill="none" stroke-linecap="round" transform="translate(-6 -1)"><path d="M0 3V13M-1 0A7 7 0 1 1 12.24 3.18" stroke="#fff" stroke-width="9"/><path d="M0 3V13" stroke="#6b4022" stroke-width="3.6"/><path d="M-1 0A7 7 0 1 1 12.24 3.18" stroke="#3a3f46" stroke-width="5.2"/><path d="M-1 0A7 7 0 1 1 12.24 3.18" stroke="#e8edf2" stroke-width="2.8"/></g></svg>
+          </div>
+          <div class="card">
+            <h3 id="p-name"></h3>
+            <p class="says" id="p-says"></p>
+            <dl>
+              <div><dt>Wearing</dt><dd id="p-wear" aria-live="polite"></dd><dd style="display:contents"><button class="chip" id="p-dress" type="button">New outfit</button></dd></div>
+              <div><dt>Signature move</dt><dd id="p-move"></dd><dd class="how" id="p-how"></dd><dd style="display:contents"><button class="chip" id="p-show" type="button">Show me</button></dd></div>
+            </dl>
+            <a class="play" id="p-play" href="/_toys/harvest-race/#play"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15L15 9z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <span id="p-as"></span></a>
+            <p class="same">Every friend can do every move, so pick your favourite.</p>
           </div>
         </div>
       </section>

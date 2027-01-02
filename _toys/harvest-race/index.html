@@ -163,6 +163,9 @@ const COLORS = [
   {c:'#f2b632', d:'#b07d10', n:'Tamago'},
   {c:'#9a85ef', d:'#5f4bb5', n:'Ube'},
 ];
+// "Play as Matcha" on bedofrice.com (?friend=matcha): that friend trades places with Salmon and becomes P1
+const PICKED = Math.max(0, COLORS.findIndex(c => c.n.toLowerCase() === new URLSearchParams(location.search).get('friend')));
+[COLORS[0], COLORS[PICKED]] = [COLORS[PICKED], COLORS[0]];
 const SPAWNS = [[BUND.x0+14,BUND.y0+16],[BUND.x1-14,BUND.y0+16],[BUND.x0+14,BUND.y1-8],[BUND.x1-14,BUND.y1-8]];
 
 const spawnOf = slot => LV.box ? [LV.box.x0 + 34 + (slot%2)*26, (LV.box.y0 + LV.box.y1)/2 - 30 + slot*24] : SPAWNS[slot];
@@ -5582,6 +5585,7 @@ function drawDressed(i, x, y, h, t){   // standing on (x, y), h tall, hopping in
   else { ctx.scale(h/52, h/52); drawRiceBody(COLORS[i], 0, 0, false, false, 'none'); }
   ctx.restore();
 }
+[DRESSED[0], DRESSED[PICKED]] = [DRESSED[PICKED], DRESSED[0]];
 function snapBox(x, y, w, h, r, fill, lw = 4){ ctx.fillStyle = fill; rr(ctx, x, y, w, h, r); ctx.fill(); ctx.strokeStyle = SNAP.ink; ctx.lineWidth = lw; ctx.stroke(); }
 // Play, as on the cover: white, thick outline, hard shadow
 function snapBtn(cx, cy, label, t = 9){

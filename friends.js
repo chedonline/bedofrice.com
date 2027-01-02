@@ -1,6 +1,7 @@
 /* The rice friends on the cover, dressed for a street snap.
    Same body, face and colours as in Paddy Panic (onigiri() in _toys/harvest-race/index.html); only the outfits are new.
-   Click or tap a friend: snap, and they change into their next look. */
+   Click or tap a friend: snap, and they change into their next look.
+   Below the cover, "Meet the friends" shows one of them large, with a profile and "Play as". */
 (function () {
   'use strict';
   const INK = '#3a2b24';
@@ -78,13 +79,14 @@
   const svg = (c, l) => { const d = drawing(c, l); return `<clipPath id="rice-${c.k}"><path d="${BODY}"/></clipPath><g class="edge">${d}</g>${d}`; };
 
   const cover = document.getElementById('cover'), found = document.getElementById('found'), seen = new Set();
+  let meet = null, changed = null;   // the profile below follows the cover
   const friends = CAST.map((c, i) => {
     const b = document.getElementById('f-' + c.k), s = b.querySelector('svg'), t = b.querySelector('.wearing');
     const f = { b, i: 0 };
-    f.dress = n => { f.i = n; const l = c.looks[n]; s.innerHTML = svg(c, l); t.textContent = l.t; b.setAttribute('aria-label', `${c.name}, wearing: ${l.t}. Change outfit.`); seen.add(c.k + n); f.face = [...s.querySelectorAll('.look')]; };
+    f.dress = n => { f.i = n; const l = c.looks[n]; s.innerHTML = svg(c, l); t.textContent = l.t; b.setAttribute('aria-label', `${c.name}, wearing: ${l.t}. Change outfit.`); seen.add(c.k + n); f.face = [...s.querySelectorAll('.look')]; if (changed) changed(i); };
     f.dress(0);
     b.addEventListener('click', () => {
-      f.dress((f.i + 1) % c.looks.length);
+      f.dress((f.i + 1) % c.looks.length); if (meet) meet(i);
       b.classList.remove('snap'); void b.offsetWidth; b.classList.add('snap');
       const all = CAST.reduce((n, a) => n + a.looks.length, 0);
       found.textContent = seen.size === all ? `All ${all} looks!` : `${seen.size} of ${all} looks`; found.parentNode.classList.add('on');
@@ -100,4 +102,41 @@
       for (const g of f.face) g.setAttribute('transform', `translate(${(dx / d * 2.4 * k).toFixed(2)} ${(dy / d * 1.2 * k).toFixed(2)})`);
     }
   });
+
+  // ---- meet the friends: who they are, what they wear, their move (each one is a real move in the game) ----
+  const BIO = {
+    s: { c: '#ff9d90', says: 'First into the rice. Never first to look.', move: 'The big spin', how: 'Three quick swings. The third one cuts all the way around.', go: 'spin' },
+    m: { c: '#5fd6c6', says: 'Has a plan. Panics right on schedule.', move: 'The long throw', how: 'Hold the sickle, then let go. The longer the hold, the farther it flies.', go: 'throw' },
+    t: { c: '#ffb52e', says: 'Small field. Big entrance.', move: 'The call back', how: 'Throw the sickle, then tap. It turns around and comes home.', go: 'call' },
+    u: { c: '#b3a1ff', says: 'Fast asleep until somebody says race.', move: 'The double spin', how: 'In Co-op days, swing at the same moment as a friend standing close.', go: 'both' },
+  };
+  const $ = id => document.getElementById(id), tabs = $('tabs'), stage = $('stage'), big = $('big');
+  const own = (html, k, name) => html.replaceAll('rice-' + k, name + '-' + k);   // each drawing needs its own clip name
+  const drawn = (i, name) => { const c = CAST[i]; return `<svg viewBox="-19 -44 38 66" aria-hidden="true">${own(svg(c, c.looks[friends[i].i]), c.k, name)}</svg>`; };
+  let now = -1;
+  const tab = CAST.map((c, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tab'; b.id = 'tab-' + c.k; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'profile');
+    b.addEventListener('click', () => meet(i)); tabs.append(b); return b;
+  });
+  const face = i => { const c = CAST[i]; tab[i].innerHTML = `<svg viewBox="-24 -47 48 48.5" aria-hidden="true">${own(svg(c, c.looks[friends[i].i]), c.k, 'face')}</svg>${c.name}`; };
+  const wear = () => { const c = CAST[now], l = c.looks[friends[now].i]; big.innerHTML = drawn(now, 'big'); $('p-wear').textContent = l.t[0].toUpperCase() + l.t.slice(1); big.setAttribute('aria-label', `${c.name}, wearing: ${l.t}. Change outfit.`); };
+  const play = (el, cl) => { el.classList.remove(cl); void el.offsetWidth; el.classList.add(cl); };
+  const still = () => { stage.className = 'stage'; big.classList.remove('in'); };
+  changed = i => { face(i); if (i === now) { still(); wear(); play(big, 'in'); } };
+  meet = i => {
+    if (i === now) return;
+    now = i; const c = CAST[i], b = BIO[c.k]; still(); wear(); play(big, 'in');
+    $('meet').style.setProperty('--c', b.c); $('p-name').textContent = c.name; $('p-says').textContent = b.says; $('p-move').textContent = b.move; $('p-how').textContent = b.how;
+    $('p-as').textContent = 'Play as ' + c.name; $('p-play').href = `/_toys/harvest-race/?friend=${c.name.toLowerCase()}#play`;
+    $('profile').setAttribute('aria-labelledby', tab[i].id); tab.forEach((t, j) => { t.setAttribute('aria-selected', j === i); t.tabIndex = j === i ? 0 : -1; });
+  };
+  const dress = () => friends[now].dress((friends[now].i + 1) % CAST[now].looks.length);
+  big.addEventListener('click', dress); $('p-dress').addEventListener('click', dress);
+  $('p-show').addEventListener('click', () => { still(); const go = BIO[CAST[now].k].go; if (go === 'both') $('pal').innerHTML = drawn((now + 1) % 4, 'pal'); play(stage, 'm-' + go); stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  stage.addEventListener('animationend', e => { if (e.target === big && e.animationName.startsWith('m-')) still(); });
+  tabs.addEventListener('keydown', e => {
+    const n = { ArrowRight: now + 1, ArrowDown: now + 1, ArrowLeft: now + 3, ArrowUp: now + 3, Home: 0, End: 3 }[e.key]; if (n === undefined) return;
+    e.preventDefault(); meet(n % 4); tab[now].focus();
+  });
+  CAST.forEach((c, i) => face(i)); meet(0); $('meet').hidden = false;
 })();
