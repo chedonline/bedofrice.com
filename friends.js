@@ -1,9 +1,13 @@
+/* The only place the rice friends are drawn: the cover uses it, and so do Paddy Panic (_toys/harvest-race/index.html) and the
+   paddy under the cover (cast.js), through window.WARDROBE. So the friend you see is the friend you play.
+   Your pick and everyone's outfits are kept in the browser (riceFriends). */
 /* The rice friends on the cover, dressed for a street snap.
    Same body, face and colours as in Paddy Panic (onigiri() in _toys/harvest-race/index.html); only the outfits are new.
    Click or tap a friend: snap, and they change into their next look. */
 (function () {
   'use strict';
   const INK = '#3a2b24';
+  const DEFS = `<pattern id="check" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="scale(.24)"><rect width="28" height="28" fill="#fff"/><rect width="14" height="28" fill="#ff3d6e" opacity=".5"/><rect width="28" height="14" fill="#ff3d6e" opacity=".5"/></pattern> <pattern id="leopard" width="64" height="58" patternUnits="userSpaceOnUse" patternTransform="scale(.17)"><rect width="64" height="58" fill="#ffb21f"/><g transform="translate(14 12) rotate(0)"><ellipse rx="6" ry="5" fill="#d9731a"/><path d="M-9 2A9 8 0 0 1 4-8M9-1A9 8 0 0 1-3 8" stroke="#3a1c14" stroke-width="5" fill="none" stroke-linecap="round"/></g><g transform="translate(46 18) rotate(50)"><ellipse rx="6" ry="5" fill="#d9731a"/><path d="M-9 2A9 8 0 0 1 4-8M9-1A9 8 0 0 1-3 8" stroke="#3a1c14" stroke-width="5" fill="none" stroke-linecap="round"/></g><g transform="translate(24 40) rotate(100)"><ellipse rx="6" ry="5" fill="#d9731a"/><path d="M-9 2A9 8 0 0 1 4-8M9-1A9 8 0 0 1-3 8" stroke="#3a1c14" stroke-width="5" fill="none" stroke-linecap="round"/></g><g transform="translate(56 48) rotate(150)"><ellipse rx="6" ry="5" fill="#d9731a"/><path d="M-9 2A9 8 0 0 1 4-8M9-1A9 8 0 0 1-3 8" stroke="#3a1c14" stroke-width="5" fill="none" stroke-linecap="round"/></g></pattern>`;
   const COL = { s: ['#ff7b6b', '#c4473b'], m: ['#38b7a8', '#1f7d72'], t: ['#f2b632', '#b07d10'], u: ['#9a85ef', '#5f4bb5'] };
   const BODY = 'M-4.08-31.96Q0-35.36 4.08-31.96Q17-13.6 16.32-4.76Q15.64 0 10.2 0L-10.2 0Q-15.64 0-16.32-4.76Q-17-13.6-4.08-31.96Z';
   const put = (x, y, s, r, g) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" style="--e:${(9.4 / s).toFixed(1)}px">${g}</g>`;
@@ -36,27 +40,29 @@
   const zig = (a, b) => cloth(a, line('M-20-9L-14-3-8-9-2-3 4-9 10-3 16-9 22-3', b, 1.7));
   const stripes = f => cloth('#fff', line('M-20-6H20M-20-2H20', f, 2));
   const checks = cloth('url(#check)', line('M-20-9H20', INK, 1.4) + p('M-7-9Q0-3 7-9Z', '#fff', INK, 1.2)), leopard = cloth('url(#leopard)');
-  const feet = l => [-7, 7].map(x => `<g transform="translate(${x} 0)"><rect x="-3" y="-2" width="6" height="12" fill="#fff" stroke="${INK}" stroke-width="1.6"/>${l.warm ? p('M-5.4 2Q0 0 5.4 2L6.4 10Q0 12-6.4 10Z', l.warm, INK, 1.6) + line('M-5 5Q0 7 5 5M-5.6 8Q0 10 5.6 8', '#fff', 1.1, .8) : `<path d="M-3 2H3M-3 5.4H3M-3 8.6H3" stroke="${l.sock}" stroke-width="1.7"/>`}${p('M-5 10H4Q8 11 8 15H-5Z', l.shoe, INK, 1.7)}<rect x="-5.6" y="15" width="14.2" height="5" rx="1.4" fill="${l.sole || '#fff'}" stroke="${INK}" stroke-width="1.7"/></g>`).join('');
+  const foot = (l, x) => `<g transform="translate(${x} 0)"><rect x="-3" y="-2" width="6" height="12" fill="#fff" stroke="${INK}" stroke-width="1.6"/>${l.warm ? p('M-5.4 2Q0 0 5.4 2L6.4 10Q0 12-6.4 10Z', l.warm, INK, 1.6) + line('M-5 5Q0 7 5 5M-5.6 8Q0 10 5.6 8', '#fff', 1.1, .8) : `<path d="M-3 2H3M-3 5.4H3M-3 8.6H3" stroke="${l.sock}" stroke-width="1.7"/>`}${p('M-5 10H4Q8 11 8 15H-5Z', l.shoe, INK, 1.7)}<rect x="-5.6" y="15" width="14.2" height="5" rx="1.4" fill="${l.sole || '#fff'}" stroke="${INK}" stroke-width="1.7"/></g>`;
+  const feet = l => foot(l, -7) + foot(l, 7);
 
   // ---- the looks ----
   const pink = ['#ff4fa0', '#c21d6d'], RED = '#ff2e4c', BLUE = '#1b4dff', LIME = '#8cf04a';
+  // small: the headgear redrawn for the size of the game, with fewer and bigger pieces, where the cover's would blur
   const CAST = [
     { k: 's', name: 'Salmon', looks: [
-      { t: 'beret, checks', wear: checks, top: beret(RED) + put(9, -26, .1, 0, heart('#fff')), feet: { shoe: RED, sock: RED } },
+      { t: 'beret, checks', wear: checks, top: beret(RED) + put(9, -26, .1, 0, heart('#fff')), small: beret(RED) + put(10, -26, .15, 0, heart('#fff')), feet: { shoe: RED, sock: RED } },
       { t: 'headphones, leopard', eyes: 'happy', mouth: 'open', wear: leopard, top: phones('#18c2d8'), feet: { shoe: '#18c2d8', warm: '#ffe23f' } },
       { t: 'cream hat, stripes', eyes: 'wink', mouth: 'open', wear: stripes('#ff4fa0'), top: cream + put(1, -44, .16, 0, berry), feet: { shoe: '#ff8fb8', sock: '#ff4fa0' } }] },
     { k: 'm', name: 'Matcha', looks: [
       { t: 'bucket hat, stripes', eyes: 'heart', mouth: 'open', wear: stripes(BLUE), top: bucket, feet: { shoe: '#2a1f3d', sole: LIME, warm: '#ff8fd0' } },
-      { t: 'star clip, checks', mouth: 'cat', wear: checks, top: put(-6, -30, .19, -12, star()) + put(8, -26, .1, 0, daisy), feet: { shoe: '#ffb21f', sock: RED } },
+      { t: 'star clip, checks', mouth: 'cat', wear: checks, top: put(-6, -30, .19, -12, star()) + put(8, -26, .1, 0, daisy), small: put(-6, -31, .24, -12, star()) + put(9, -26, .17, 0, daisy), feet: { shoe: '#ffb21f', sock: RED } },
       { t: 'cat ears, zigzag', eyes: 'happy', mouth: 'cat', wear: zig('#ff4fa0', '#fff'), top: ears('#2a1f3d'), feet: { shoe: '#ff4fa0', sole: '#2a1f3d', warm: '#fff3dc' } }] },
     { k: 't', name: 'Tamago', looks: [
-      { t: 'big bow, leopard', mouth: 'cat', wear: leopard, top: put(-1, -34, .27, 0, bow(...pink)) + put(10, -22, .12, 0, star('#7fdcff')), feet: { shoe: '#ff4fa0', warm: '#fff3dc' } },
+      { t: 'big bow, leopard', mouth: 'cat', wear: leopard, top: put(-1, -34, .27, 0, bow(...pink)) + put(10, -22, .12, 0, star('#7fdcff')), small: put(-1, -34, .27, 0, bow(...pink)) + put(11, -23, .15, 0, star('#7fdcff')), feet: { shoe: '#ff4fa0', warm: '#fff3dc' } },
       { t: 'heart shades, zigzag', eyes: 'none', mouth: 'open', wear: zig('#2a1f3d', '#ffe23f'), top: shades + beret('#9a85ef'), feet: { shoe: '#2a1f3d', sole: '#ffe23f', sock: '#9a85ef' } },
       { t: 'berry on top, stripes', eyes: 'star', mouth: 'open', wear: stripes(RED), top: put(1, -36, .25, 6, berry), feet: { shoe: RED, sole: LIME, warm: '#b8efe0' } }] },
     { k: 'u', name: 'Ube', looks: [
-      { t: 'every clip at once', eyes: 'wink', mouth: 'open', wear: zig('#2a1f3d', '#fff'), top: put(-8, -28, .12, 0, daisy) + put(-1, -32, .13, 0, berry) + put(7, -29, .12, 10, candy('#7fdcff')) + put(11, -23, .09, 0, heart(RED)), feet: { shoe: BLUE, sole: '#ffe23f', sock: '#8a4dff' } },
+      { t: 'every clip at once', eyes: 'wink', mouth: 'open', wear: zig('#2a1f3d', '#fff'), top: put(-8, -28, .12, 0, daisy) + put(-1, -32, .13, 0, berry) + put(7, -29, .12, 10, candy('#7fdcff')) + put(11, -23, .09, 0, heart(RED)), small: put(-9, -28, .18, 0, daisy) + put(10, -27, .16, 0, heart(RED)) + put(0, -35, .2, 0, berry), feet: { shoe: BLUE, sole: '#ffe23f', sock: '#8a4dff' } },
       { t: 'nightcap at noon', eyes: 'sleep', mouth: 'o', wear: stripes('#9a85ef'), top: nightcap, feet: { shoe: '#8fdcff', warm: '#ffc4dc' } },
-      { t: 'lollipop, checks', eyes: 'star', mouth: 'open', wear: checks, top: put(5, -37, .22, 16, lolly) + put(-6, -28, .13, -10, bow('#ffe23f', '#e8a800')), feet: { shoe: '#ff8fb8', sole: BLUE, sock: BLUE } }] },
+      { t: 'lollipop, checks', eyes: 'star', mouth: 'open', wear: checks, top: put(5, -37, .22, 16, lolly) + put(-6, -28, .13, -10, bow('#ffe23f', '#e8a800')), small: put(5, -37, .22, 16, lolly) + put(-7, -28, .18, -10, bow('#ffe23f', '#e8a800')), feet: { shoe: '#ff8fb8', sole: BLUE, sock: BLUE } }] },
   ];
 
   const eye = (x, e) => e === 'happy' ? line(`M${x - 2.7}-15.2Q${x}-19.4 ${x + 2.7}-15.2`, INK, 1.7) : e === 'sleep' ? line(`M${x - 2.7}-16.6Q${x}-13.4 ${x + 2.7}-16.6`, INK, 1.7)
@@ -66,16 +72,66 @@
     smile: line('M2.4-11.2A2.6 2.6 0 0 1-2.4-11.2', INK, 1.6), cat: line('M-3.4-11.6Q-1.7-9 0-11.4Q1.7-9 3.4-11.6', INK, 1.5), o: `<ellipse cy="-10.6" rx="1.2" ry="1" fill="${INK}"/>`,
     open: p('M-3-11.8Q0-12.4 3-11.8Q2.6-7.6 0-7.6Q-2.6-7.6-3-11.8Z', '#8c2f35', INK, 1) + '<ellipse cy="-8.7" rx="1.5" ry=".8" fill="#ff8f9c"/>',
   };
+  const dizzy = [-6, 6].map(x => line(`M${x - 2.5}-18.5L${x + 2.5}-13.5M${x + 2.5}-18.5L${x - 2.5}-13.5`, INK, 1.8)).join('');
+  // the eyes and mouth; mood (only in the game) swaps the eyes
+  function faceOf(l, mood) {
+    const e = mood === 'happy' && (!l.eyes || l.eyes === 'sleep') ? 'happy' : l.eyes || 'open';   // hearts, stars, a wink: happy already
+    return (mood === 'dizzy' ? dizzy : e === 'none' ? '' : e === 'wink' ? eye(-6, 'open') + eye(6, 'happy') : eye(-6, e) + eye(6, e)) + MOUTH[l.mouth || 'smile'];
+  }
+  function body(c, l) {
+    return `<path d="${BODY}" fill="#fffaf0"/><g clip-path="url(#rice-${c.k})"><rect x="-20" y="-37" width="40" height="12" fill="${COL[c.k][0]}"/><rect x="-20" y="-27" width="40" height="2" fill="#fff" opacity=".35"/>${l.wear}<path d="M9-30Q17-14 14-1L22 0 20-34Z" fill="#e9b9a0" opacity=".28"/></g>
+      <path d="${BODY}" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="-10.4" cy="-11.6" rx="3" ry="2" fill="#ff8c9a" opacity=".7"/><ellipse cx="10.4" cy="-11.6" rx="3" ry="2" fill="#ff8c9a" opacity=".7"/>`;
+  }
   function drawing(c, l) {
-    const [col, dark] = COL[c.k], e = l.eyes || 'open', id = 'rice-' + c.k;
-    const eyes = e === 'none' ? '' : e === 'wink' ? eye(-6, 'open') + eye(6, 'happy') : eye(-6, e) + eye(6, e);
-    return `${feet(l.feet)}${line('M-8-27Q-15-30-20-26M-8-26Q-14-25-17-20', INK, 5)}${line('M-8-27Q-15-30-20-26M-8-26Q-14-25-17-20', dark, 2.8)}
-      <path d="${BODY}" fill="#fffaf0"/><g clip-path="url(#${id})"><rect x="-20" y="-37" width="40" height="12" fill="${col}"/><rect x="-20" y="-27" width="40" height="2" fill="#fff" opacity=".35"/>${l.wear}<path d="M9-30Q17-14 14-1L22 0 20-34Z" fill="#e9b9a0" opacity=".28"/></g>
-      <path d="${BODY}" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="-10.4" cy="-11.6" rx="3" ry="2" fill="#ff8c9a" opacity=".7"/><ellipse cx="10.4" cy="-11.6" rx="3" ry="2" fill="#ff8c9a" opacity=".7"/>
-      <g class="look">${eyes}${MOUTH[l.mouth || 'smile']}</g>${l.top}`;
+    return `${feet(l.feet)}${line('M-8-27Q-15-30-20-26M-8-26Q-14-25-17-20', INK, 5)}${line('M-8-27Q-15-30-20-26M-8-26Q-14-25-17-20', COL[c.k][1], 2.8)}
+      ${body(c, l)}
+      <g class="look">${faceOf(l)}</g>${l.top}`;
   }
   // the white edge of a cut-out photo is the same drawing underneath, all white, with a fat outline
   const svg = (c, l) => { const d = drawing(c, l); return `<clipPath id="rice-${c.k}"><path d="${BODY}"/></clipPath><g class="edge">${d}</g>${d}`; };
+
+  // ---- who you picked and what everyone is wearing ----
+  const saved = () => { let v = null; try { v = JSON.parse(localStorage.getItem('riceFriends')); } catch (e) {} v = v || {}; return { me: COL[v.me] ? v.me : null, looks: v.looks || {} }; };
+  const save = v => { try { localStorage.setItem('riceFriends', JSON.stringify(v)); } catch (e) {} };
+  const lookOf = (k, looks) => { const n = looks[k] | 0; return n >= 0 && n < 3 ? n : 0; };
+
+  // ---- the same drawings for a canvas, in layers, so feet can walk and eyes can look around ----
+  // In the game every dark line is LINE wide, whatever the size of the thing it goes round, and there is no white edge.
+  // (1.2 is the collar: with a line that thick it reads as a second mouth, so there it has none)
+  const LINE = 2, BOX = [-32, -56, 64, 80], LEG = 13;   // LEG: how far the shoes reach below the body in the game (20 on the cover)
+  const GAME = `[stroke="${INK}"]:not([fill="none"]){stroke-width:calc(var(--e,9.4px)*${(LINE / 9.4).toFixed(4)})}[stroke="${INK}"][stroke-width="18"]{stroke-width:calc(10px + var(--e)*${(LINE * 2 / 9.4).toFixed(4)})}[stroke-width="1.2"]{stroke:none}.look [stroke="${INK}"]{stroke-width:1.8}`;
+  const EDGE = `.edge *{fill:#fff!important;stroke:#fff!important;stroke-width:var(--e,9px)!important;stroke-linejoin:round;opacity:1!important}.edge [clip-path]{display:none}`;
+  const layers = {};
+  function layer(k, n, part) {
+    const id = k + n + part; if (layers[id]) return layers[id];
+    const c = CAST.find(a => a.k === k), l = c.looks[n], i = new Image();
+    const g = part === 'all' ? `<style>${EDGE}</style>${svg(c, l)}` : `<style>${GAME}</style><clipPath id="rice-${k}"><path d="${BODY}"/></clipPath>` + (part === 'foot' ? foot(l.feet, 0) : part === 'body' ? body(c, l) : part === 'top' ? l.small || l.top : `<g class="look">${faceOf(l, part)}</g>`);
+    i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${BOX[2] * 4}" height="${BOX[3] * 4}" viewBox="${BOX.join(' ')}"><defs>${DEFS}</defs>${g}</svg>`);
+    return layers[id] = { i, at: {} };
+  }
+  // one layer, redrawn once for each size it is shown at, so it is sharp and quick
+  function stamp(ctx, k, n, part, x = 0, y = 0) {
+    const a = layer(k, n, part); if (!a.i.complete || !a.i.naturalWidth) return false;
+    const m = ctx.getTransform(), s = Math.hypot(m.c, m.d), z = [1, 1.5, 2, 3, 4, 6, 8, 12, 16].find(v => v >= s * .95) || 20;
+    let c = a.at[z];
+    if (!c) { c = a.at[z] = document.createElement('canvas'); c.width = BOX[2] * z; c.height = BOX[3] * z; c.getContext('2d').drawImage(a.i, 0, 0, c.width, c.height); }
+    ctx.drawImage(c, BOX[0] + x, BOX[1] + y, BOX[2], BOX[3]); return true;
+  }
+  const ready = (k, n, parts) => parts.map(q => layer(k, n, q)).every(a => a.i.complete && a.i.naturalWidth);
+  // the body stands on (0, 0). o: lx, ly where the eyes look; mood ('happy', 'dizzy'); feet: undefined for none, else the walk (1 = two steps), 0 standing; bare: no headgear
+  function draw(ctx, k, n, o = {}) {
+    const mood = o.mood || 'face'; if (!ready(k, n, ['foot', 'body', 'top', 'face', 'happy', 'dizzy'])) return false;
+    if (o.feet !== undefined) [-7, 7].forEach((x, i) => stamp(ctx, k, n, 'foot', x, LEG - 20 - Math.max(0, Math.sin((o.feet + i / 2) * Math.PI * 2)) * 5));
+    stamp(ctx, k, n, 'body'); stamp(ctx, k, n, mood, (o.lx || 0) * .7, (o.ly || 0) * .7);
+    if (!o.bare) stamp(ctx, k, n, 'top');
+    return true;
+  }
+  // the whole cut-out with its white edge, as on the cover: shoes on (0, 0), h tall
+  function cutout(ctx, k, n, h) { ctx.save(); ctx.scale(h / 72, h / 72); const ok = stamp(ctx, k, n, 'all', 0, -22); ctx.restore(); return ok; }
+  window.WARDROBE = { LEG, saved, save, lookOf, draw, cutout, load: (k, n) => ready(k, n, ['foot', 'body', 'top', 'face', 'happy', 'dizzy', 'all']) };
+
+  if (!document.getElementById('cover')) return;   // in the game: only the drawings
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${DEFS}</svg>`);
 
   const cover = document.getElementById('cover'), found = document.getElementById('found'), seen = new Set();
   const friends = CAST.map((c, i) => {
@@ -92,6 +148,15 @@
     b.addEventListener('animationend', e => { if (e.animationName === 'frame') b.classList.remove('snap'); });
     return f;
   });
+  // everyone wears what they wore last time. The friend you click is the one you play
+  const mine = saved(), go = document.querySelector('.pitch .play').lastChild;
+  const label = () => { if (mine.me) go.textContent = ' Play as ' + CAST.find(c => c.k === mine.me).name; };
+  friends.forEach((f, i) => {
+    const k = CAST[i].k, dress = f.dress, n = lookOf(k, mine.looks); if (n) dress(n);
+    f.dress = n => { dress(n); mine.looks[k] = n; save(mine); dispatchEvent(new CustomEvent('dressed', { detail: mine.looks })); };
+    f.b.addEventListener('click', () => { mine.me = k; save(mine); label(); });
+  });
+  label();
   // eyes follow the pointer
   cover.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') return;

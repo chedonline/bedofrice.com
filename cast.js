@@ -1,6 +1,6 @@
 /* The rice friends at work in a strip of paddy, under the game on the landing page.
    The friends, sickle and rice are Paddy Panic's own drawings (onigiri, drawRiceBody,
-   drawSickle, makeTuft, makeSheaf in _toys/harvest-race/index.html): change them there first.
+   drawSickle, makeTuft, makeSheaf in _toys/harvest-race/index.html): change them there first. Their outfits come from friends.js.
    Click or tap the rice: the nearest friend runs over and cuts it. Click a friend: they show off. */
 (function () {
   'use strict';
@@ -52,7 +52,10 @@
     c.lineTo(-w * .3, 0); c.quadraticCurveTo(-w * .46, 0, -w * .48, -h * .14);
     c.quadraticCurveTo(-w * .5, -h * .4, -w * .12, -h * .94); c.closePath();
   }
-  function drawBody(col, lx, ly, happy) {
+  const WARDROBE = window.WARDROBE, LEG = WARDROBE ? WARDROBE.LEG : 0, mine = WARDROBE && WARDROBE.saved();
+  addEventListener('dressed', e => { mine.looks = e.detail; });   // change an outfit on the cover and they change here too
+  function drawBody(col, lx, ly, happy, feet) {
+    const k = col.n[0].toLowerCase(); if (WARDROBE && WARDROBE.draw(ctx, k, WARDROBE.lookOf(k, mine.looks), { lx, ly, mood: happy ? 'happy' : 0, feet })) return;
     onigiri(ctx, 34, 34); ctx.fillStyle = '#fffaf0'; ctx.fill();
     ctx.save(); onigiri(ctx, 34, 34); ctx.clip();
     ctx.fillStyle = col.c; ctx.fillRect(-20, -37, 40, 12); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-20, -27, 40, 2);
@@ -163,7 +166,7 @@
     at(p.x, p.y); ctx.scale(1.12, 1.12);
     ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 5, 0, 0, 7); ctx.fill();
     const breathe = calm.matches ? 0 : Math.sin(t * 2.4 + p.i * 1.7) * .018;
-    let bob = p.moving ? Math.abs(Math.sin(p.walk * Math.PI)) * 4 : 0;
+    let bob = LEG + (p.moving ? Math.abs(Math.sin(p.walk * Math.PI)) * 4 : 0);
     if (p.hop > 0) bob += Math.sin(Math.PI * Math.min(1, p.hop / .3)) * 13;
     let lx = p.face * 3, ly = 0;
     if (!p.moving && ptr) { const dx = ptr.x - p.x, dy = ptr.y - p.y + 18, d = Math.hypot(dx, dy) || 1; lx = dx / d * 3.4; ly = clamp(dy / d * 2.4, -2.4, 2); }
@@ -172,8 +175,9 @@
     if (p.moving) { ctx.translate(0, -16); ctx.rotate(p.face * .08 + Math.sin(p.walk * Math.PI * 2) * .05); ctx.translate(0, 16); }
     if (turn) { const c = Math.cos(turn * Math.PI * 2); ctx.scale((c < 0 ? -1 : 1) * Math.max(.2, Math.abs(c)), 1); }
     const f = Math.sin(t * (p.moving ? 12 : 3) + p.i) * (calm.matches ? 0 : p.moving ? 3 : 1.4), sd = p.face;
-    ctx.strokeStyle = p.col.d; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-sd * 12, -31); ctx.quadraticCurveTo(-sd * 20, -33 + f, -sd * 24, -28 + f); ctx.stroke();
-    drawBody(p.col, lx, ly, p.happy > 0); ctx.restore();
+    ctx.lineCap = 'round';
+    for (const [c, w] of [[INK, 6], [p.col.d, 3.4]]) for (const [x, y] of [[20, -21 + f * .6], [24, -28 + f]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-sd * 12, -30); ctx.quadraticCurveTo(-sd * (x - 4), y - 5, -sd * x, y); ctx.stroke(); }
+    drawBody(p.col, lx, ly, p.happy > 0, p.moving ? p.walk : 0); ctx.restore();
     if (p.slash > 0) {
       const k = 1 - p.slash / .32, e = 1 - Math.pow(1 - k, 3), a = e * Math.PI * 2;
       drawSickle(Math.cos(a) * 24, -12 - bob + Math.sin(a) * 14, a + Math.PI / 2);
@@ -197,14 +201,14 @@
     at(0, 0); for (const b of bits) { ctx.globalAlpha = 1 - b.k; ctx.fillStyle = b.c; ctx.fillRect(b.x - 1.5, b.y - b.z, 3, 2); }
     for (const n of notes) {
       ctx.globalAlpha = clamp((1.4 - n.k) / .4, 0, 1); ctx.font = font; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4;
-      const y = n.p.y - 50 - Math.min(n.k * 60, 12); ctx.strokeStyle = '#fffaf0'; ctx.strokeText(n.s, clamp(n.p.x, 26, W - 26), y); ctx.fillStyle = n.p.col.d; ctx.fillText(n.s, clamp(n.p.x, 26, W - 26), y);
+      const y = n.p.y - (LEG ? 72 : 50) - Math.min(n.k * 60, 12); ctx.strokeStyle = '#fffaf0'; ctx.strokeText(n.s, clamp(n.p.x, 26, W - 26), y); ctx.fillStyle = n.p.col.d; ctx.fillText(n.s, clamp(n.p.x, 26, W - 26), y);
     }
     ctx.globalAlpha = 1;
   }
 
   // ---- pointer ----
   const spot = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / S, y: (e.clientY - b.top) / S }; };
-  const palAt = q => pals.find(p => Math.abs(p.x - q.x) < 23 && q.y > p.y - 50 && q.y < p.y + 10);
+  const palAt = q => pals.find(p => Math.abs(p.x - q.x) < 23 && q.y > p.y - (LEG ? 66 : 50) && q.y < p.y + 10);
   hero.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') return;
     ptr = spot(e); for (const c of cells) if (Math.hypot(c.x - ptr.x, c.y - 24 - ptr.y) < 20) c.rust = Math.max(c.rust, .5);

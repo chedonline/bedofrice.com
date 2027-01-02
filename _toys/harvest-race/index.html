@@ -19,6 +19,7 @@
 <body>
 <canvas id="cv"></canvas>
 <button id="fs" title="Full screen (F)">⛶ Full screen</button>
+<script src="../../friends.js?v=20270102"></script>
 <script src="../padkit.js"></script>
 <script src="../../playlog.js" data-site="bedofrice.com"></script>
 <script>/* started by a controller on the front page (/pad.js): a browser hides controllers from a new page until a button is pressed, so until then use that page's list */
@@ -578,7 +579,7 @@ function helpUp(p, x, y, r){
   if (!COOP) return;
   for (const q of G.players) if (q !== p && q.dizzy > 0 && Math.hypot(q.x - x, q.y - y) < r) {
     q.dizzy = 0; q.squash = .3; p.st.helps++;
-    addText(q.x, q.y - 58, 'up you get!', '#d6ffb8', 18); tone(660, .1, 'triangle', .08, 990);
+    addText(q.x, q.y - 58 - UP, 'up you get!', '#d6ffb8', 18); tone(660, .1, 'triangle', .08, 990);
   }
 }
 // boost: push up against a terrace wall with a friend beside you at the bottom (they're the step),
@@ -1243,7 +1244,7 @@ function updateFactory(dt){
   for (const p of G.players) {
     p.holdCD = Math.max(0, (p.holdCD || 0) - dt);
     if (p.down) continue;
-    if (!p.hold && p.hasSickle && p.holdCD <= 0 && D.rice >= SCOOP && dist(p, D) < 62) { D.rice -= SCOOP; p.hold = {kind:'scoop'}; p.holdCD = .3; addText(p.x, p.y - 74, 'scoop!', '#fff3dc', 15); tone(880, .05, 'triangle', .07); }
+    if (!p.hold && p.hasSickle && p.holdCD <= 0 && D.rice >= SCOOP && dist(p, D) < 62) { D.rice -= SCOOP; p.hold = {kind:'scoop'}; p.holdCD = .3; addText(p.x, p.y - 74 - UP, 'scoop!', '#fff3dc', 15); tone(880, .05, 'triangle', .07); }
     if (p.hold && p.hold.kind === 'scoop' && !B.ready && B.fill < SCOOPS_PER_BAG && dist(p, B) < 66) {
       p.hold = null; p.holdCD = .3; B.fill++; toss(p.x, p.y - 30, B.x, B.y - 60, 3); sfxDump();
       if (B.fill >= SCOOPS_PER_BAG) { B.ready = true; addText(B.x, B.y - 96, 'full! hold A to seal', '#ffe7a0', 16); }
@@ -2116,12 +2117,12 @@ function hurt(p, n){
   G.hits = (G.hits || 0) + 1;
   if (!isEndless()) return;
   const fromSoul = Math.min(p.soul, n); p.soul -= fromSoul; p.hp = Math.max(0, p.hp - (n - fromSoul));
-  addText(p.x + 18, p.y - 80, n > 1 ? '-♥' : '-½♥', '#ff8a9a', 20);
+  addText(p.x + 18, p.y - 80 - UP, n > 1 ? '-♥' : '-½♥', '#ff8a9a', 20);
   if (p.hp <= 0) faint(p);
 }
 function faint(p){
   p.down = true; p.reviveT = 0; p.holding = p.charging = false; p.sack = null;
-  addText(p.x, p.y - 90, 'fainted!', '#ffd2c8', 24); tone(330, .4, 'triangle', .08, 160); rumble(p, 400, .8, .6);
+  addText(p.x, p.y - 90 - UP, 'fainted!', '#ffd2c8', 24); tone(330, .4, 'triangle', .08, 160); rumble(p, 400, .8, .6);
   if (G.players.every(q => q.down)) { G.fainted = true; setTimeout(() => { if (G.state === 'play') endRound(false); }, 900); }
   else toast(`P${p.slot + 1} fainted! Stand next to them to revive`);
 }
@@ -2131,13 +2132,13 @@ function updateRevive(dt){
     p.reviveT = helper ? p.reviveT + dt : Math.max(0, p.reviveT - dt*.5);
     if (p.reviveT >= 1.1) {
       p.down = false; p.hp = 2; p.hurtCD = 2; p.reviveT = 0; helper.st.helps++;
-      addText(p.x, p.y - 90, 'back up!', '#d6ffb8', 24); confettiBurst(p.x, p.y - 40, 24); [0, 4, 7, 12].forEach((s, i) => tone(659*2**(s/12), .1, 'triangle', .08, null, i*.06));
+      addText(p.x, p.y - 90 - UP, 'back up!', '#d6ffb8', 24); confettiBurst(p.x, p.y - 40, 24); [0, 4, 7, 12].forEach((s, i) => tone(659*2**(s/12), .1, 'triangle', .08, null, i*.06));
     }
   }
 }
 function giveHeart(p, kind){
   if (kind === 'soul') p.soul += 2; else p.hp = Math.min(p.maxHp, p.hp + (kind === 'red' ? 2 : 1));
-  addText(p.x, p.y - 80, kind === 'soul' ? '+soul ♥' : kind === 'red' ? '+♥' : '+½♥', kind === 'soul' ? '#b9d2ff' : '#ff9fb0', 20);
+  addText(p.x, p.y - 80 - UP, kind === 'soul' ? '+soul ♥' : kind === 'red' ? '+♥' : '+½♥', kind === 'soul' ? '#b9d2ff' : '#ff9fb0', 20);
   tone(880, .08, 'triangle', .08); tone(1320, .12, 'triangle', .07, null, .06); rumble(p, 80, .2, .4);
 }
 function drawHeart(x, y, s, fill, soul){
@@ -2212,9 +2213,9 @@ function updateShopRoom(dt){
     for (const p of G.players) if (!p.down && dist(p, it) < 26) {
       if ((RUN.bank || 0) < it.price) { if (!it.nopeT) { it.nopeT = 1.2; addText(it.x, it.y - 60, `need 🍒 ${it.price}`, '#ffd2c8', 16); tone(160, .1, 'square', .05); } break; }
       RUN.bank -= it.price; it.sold = true;
-      if (it.k === 'stat') { RUN.stats[p.slot][it.stat] = (RUN.stats[p.slot][it.stat] || 0) + 1; addText(p.x, p.y - 80, `${STAT[it.stat].name} +1`, STAT[it.stat].col, 20); }
+      if (it.k === 'stat') { RUN.stats[p.slot][it.stat] = (RUN.stats[p.slot][it.stat] || 0) + 1; addText(p.x, p.y - 80 - UP, `${STAT[it.stat].name} +1`, STAT[it.stat].col, 20); }
       else if (it.k === 'red' || it.k === 'soul') giveHeart(p, it.k);
-      else if (it.k === 'max') { p.maxHp += 2; p.hp = Math.min(p.maxHp, p.hp + 2); addText(p.x, p.y - 80, '+♥ max', '#ff9fb0', 20); }
+      else if (it.k === 'max') { p.maxHp += 2; p.hp = Math.min(p.maxHp, p.hp + 2); addText(p.x, p.y - 80 - UP, '+♥ max', '#ff9fb0', 20); }
       else if (it.k === 'keg') RUN.startKeg = 1;
       else if (it.k === 'power') { RUN.startPow = RUN.startPow || {}; RUN.startPow[p.slot] = Object.keys(POWERS)[Math.floor(Math.random()*5)]; }
       [0, 7, 12].forEach((s, i) => tone(988*2**(s/12), .1, 'triangle', .08, null, i*.05)); confettiBurst(it.x, it.y - 30, 20); rumble(p, 120, .4, .5);
@@ -2663,7 +2664,7 @@ function updateFoes(dt){
       if (!TIPS.hurt) tip('hurt', 'Ouch! Touching a pest makes you dizzy. Throw your sickle from a distance instead.', p);
       p.dizzy = (big ? 1.3 : .8)*(p.helper ? .35 : 1); p.hurtCD = 1.6; p.squash = .4; p.st.bonked++; hurt(p, big ? 2 : 1);
       sfxBonk(); say('bonk', 1, 5); rumble(p, 220, .7, .5); G.shake = Math.max(G.shake, big ? 8 : 4);
-      addText(p.x, p.y - 56, big ? 'OOF!' : 'ouch!', '#ffd2c8', big ? 26 : 18);
+      addText(p.x, p.y - 56 - UP, big ? 'OOF!' : 'ouch!', '#ffd2c8', big ? 26 : 18);
     }
   }
   G.foes = G.foes.filter(f => !f.dead);
@@ -2824,7 +2825,7 @@ function updateItems(dt){
         G.rings.push({x:p.x, y:p.y, r0:10, r1:80, life:0, max:.5, col:'#ffe066', w:6});
       } else {
         G.letters.push(it.letter); p.st.letters++; tone(1046, .1, 'triangle', .1); tone(1568, .14, 'triangle', .08, null, .08);
-        addText(p.x, p.y - 70, it.letter + '!', '#ffe066', 30);
+        addText(p.x, p.y - 70 - UP, it.letter + '!', '#ffe066', 30);
         if (RICE.every(c => G.letters.includes(c))) riceBonus(p);
         try { localStorage.setItem('harvestRiceLetters', G.letters.join('')); } catch(e) {}
       }
@@ -2883,12 +2884,12 @@ function drawItems(){
 // the power-up a player holds: an icon over them with a ring that runs down
 function drawPower(p){
   if (!p.power) return;
-  base(); const P = POWERS[p.power.kind], x = p.x + 22, y = p.y - 60 - p.z, k = p.power.t/P.t;
+  base(); const P = POWERS[p.power.kind], x = p.x + 22, y = p.y - 60 - UP - p.z, k = p.power.t/P.t;
   ctx.fillStyle = 'rgba(40,26,16,.7)'; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill();
   ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 12, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke();
   txt(P.icon, x, y + 1, 13, '#fff', 'center', 0, 900);
   if (p.power.kind === 'cracker') txt('x' + p.power.n, x + 16, y + 8, 11, '#fff', 'left', 3, 900);
-  if (p.power.kind === 'shield') { ctx.strokeStyle = `rgba(255,250,220,${.5 + .3*Math.sin(G.t*10)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x, p.y - 16 - p.z, 24, 28, 0, 0, 7); ctx.stroke(); }
+  if (p.power.kind === 'shield') { ctx.strokeStyle = `rgba(255,250,220,${.5 + .3*Math.sin(G.t*10)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x, p.y - 16 - UP/2 - p.z, 26, 28 + UP/2, 0, 0, 7); ctx.stroke(); }
 }
 function drawFruit(fr){
   if (fr.bonus && fr.life < 2.5 && Math.floor(fr.life*8) % 2) return;
@@ -3308,9 +3309,9 @@ function updateCart(dt){
 }
 function takeReins(p){
   const c = ST.cart;
-  if (c.driver === p) { c.driver = null; addText(p.x, p.y - 60, 'let go', '#fff', 14); tone(440, .08, 'triangle', .06, 330); return true; }
+  if (c.driver === p) { c.driver = null; addText(p.x, p.y - 60 - UP, 'let go', '#fff', 14); tone(440, .08, 'triangle', .06, 330); return true; }
   if (!c.driver && dist(p, cartHead(c)) < 40) {
-    c.driver = p; addText(p.x, p.y - 60, 'giddy up!', '#fff', 18); tone(330, .1, 'sawtooth', .05, 220); tone(660, .12, 'triangle', .07, null, .08);
+    c.driver = p; addText(p.x, p.y - 60 - UP, 'giddy up!', '#fff', 18); tone(330, .1, 'sawtooth', .05, 220); tone(660, .12, 'triangle', .07, null, .08);
     rumble(p, 120, .4, .3); return true;
   }
   return false;
@@ -3442,7 +3443,7 @@ function scareBirds(x, y, r, p){
 // planting season: tap to plant a seedling where you stand; on the drum beat = Perfect;
 // next to your last one along the row = a row streak
 function plantPress(p){
-  if (p.seeds <= 0) { addText(p.x, p.y - 64, 'get seedlings!', '#ffd2c8', 15); tone(200, .08, 'triangle', .05); return; }
+  if (p.seeds <= 0) { addText(p.x, p.y - 64 - UP, 'get seedlings!', '#ffd2c8', 15); tone(200, .08, 'triangle', .05); return; }
   const tx = p.x + p.fx*8, ty = p.y + p.fy*6;
   let best = null, bd = 30;
   for (const c of PLANT) if (!c.s) { const d = Math.hypot(c.x - tx, c.y - ty); if (d < bd) { bd = d; best = c; } }
@@ -3472,7 +3473,7 @@ function plantPress(p){
 const SACK_SEEDS = 10, GROW_T = 11, SOW_R = 18;
 function grabSack(p, seeds = SACK_SEEDS, how = 'sack!'){
   p.sack = {seeds}; p.holding = p.charging = p.full = false; p.holdT = 0; p.buffer = 0;
-  addText(p.x, p.y - 74, how, '#d6ffb8', 16); tone(784, .06, 'triangle', .07); tone(1046, .08, 'triangle', .06, null, .05); rumble(p, 60, .2, .4);
+  addText(p.x, p.y - 74 - UP, how, '#d6ffb8', 16); tone(784, .06, 'triangle', .07); tone(1046, .08, 'triangle', .06, null, .05); rumble(p, 60, .2, .4);
   tip('sack', 'Tap A to scatter seeds. Hold A and let go to throw the sack to a friend.', p);
 }
 function sackInput(p, pressed, released, dt){
@@ -3494,7 +3495,7 @@ function scatter(p){
   noise(.09, 3200, 1800, .05, 1.5); tone(1200, .04, 'triangle', .04, 900);
   if (F.sparrows) scareBirds(p.x, p.y, 120, p);
   if (p.sack.seeds <= 0) {
-    p.sack = null; p.sackCD = .4; addText(p.x, p.y - 70, 'empty!', '#ffe7a0', 15); puff(p.x, p.y - 20, 6, '#d9c49a');
+    p.sack = null; p.sackCD = .4; addText(p.x, p.y - 70 - UP, 'empty!', '#ffe7a0', 15); puff(p.x, p.y - 20, 6, '#d9c49a');
   }
 }
 function throwSack(p){
@@ -3632,7 +3633,7 @@ function updateDays(dt){
   if (F.factory) updateFactory(dt);
   if (F.store) updateStore(dt);
   if (ST.tray) for (const p of G.players) if (p.seeds < SEEDS && dist(p, ST.tray) < 48) {
-    p.seeds = SEEDS; addText(p.x, p.y - 70, 'seedlings!', '#d6ffb8', 16); tone(988, .06, 'triangle', .07); tone(1318, .08, 'triangle', .06, null, .05);
+    p.seeds = SEEDS; addText(p.x, p.y - 70 - UP, 'seedlings!', '#d6ffb8', 16); tone(988, .06, 'triangle', .07); tone(1318, .08, 'triangle', .06, null, .05);
   }
   // the drum: while planting, or while someone stands on the thresher pedal
   if (F.plant || (ST.thresher && ST.thresher.by)) {
@@ -3772,7 +3773,7 @@ function slash(p){
   hitFoes(spin ? p.x : p.x + p.fx*14, spin ? p.y : p.y + p.fy*10, R*.85, p, 'swing');
   sfxSlash(n, p.swing);
   if (n) { rumble(p, 50 + n*6, Math.min(1, .08 + n*.04), Math.min(1, .3 + n*.03)); impact(n, spin); }
-  if (n >= 10) addText(p.x, p.y - 64, `${n}!`, '#fff', 18 + Math.min(10, n - 10));
+  if (n >= 10) addText(p.x, p.y - 64 - UP, `${n}!`, '#fff', 18 + Math.min(10, n - 10));
   p.st.cut += n; noteCut(p, n);
   helpUp(p, p.x, p.y, 90);
   scareDucks(p.x, p.y, 100, p);
@@ -3861,7 +3862,7 @@ function updateBoom(b, dt){
     if (q === b.owner || q.hitBy === b || q.dizzy > 0 || b.extra || q.helper || b.owner.helper) continue;
     if (Math.hypot(q.x-b.x, q.y-b.y) < 24) {
       q.hitBy = b; q.dizzy = DIZZY; q.squash = .35; sfxBonk(); rumble(q, 220, .6, .6);
-      addText(q.x, q.y-56, 'bonk!', '#fff', 22); say('bonk', 1, 5);
+      addText(q.x, q.y - 56 - UP, 'bonk!', '#fff', 22); say('bonk', 1, 5);
       b.owner.st.bonks++; q.st.bonked++;
     }
   }
@@ -3886,7 +3887,7 @@ function updateSheaves(dt){
     let best = null, bd = 1e9; const sweep = sweepOn();   // level clear / field all cut: everything flies to you
     for (const p of G.players) {
       if (p.tier !== s.tier && !p.onStair && !sweep) continue;   // not through a wall (the end sweep flies over them)
-      if (F.carry && p.loadN >= CARRY_MAX && !sweep) { if (p.fullT <= 0 && Math.hypot(p.x - s.x, p.y - s.y) < PICK_R) { p.fullT = 1.5; addText(p.x, p.y - 80, 'full! drop it off', '#ffd2c8', 15); } continue; }
+      if (F.carry && p.loadN >= CARRY_MAX && !sweep) { if (p.fullT <= 0 && Math.hypot(p.x - s.x, p.y - s.y) < PICK_R) { p.fullT = 1.5; addText(p.x, p.y - 80 - UP, 'full! drop it off', '#ffd2c8', 15); } continue; }
       const d = Math.hypot(p.x - s.x, p.y - s.y), R = sweep ? 2000 : MAGNET_R*(ADV ? 1.5 : 1)*Math.max(.6, 1 + .35*sk(p, 'mag'));
       if (d < R && d < bd) { bd = d; best = p; }
     }
@@ -3918,7 +3919,7 @@ function collect(p, s, sweep = false){
   p.st.picked++; if (s.gold) p.st.gold++;
   feverAdd(s.gold ? 6 : FEVER_FILL);
   sfxPick(p.combo, s.gold);
-  if (s.gold) { addText(p.x, p.y-60, `+${v}`, '#ffe066', 26); rumble(p, 80, .2, .4); }
+  if (s.gold) { addText(p.x, p.y - 60 - UP, `+${v}`, '#ffe066', 26); rumble(p, 80, .2, .4); }
 }
 function newDuck(i, n){
   // on the terraces each duck keeps to its own tier (spread from the top tier to the bottom one)
@@ -4844,17 +4845,16 @@ function update(dt){
     if (COOP) for (let i=0; i<G.starsGot; i++) if (!G.endSfx.has('s'+i) && G.endT > END0() + .9 + i*.45) {
       G.endSfx.add('s'+i); tone(784*2**(i*4/12), .3, 'triangle', .13); tone(1568*2**(i*4/12), .25, 'sine', .05, null, .03);
     }
-    // a new hat: fanfare, confetti, and everyone on the couch puts it straight on
+    // a new hat: fanfare, confetti, and everyone on the couch puts it straight on, for now
     if (COOP && G.newHats && G.newHats.length && !G.endSfx.has('hat') && G.endT > hatAt()) {
       G.endSfx.add('hat'); say('newhat', 6, 0);
       const h = G.newHats[G.newHats.length - 1];
       [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(523.25*2**(s/12), .22, 'triangle', .1, null, i*.07));
       confettiBurst(W/2, 640, 70); confettiRain(60);
       for (const p of G.players) {
-        if (p.input.type !== 'bot') { p.hat = h.id; const key = inputKey(p.input); if (key) HAT_PICKS[key] = h.id; }
+        if (p.input.type !== 'bot') p.hat = h.id;
         rumble(p, 350, .6, .6);
       }
-      try { localStorage.setItem('harvestHats', JSON.stringify(HAT_PICKS)); } catch(e) {}
     }
     G.awards.forEach((a, i) => { if (!G.endSfx.has('a'+i) && G.endT > awardAt(i)) { G.endSfx.add('a'+i); tone(1175, .08, 'triangle', .07); tone(1568, .1, 'triangle', .05, null, .06); rumble(a.p, 80, .2, .3); } });
   }
@@ -4918,7 +4918,13 @@ function onigiri(c, w, h){
   c.lineTo(-w*.3, 0); c.quadraticCurveTo(-w*.46, 0, -w*.48, -h*.14);
   c.quadraticCurveTo(-w*.5, -h*.4, -w*.12, -h*.94); c.closePath();
 }
-function drawRiceBody(col, lx, ly, dizzy, happy, hat){
+// the friends wear the outfits from the cover: friends.js draws both, and remembers what you dressed them in.
+// feet: leave out for a portrait, else the walk. The plain rice ball below is for fruit, and while the outfits load
+const WARDROBE = window.WARDROBE, LEG = WARDROBE ? WARDROBE.LEG : 0, keyOf = col => col.n[0].toLowerCase(), LOOKS = {};
+const UP = LEG ? 22 : 0;   // legs and headgear make them this much taller, so what floats over their heads moves up
+if (WARDROBE) for (const c of COLORS) WARDROBE.load(keyOf(c), LOOKS[keyOf(c)] = WARDROBE.lookOf(keyOf(c), WARDROBE.saved().looks));
+function drawRiceBody(col, lx, ly, dizzy, happy, hat, feet){
+  if (hat && WARDROBE && WARDROBE.draw(ctx, keyOf(col), LOOKS[keyOf(col)], {lx, ly, mood:dizzy ? 'dizzy' : happy ? 'happy' : 0, feet, bare:hat !== 'none'})) { drawHat(hat); return; }
   onigiri(ctx, 34, 34); ctx.fillStyle = '#fffaf0'; ctx.fill();
   ctx.save(); onigiri(ctx, 34, 34); ctx.clip();
   ctx.fillStyle = col.c; ctx.fillRect(-20, -37, 40, 12);
@@ -4945,7 +4951,7 @@ function drawRiceBody(col, lx, ly, dizzy, happy, hat){
 const INK = '#3a2b24';
 function hatPath(fill, f){ ctx.beginPath(); f(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke(); }
 const HATS = [
-  {id:'none',   name:'Headscarf',      cost:0,  draw:null},
+  {id:'none',   name:'Own outfit',     cost:0,  draw:null},
   {id:'straw',  name:'Straw hat',      cost:1,  draw(){
     hatPath('#e8cf8a', () => ctx.ellipse(0, -32, 25, 6, 0, 0, 7));
     hatPath('#dcbc6c', () => { ctx.moveTo(-15, -33); ctx.quadraticCurveTo(-12, -48, 0, -49); ctx.quadraticCurveTo(12, -48, 15, -33); ctx.closePath(); });
@@ -4995,13 +5001,13 @@ const hatById = id => HATS.find(h => h.id === id) || HATS[0];
 function drawHat(id){ const h = hatById(id); if (!h.draw) return; ctx.save(); h.draw(); ctx.restore(); }
 const hatsUnlocked = () => HATS.filter(h => h.cost <= totalStars());
 const nextHat = () => HATS.find(h => h.cost > totalStars()) || null;
-// your hat is saved for the controller (or key set) you play with
+// everyone starts in their own outfit. A hat you choose goes on instead of their headgear, and is saved for the controller (or key set) you play with
 let HAT_PICKS = {};
-try { HAT_PICKS = JSON.parse(localStorage.getItem('harvestHats') || '{}') || {}; } catch(e) {}
+try { HAT_PICKS = JSON.parse(localStorage.getItem('paddyHats') || '{}') || {}; } catch(e) {}
 const inputKey = inp => inp.type === 'pad' ? 'pad' + inp.index : inp.type === 'key' ? 'key' + inp.set : inp.type === 'touch' ? 'touch' : null;
 function startHat(p){
   const own = hatsUnlocked();
-  if (p.input.type === 'bot') return own[(Math.random()*own.length)|0].id;
+  if (p.input.type === 'bot') return 'none';
   const id = HAT_PICKS[inputKey(p.input)];
   return own.some(h => h.id === id) ? id : 'none';
 }
@@ -5010,9 +5016,9 @@ function cycleHat(p){
   if (own.length < 2) { const n = nextHat(); toast(n ? `Earn ★ ${n.cost} in co-op for the ${n.name.toLowerCase()}` : 'All hats unlocked'); tone(220, .08, 'triangle', .05); return; }
   p.hat = own[(i + 1) % own.length].id;
   const key = inputKey(p.input);
-  if (key) { HAT_PICKS[key] = p.hat; try { localStorage.setItem('harvestHats', JSON.stringify(HAT_PICKS)); } catch(e) {} }
+  if (key) { HAT_PICKS[key] = p.hat; try { localStorage.setItem('paddyHats', JSON.stringify(HAT_PICKS)); } catch(e) {} }
   p.squash = -.3; p.hop = .2; tone(880, .06, 'triangle', .07); tone(1320, .08, 'triangle', .06, null, .05);
-  addText(p.x, p.y - 64, hatById(p.hat).name, '#fff', 16);
+  addText(p.x, p.y - 64 - UP, hatById(p.hat).name, '#fff', 16);
 }
 function drawSickle(x, y, ang, s){
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s); ctx.lineCap = 'round';
@@ -5027,7 +5033,7 @@ function drawPlayer(p){
   const moving = Math.hypot(p.vx, p.vy) > 20;
   let bob = moving ? Math.abs(Math.sin(p.walk*Math.PI))*4 : 0;
   if (p.hop > 0) bob += Math.sin(Math.PI*(1 - p.hop/.2))*10;
-  bob += p.z;   // hopping down a terrace
+  bob += p.z + LEG;   // hopping down a terrace; and the body stands on its legs
   let sx = 1 + p.squash*.6, sy = 1 - p.squash*.6;
   const ch = p.charging ? clamp((p.holdT-HOLD_MIN)/chargeT(p), 0, 1) : 0;
   sx += ch*.12; sy -= ch*.12;
@@ -5046,8 +5052,9 @@ function drawPlayer(p){
   // headscarf tails, behind the body
   ctx.strokeStyle = p.col.d; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   const fl = Math.sin(G.t*12 + p.slot)*3;
+  for (const [c, w] of [[INK, 6], [p.col.d, 3.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (const [x, y] of c === INK ? [[24, -28 + fl], [20, -21 + fl*.6]] : [[20, -21 + fl*.6]]) { ctx.beginPath(); ctx.moveTo(-side*12, -30); ctx.quadraticCurveTo(-side*(x - 4), y - 5, -side*x, y); ctx.stroke(); } }
   ctx.beginPath(); ctx.moveTo(-side*12, -31); ctx.quadraticCurveTo(-side*20, -33+fl, -side*24, -28+fl); ctx.stroke();
-  drawRiceBody(p.col, p.fx*3, p.fy*2, p.dizzy > 0, p.catchT > 0 || (p.comboT > 0 && p.combo > 4), p.hat);
+  drawRiceBody(p.col, p.fx*3, p.fy*2, p.dizzy > 0, p.catchT > 0 || (p.comboT > 0 && p.combo > 4), p.hat, moving ? p.walk : 0);
   ctx.restore();
   if (p.hasSickle && !F.plant && !p.sack && !p.hold) {
     if (p.charging) drawSickle(side*8, -40 - ch*4 - bob, -side*.6 + Math.sin(G.t*40)*.15*ch, 1.1);
@@ -5280,7 +5287,7 @@ function stationEnts(){
 function drawLoad(p){
   base();
   if (drawHeld(p)) return;
-  const y0 = p.y - 58 - p.z;
+  const y0 = p.y - 58 - UP - p.z;
   if (p.sack) { drawSack(p.x + p.fx*14, p.y - 8 - p.z + (p.charging ? -10 : 0), .9, p.sack.seeds); return; }
   if (F.plant) { drawSeedling(p.x + 14, p.y - 22 - p.z, 3, .3, 1.1); txt(String(p.seeds), p.x + 26, p.y - 34 - p.z, 13, p.seeds ? '#d6ffb8' : '#ffd2c8', 'center', 3, 900); return; }
   if (!p.loadN) return;
@@ -5410,7 +5417,7 @@ function drawAim(p){
 function drawMarker(p){
   base();
   const bob = Math.sin(G.t*4 + p.slot)*2;
-  const y = p.y - 50 + bob - p.z - (p.inRice ? 6 : 0), x = p.x;
+  const y = p.y - 50 - UP + bob - p.z - (p.inRice ? 6 : 0), x = p.x;
   const s = p.inRice ? 1.25 : 1;
   ctx.fillStyle = p.connected ? p.col.c : '#999'; ctx.strokeStyle = '#2d1c10'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x - 9*s, y - 9*s); ctx.lineTo(x + 9*s, y - 9*s); ctx.lineTo(x, y + 2*s); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -5556,8 +5563,14 @@ function menuOption(){
 // ---- the street snap look: the title and the menu match the cover on bedofrice.com ----
 const SNAP = {yellow:'#ffd21f', red:'#ff2e4c', blue:'#1b4dff', ink:'#3a2b24', cream:'#fff8e6'}, PUFF = `'DynaPuff',${FONT}`;
 if (document.fonts) document.fonts.load(`700 40px 'DynaPuff'`).catch(() => {});   // a canvas doesn't load a font by itself
-// the four friends in the first outfits they wear on the cover (friends.js there), in the order of COLORS
-const DRESSED = ['s', 'm', 't', 'u'].map(k => { const i = new Image(); i.src = `friends/${k}.webp`; return i; });
+// the four friends as on the cover, white edge and all (friends.js), in the order of COLORS
+const DRESSED = ['s', 'm', 't', 'u'];
+// the friend you picked on the cover (or ?friend=matcha) trades places with Salmon and is player 1
+if (WARDROBE) {
+  const mine = WARDROBE.saved(), ask = new URLSearchParams(location.search).get('friend'), i = COLORS.findIndex(c => ask ? c.n.toLowerCase() === ask : keyOf(c) === mine.me);
+  if (i >= 0 && ask) { mine.me = keyOf(COLORS[i]); WARDROBE.save(mine); }
+  if (i > 0) for (const a of [COLORS, DRESSED]) [a[0], a[i]] = [a[i], a[0]];
+}
 function puffy(s, x, y, size, col, align = 'center'){ ctx.font = `700 ${size}px ${PUFF}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(s, x, y); }
 // yellow page, dark strip along the top, red band from y = band down (none if there's no band). top / bot: the edges of the window
 function snapPage(top, bot, strip, size, band){
@@ -5576,10 +5589,9 @@ function snapBack(floor){
 function snapCard(x, y, w, h, fill = SNAP.yellow, r = 22){ ctx.fillStyle = SNAP.ink; rr(ctx, x - 2, y + 6, w + 4, h + 5, r + 2); ctx.fill(); snapBox(x, y, w, h, r, fill, 5); }
 const winTop = () => -OY0/SC, winBot = () => H + OY0/SC;
 function drawDressed(i, x, y, h, t){   // standing on (x, y), h tall, hopping in turn
-  const im = DRESSED[i], hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*h*.1, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.08;
+  const k = DRESSED[i], hop = Math.max(0, Math.sin(t*2.6 - i*.8))**6*h*.1, sq = Math.max(0, Math.sin(t*2.6 - i*.8 - 1.1))**12*.08;
   ctx.save(); ctx.translate(x, y - hop); ctx.rotate([-.05, .04, -.03, .05][i]); ctx.scale(1 + sq, 1 - sq);
-  if (im.complete && im.naturalWidth) { const w = h*im.naturalWidth/im.naturalHeight; ctx.drawImage(im, -w/2, -h, w, h); }
-  else { ctx.scale(h/52, h/52); drawRiceBody(COLORS[i], 0, 0, false, false, 'none'); }
+  if (!WARDROBE || !WARDROBE.cutout(ctx, k, LOOKS[k], h)) { ctx.scale(h/52, h/52); drawRiceBody(COLORS[i], 0, 0, false, false, 'none'); }
   ctx.restore();
 }
 function snapBox(x, y, w, h, r, fill, lw = 4){ ctx.fillStyle = fill; rr(ctx, x, y, w, h, r); ctx.fill(); ctx.strokeStyle = SNAP.ink; ctx.lineWidth = lw; ctx.stroke(); }
@@ -5624,7 +5636,7 @@ function drawMenu(){
   // who's playing
   G.players.forEach((p, i) => {
     const x = 540 + i*160, y = 650;
-    ctx.save(); ctx.translate(x, y); ctx.scale(.9, .9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
+    ctx.save(); ctx.translate(x, y - 8); ctx.scale(.9, .9); drawRiceBody(p.col, 0, 0, false, false, p.hat, 0); ctx.restore();
     txt(`P${p.slot + 1} ${p.col.n}`, x + 30, y - 22, 16, SNAP.ink, 'left', 0, 900);
     txt(deviceLabel(p), x + 30, y - 2, 13, SNAP.ink, 'left', 0, 700);
   });
@@ -5647,7 +5659,7 @@ function drawTitle(){
       snapBox(x, y0, sw, sh, 18, p.col.c, 5);
       const jt = G.t - (p.joinT ?? -9), drop = jt < .3 ? -((1 - jt/.3)**2)*170 : -Math.abs(Math.sin((jt - .3)*9))*26*Math.exp(-(jt - .3)*4);
       const idle = Math.abs(Math.sin(t*3 + sl))*4;
-      ctx.save(); ctx.translate(x + sw/2, y0 + 138 + drop - idle); ctx.scale(1.9, 1.9); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
+      ctx.save(); ctx.translate(x + sw/2, y0 + 122 + drop - idle); ctx.scale(1.9, 1.9); drawRiceBody(p.col, 0, 0, false, false, p.hat, 0); ctx.restore();
       puffy(`P${sl + 1} ${p.col.n}`, x + sw/2, y0 + 173, 27, SNAP.ink);
       txt(deviceLabel(p) + (p.helper ? ' · helper' : ''), x + sw/2, y0 + 202, 15, SNAP.ink, 'center', 0, 700);
     } else {
@@ -6116,7 +6128,7 @@ function drawTouchTitle(){
 // who's playing, on the menu: tap your friend for another hat, tap + for a CPU friend
 function menuFriends(x0, y, gap, addX){
   G.players.forEach((p, i) => {
-    const x = x0 + i*gap; ctx.save(); ctx.translate(x, y); ctx.scale(1.1, 1.1); drawRiceBody(p.col, 0, 0, false, true, p.hat); ctx.restore();
+    const x = x0 + i*gap; ctx.save(); ctx.translate(x, y - 10); ctx.scale(1.1, 1.1); drawRiceBody(p.col, 0, 0, false, false, p.hat, 0); ctx.restore();
     zone(x - 40, y - 60, 80, 84, () => p.input.type === 'bot' ? null : cycleHat(p));
   });
   const n = G.players.length; pillBtn(addX, y - 20, 190, 50, n < 4 ? '+ CPU friend' : 'CPUs out', 21, addBot);
