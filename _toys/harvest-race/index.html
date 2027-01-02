@@ -2934,114 +2934,131 @@ function drawFruit(fr){
   ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(-2, -2, 1.8, 0, 7); ctx.fill();
   ctx.restore();
 }
+// the pests: one body, two eyes, one mouth, and one thing that says which animal it is.
+// Drawn in the rice friends' own space with the same line, so the stroke matches at every size.
+// Pink ones stay on the ground; lilac ones fly or hop.
+const LINE = 2;   // the one stroke width, for rice friends and pests alike
+const PEST_PINK = '#ffa3c7', PEST_LILAC = '#c4adff', PEST_CREAM = '#fff3e2', PEST_MOUTH = '#5a1430';
+// everyone is a paper cut-out: turning round is a quick flip, edge-on for a moment
+function paperTurn(o, to){
+  o.turn = o.turn === undefined ? to : o.turn + clamp(to - o.turn, -.2, .2);
+  return (o.turn < 0 ? -1 : 1)*Math.max(.1, Math.abs(o.turn));
+}
+const oval = (x, y, rx, ry = rx, rot = 0) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, rot, 0, 7); return p; };
+// parts are drawn back to front: [shape, fill]. No fill means it's only a line (legs, tail)
+const PEST_ART = {
+  boar:   {fill:PEST_PINK, eyes:[8, -21], mouth:[0, -13, 20, 9], parts:() => [
+    [new Path2D('M-15 -3Q-17 -14 -15 -24L-10 -30 -5 -26 0 -33 5 -26 10 -30 15 -24Q17 -14 15 -3Q14 0 10 0H-10Q-14 0 -15 -3Z'), PEST_PINK]],
+    top:() => [[new Path2D('M-17 -20Q-18 -11 -10 -11L-10 -15Q-14 -15 -17 -20ZM17 -20Q18 -11 10 -11L10 -15Q14 -15 17 -20Z'), PEST_CREAM]]},
+  weevil: {fill:PEST_PINK, eyes:[4.4, -10], mouth:[0, -6.8, 9, 4.4], parts:() => [
+    [new Path2D('M-9 -4L-13 -1M9 -4L13 -1M-4 -14Q-5 -19 -8 -20M4 -14Q5 -19 8 -20')], [oval(-9, -20.5, 2.2), PEST_CREAM], [oval(9, -20.5, 2.2), PEST_CREAM],
+    [oval(0, -8, 10.5, 8), PEST_PINK], [new Path2D('M0 -16V-12.5')]]},
+  mouse:  {fill:PEST_PINK, eyes:[4, -11], mouth:[0, -7.5, 11, 5], parts:() => [
+    [new Path2D('M-9 -4Q-16 -3 -15 -9')], [oval(-7.5, -16, 5), PEST_PINK], [oval(7.5, -16, 5), PEST_PINK], [oval(0, -8, 10.5, 8), PEST_PINK]]},
+  crab:   {fill:PEST_PINK, eyes:[4, -10], mouth:[0, -6.8, 12, 4.4], parts:() => [
+    [new Path2D('M-11 -8L-14 -12M11 -8L14 -12')],
+    [new Path2D('M-14 -11Q-20 -14 -17 -21L-14 -17 -10 -21Q-8 -13 -14 -11ZM14 -11Q20 -14 17 -21L14 -17 10 -21Q8 -13 14 -11Z'), PEST_PINK],
+    [oval(0, -7, 12, 7), PEST_PINK]]},
+  snail:  {fill:PEST_PINK, eyes:[3.6, -19], at:-8, small:1, cheek:[5.2, -8], mouth:[-8, -8, 8, 4.6], parts:() => [
+    [oval(6, -9.5, 9), '#ff84b3'], [new Path2D('M6 -9.5Q8.5 -12.5 10.5 -9Q10 -4.5 5 -5')], [new Path2D('M-10 -11L-11.6 -17M-6 -11L-4.4 -17')], [oval(-11.8, -19, 3), '#fff'], [oval(-4.2, -19, 3), '#fff'],
+    [new Path2D('M-16 0Q-17 -13 -8 -13Q0 -13 0 -4.5L12 -3Q15.5 0 12 0Z'), PEST_PINK]]},
+  sparrow:{fill:PEST_LILAC, eyes:[5, -11.5], beak:[0, -9, 5], parts:w => [
+    [new Path2D(w > 0 ? 'M-7 -9Q-17 -18 -15 -6ZM7 -9Q17 -18 15 -6Z' : 'M-7 -9Q-17 -8 -13 -1ZM7 -9Q17 -8 13 -1Z'), PEST_LILAC], [oval(0, -8.5, 10, 8.5), PEST_LILAC]]},
+  crow:   {fill:PEST_LILAC, eyes:[5, -15], beak:[0, -12, 7], parts:w => [
+    [new Path2D(w > 0 ? 'M-7 -12L-20 -21 -18 -10ZM7 -12L20 -21 18 -10Z' : 'M-7 -13L-20 -8 -14 -2ZM7 -13L20 -8 14 -2Z'), PEST_LILAC],
+    [new Path2D('M-1 -26L4 -21Q11 -18 11 -10Q11 0 0 0Q-11 0 -11 -10Q-11 -19 -3 -21Z'), PEST_LILAC]]},
+  frog:   {fill:PEST_LILAC, eyes:[6.4, -14.4], cheek:[9, -8.5], mouth:[0, -8.5, 13, 5.4], parts:() => [
+    [oval(-6.4, -13.6, 5.2), PEST_LILAC], [oval(6.4, -13.6, 5.2), PEST_LILAC], [oval(0, -7, 12.5, 7), PEST_LILAC]],
+    skin:oval(0, -9.6, 9.6, 3.8)},
+};
+const pestTall = kind => kind === 'boar' ? 33 : 21;
+// mood: 'ok', 'chomp' (mouth half shut), 'mean' or 'dazed'; wing: 1 up, -1 down; big: how much larger the shape is, never the line
+function drawPestArt(kind, mood = 'ok', wing = -1, big = 1, white = false){
+  const A = PEST_ART[kind], lw = LINE/big, parts = A.parts(wing), top = A.top ? A.top() : [];
+  ctx.save(); ctx.scale(big, big); ctx.lineJoin = ctx.lineCap = 'round';
+  const part = ([p, fill]) => { if (fill) { ctx.fillStyle = white ? '#fff' : fill; ctx.fill(p); } ctx.strokeStyle = white ? '#fff' : INK; ctx.lineWidth = lw; ctx.stroke(p); };
+  ctx.save(); ctx.fillStyle = ctx.strokeStyle = '#e9d3bd'; ctx.lineWidth = lw;   // the thickness of the paper, on one side
+  for (let k=0; k<3; k++) { ctx.translate(.8/big, .25/big); for (const [p, fill] of [...parts, ...top]) { if (fill) ctx.fill(p); ctx.stroke(p); } }
+  ctx.restore();
+  parts.forEach(part);
+  if (A.skin) { ctx.fillStyle = white ? '#fff' : A.fill; ctx.fill(A.skin); }
+  if (white) { top.forEach(part); ctx.restore(); return; }
+  if (A.mouth) {
+    const [x, y, w, h0] = A.mouth, h = mood === 'chomp' ? h0*.5 : h0;
+    const m = new Path2D(`M${x - w/2} ${y}H${x + w/2}Q${x + w/2} ${y + h} ${x} ${y + h}Q${x - w/2} ${y + h} ${x - w/2} ${y}Z`);
+    ctx.save(); ctx.fillStyle = PEST_MOUTH; ctx.fill(m); ctx.clip(m);
+    ctx.fillStyle = '#ff7f9d'; ctx.beginPath(); ctx.ellipse(x, y + h, w*.27, h*.36, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; const n = kind === 'boar' ? 4 : 2, tw = w*.7/n; for (let i=0; i<n; i++) ctx.fillRect(x - w*.35 + i*tw + .3, y - 1, tw - .6, 1 + h0*.34);
+    ctx.restore();
+  }
+  if (A.beak) {
+    const [x, y, r] = A.beak, o = mood === 'chomp' ? .55 : 1;
+    ctx.fillStyle = PEST_MOUTH; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.quadraticCurveTo(x, y + r*2.2*o, x + r, y); ctx.fill();
+    ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.moveTo(x - r, y + .4); ctx.quadraticCurveTo(x, y - r*1.1, x + r, y + .4); ctx.quadraticCurveTo(x, y + 1.6, x - r, y + .4); ctx.fill();
+  }
+  top.forEach(part);
+  if (kind === 'boar') { part([oval(0, -18, 4.6, 3.2), PEST_CREAM]); ctx.fillStyle = INK; for (const x of [-1.7, 1.7]) { ctx.beginPath(); ctx.arc(x, -18, .9, 0, 7); ctx.fill(); } }
+  const [ex, ey] = A.eyes, ax = A.at || 0, r = kind === 'boar' ? 2.4 : A.small ? 1.4 : 1.9, [cx, cy] = A.cheek || [ex + 3.1, ey + 3];   // eyes: the rice friends' plain dots
+  ctx.fillStyle = 'rgba(255,90,130,.45)'; if (A.mouth) for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(ax + s*cx, cy, r*.95, r*.6, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = ctx.strokeStyle = INK; ctx.lineWidth = lw*.85;
+  for (const s of [-1, 1]) {
+    const x = ax + s*ex;
+    if (mood === 'dazed') { ctx.beginPath(); ctx.moveTo(x - r*.8, ey - r*.8); ctx.lineTo(x + r*.8, ey + r*.8); ctx.moveTo(x + r*.8, ey - r*.8); ctx.lineTo(x - r*.8, ey + r*.8); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(x, ey, r, 0, 7); ctx.fill(); if (mood === 'mean') { ctx.beginPath(); ctx.moveTo(x - s*r*1.3, ey - r*.5); ctx.lineTo(x + s*r*1.1, ey - r*1.6); ctx.stroke(); } }
+  }
+  ctx.restore();
+}
+// a pest in the tall rice keeps its head above it, so you can see who it is
+const peeking = f => ADV && !PESTSHEET && !(f.daze > 0) && f.state !== 'stun' && f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18);
+function peekFoe(f){
+  const boar = f.kind === 'boar', tall = boar || f.big, cut = tall ? 26 : 36;
+  base(); ctx.save(); ctx.beginPath(); ctx.rect(f.x - 60, f.y - cut - 90, 120, 90); ctx.clip();
+  ctx.translate(f.x, f.y - (boar && f.big ? 0 : tall ? 12 : 28)); ctx.scale(paperTurn(f, f.face)*PLAYER_SCALE, PLAYER_SCALE);
+  drawPestArt(f.kind, G.hurry || f.angry > 0 || f.state === 'wind' || f.state === 'charge' ? 'mean' : 'ok', -1, f.big ? 1.7 : 1, f.flash > 0); ctx.restore();
+}
 function drawFoe(f){
   if (foeHidden(f)) return;   // in the tall rice: only the eyes peek out (drawn later)
   base(); const k = f.spawnT > 0 ? clamp(1 - f.spawnT/.6, 0, 1) : 1;
   if (k <= 0) return;
-  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f), foeR(f)*.35, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(30,20,5,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, foeR(f)*.75, foeR(f)*.24, 0, 0, 7); ctx.fill();
   const SZ = f.big ? 1.7 : 1;
-  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(f.face*k*SZ, k*SZ);
-  const angry = G.hurry, flash = (f.flash = Math.max(0, (f.flash || 0) - 1/60)) > 0;
-  const wob = Math.sin(f.walk*8)*1.5;
-  if (f.kind === 'weevil') {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-    for (const lx of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(lx, -4); ctx.lineTo(lx + wob, 1); ctx.stroke(); }
-    ctx.fillStyle = flash ? '#fff' : angry ? '#c4473b' : '#3f6b3a'; ctx.beginPath(); ctx.ellipse(0, -8, 11, 7.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, -1); ctx.stroke();
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(11, -9, 4.5, 0, 7); ctx.fill();
-    ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(14, -10); ctx.lineTo(19, -13); ctx.stroke();   // the snout
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(12, -10, 1.4, 0, 7); ctx.fill();
-  } else if (f.kind === 'mouse') {
-    ctx.strokeStyle = '#c9a39a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-10, -5); ctx.quadraticCurveTo(-20, -2 + wob, -24, -9); ctx.stroke();
-    ctx.fillStyle = flash ? '#fff' : angry ? '#d9776a' : '#9a958c'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(0, -7, 11, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(10, -9, 6, 5, .3, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f2b8b0'; ctx.beginPath(); ctx.arc(6, -15, 3.5, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(12, -10, 1.3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(16, -8, 1.4, 0, 7); ctx.fill();
-    if (f.carry) ctx.drawImage(SHEAF, -6, -30, 13, 16);
-  } else if (f.kind === 'sparrow') {
-    const w = f.state === 'fly' ? Math.sin(G.t*30)*7 : 1;
-    ctx.fillStyle = flash ? '#fff' : angry ? '#c4473b' : '#8a6a48'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.ellipse(0, -8, 9, 6.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e9dcc4'; ctx.beginPath(); ctx.ellipse(1, -5, 5.5, 3, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#6b4f30'; ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(-12, -15 - w); ctx.lineTo(3, -12); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#5a3e26'; ctx.beginPath(); ctx.arc(8, -12, 4, 0, 7); ctx.fill();
-    ctx.fillStyle = '#f0b44a'; ctx.fillRect(11, -12.5, 4, 2);
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(9, -13, 1.1, 0, 7); ctx.fill();
-  } else if (f.kind === 'crab') {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-    for (const lx of [-8, -4, 4, 8]) { ctx.beginPath(); ctx.moveTo(lx, -5); ctx.lineTo(lx*1.5, 1 + Math.sin(f.walk*10 + lx)*1.5); ctx.stroke(); }
-    ctx.fillStyle = flash ? '#fff' : angry ? '#a8231a' : '#e2603e';
-    ctx.beginPath(); ctx.ellipse(0, -8, 12, 7.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    for (const cx of [-1, 1]) {   // the claws, held up
-      ctx.beginPath(); ctx.moveTo(cx*10, -10); ctx.lineTo(cx*15, -16); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx*16, -19, 4.5, cx > 0 ? -2.4 : -.7, cx > 0 ? 2 : 3.8); ctx.fill(); ctx.stroke();
-    }
-    ctx.fillStyle = '#fff'; for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.arc(ex, -16, 2.6, 0, 7); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = INK; for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.arc(ex, -16, 1.1, 0, 7); ctx.fill(); }
-  } else if (f.kind === 'frog') {
-    const sq = f.state === 'sit' ? 1 + Math.sin(G.t*6)*.05 : .8;
-    ctx.scale(1, sq);
-    ctx.fillStyle = flash ? '#fff' : angry ? '#b8443a' : '#5fae4a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(-6, -3, 6, 3.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, -9, 11, 8, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#d6ecb8'; ctx.beginPath(); ctx.ellipse(3, -6, 6, 4, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = flash ? '#fff' : angry ? '#b8443a' : '#5fae4a';
-    for (const ex of [0, 7]) { ctx.beginPath(); ctx.arc(ex, -17, 3.6, 0, 7); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = INK; for (const ex of [1, 8]) { ctx.beginPath(); ctx.arc(ex, -17.5, 1.5, 0, 7); ctx.fill(); }
-    ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(7, -10, 3, .2, 1.4); ctx.stroke();
-  } else if (f.kind === 'snail') {
-    ctx.fillStyle = flash ? '#fff' : '#e6d2b0'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.quadraticCurveTo(0, -3, 14, -1); ctx.quadraticCurveTo(17, -8, 12, -12); ctx.lineTo(10, -4); ctx.lineTo(-14, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(12, -12); ctx.lineTo(13, -19); ctx.moveTo(15, -11); ctx.lineTo(18, -17); ctx.stroke();
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(13, -19, 1.5, 0, 7); ctx.arc(18, -17, 1.5, 0, 7); ctx.fill();
-    // the shell faces forward: that's the hard side
-    ctx.fillStyle = flash ? '#fff' : angry ? '#a8402a' : '#b0743a';
-    ctx.beginPath(); ctx.arc(-2, -11, 10, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#7a4a24'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-2, -11, 6, 0, 5); ctx.stroke(); ctx.beginPath(); ctx.arc(-1, -11, 2.5, 0, 5); ctx.stroke();
-  } else if (f.kind === 'crow') {
-    const w = f.state === 'rest' ? 1 : Math.sin(G.t*(f.state === 'swoop' ? 40 : 12))*9;
-    ctx.fillStyle = flash ? '#fff' : angry ? '#5a1a1a' : '#2b2b36'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(-4, -10); ctx.lineTo(-20, -16 - w); ctx.lineTo(-8, -6); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(2, -10); ctx.lineTo(-8, -20 - w); ctx.lineTo(6, -6); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, -8, 11, 7, -.15, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(-17, -4); ctx.lineTo(-10, -4); ctx.fill();
-    ctx.beginPath(); ctx.arc(10, -13, 5.5, 0, 7); ctx.fill();
-    ctx.fillStyle = '#f0b44a'; ctx.beginPath(); ctx.moveTo(14, -14); ctx.lineTo(21, -12); ctx.lineTo(14, -10); ctx.fill();
-    ctx.fillStyle = f.state === 'aim' ? '#ff5a4a' : '#fff'; ctx.beginPath(); ctx.arc(11, -14, 1.6, 0, 7); ctx.fill();
-    if (f.state === 'rest') { ctx.fillStyle = '#fff'; ctx.font = `700 9px ${FONT}`; ctx.fillText('z', -4, -22 - Math.sin(G.t*4)*2); }
-  } else if (f.kind === 'boar') {
-    const stun = f.state === 'stun', wind = f.state === 'wind';
-    ctx.fillStyle = flash ? '#fff' : angry ? '#8a3a30' : '#6b4a3a'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    for (const lx of [-14, -6, 8, 15]) ctx.fillRect(lx - 3, -8, 6, 10 + (wind ? Math.sin(G.t*30)*2 : wob));
-    ctx.beginPath(); ctx.ellipse(0, -18, 24, 15, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#4a3226'; for (let k=0; k<5; k++) { ctx.beginPath(); ctx.moveTo(-14 + k*6, -31); ctx.lineTo(-11 + k*6, -38); ctx.lineTo(-8 + k*6, -31); ctx.fill(); }
-    ctx.fillStyle = flash ? '#fff' : '#7d5a48'; ctx.beginPath(); ctx.ellipse(24, -20, 10, 9, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#d99a8a'; ctx.beginPath(); ctx.ellipse(32, -18, 4.5, 4, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#fff8e8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(28, -14); ctx.quadraticCurveTo(32, -10, 31, -6); ctx.stroke();
-    ctx.fillStyle = INK; if (stun) { ctx.font = `900 10px ${FONT}`; ctx.fillText('x', 22, -21); } else { ctx.beginPath(); ctx.arc(25, -23, 1.8, 0, 7); ctx.fill(); }
-    if (stun) for (let k=0; k<3; k++) { const a = G.t*5 + k*2.1; drawStar(Math.cos(a)*16, -48 + Math.sin(a)*5, 5, '#ffe066', INK); }
-    for (let h=0; h<3; h++) { ctx.fillStyle = h < f.hp ? '#ff7b6b' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(-10 + h*10, -54, 3.5, 0, 7); ctx.fill(); }
+  ctx.save(); ctx.translate(f.x, f.y - f.z); ctx.scale(paperTurn(f, f.face)*k, k);
+  const flash = (f.flash = Math.max(0, (f.flash || 0) - 1/60)) > 0, boar = f.kind === 'boar', stun = boar && f.state === 'stun';
+  const mean = G.hurry || f.angry > 0 || (boar && (f.state === 'wind' || f.state === 'charge')) || (f.kind === 'crow' && (f.state === 'aim' || f.state === 'swoop'));
+  const air = f.kind === 'crow' ? f.state !== 'rest' : f.kind === 'sparrow' && f.state === 'fly';
+  const beat = Math.sin(air ? G.t*(f.state === 'swoop' ? 40 : 22) : f.walk*8 + G.t*3);
+  const mood = f.daze > 0 || stun ? 'dazed' : mean ? 'mean' : beat > .45 && !air ? 'chomp' : 'ok';
+  if (!peeking(f)) {
+    ctx.save(); ctx.rotate(boar && f.state === 'wind' ? Math.sin(G.t*50)*.05 : air ? 0 : beat*.05);
+    const sq = f.kind === 'frog' && f.state === 'hop' ? 1.1 : 1 + beat*.03; ctx.scale((2 - sq)*PLAYER_SCALE, sq*PLAYER_SCALE);
+    drawPestArt(f.kind, mood, air && beat > 0 ? 1 : -1, SZ, flash); ctx.restore();
+  }
+  if (f.kind === 'mouse' && f.carry) ctx.drawImage(SHEAF, -5, -34, 10, 12);
+  if (f.kind === 'crow' && f.state === 'rest' && !(f.daze > 0)) { ctx.scale(f.face, 1); ctx.fillStyle = '#fff'; ctx.font = `700 10px ${FONT}`; ctx.fillText('z', 8, -20 - Math.sin(G.t*4)*2); }
+  if (boar) {
+    ctx.scale(SZ, SZ);
+    if (stun) for (let k=0; k<3; k++) { const a = G.t*5 + k*2.1; drawStar(Math.cos(a)*13, -42 + Math.sin(a)*4, 5, '#ffe066', INK); }
+    for (let h=0; h<3; h++) { ctx.fillStyle = h < f.hp ? '#ff7b6b' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(-10 + h*10, -50, 3.5, 0, 7); ctx.fill(); }
   }
   ctx.restore();
   if (f.daze > 0) {   // dazed: a wobbly bubble and stars; walk into it to pop it
-    base(); const r = foeR(f) + 9, a = clamp(f.daze/.4, 0, 1), blink = f.daze < .8 && Math.floor(G.t*10) % 2;
+    base(); const r = foeR(f) + 5, a = clamp(f.daze/.4, 0, 1), blink = f.daze < .8 && Math.floor(G.t*10) % 2;
     ctx.globalAlpha = blink ? .35 : .8*a;
     ctx.fillStyle = 'rgba(200,235,255,.25)'; ctx.strokeStyle = 'rgba(235,250,255,.95)'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(f.x, f.y - 10, r + Math.sin(G.t*9)*1.5, r - Math.sin(G.t*9)*1.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(f.x - r*.4, f.y - 10 - r*.45, 4, 2.5, -.6, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(f.x, f.y - 10*SZ, r + Math.sin(G.t*9)*1.5, r - Math.sin(G.t*9)*1.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(f.x - r*.4, f.y - 10*SZ - r*.45, 4, 2.5, -.6, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
-    for (let k=0; k<3; k++) { const an = G.t*6 + k*2.1; drawStar(f.x + Math.cos(an)*12, f.y - 34 + Math.sin(an)*4, 4.5, '#ffe066', INK); }
+    for (let k=0; k<3; k++) { const an = G.t*6 + k*2.1; drawStar(f.x + Math.cos(an)*12, f.y - 27*SZ + Math.sin(an)*4, 4.5, '#ffe066', INK); }
   }
   if (f.kind === 'crow' && f.state === 'aim') {
     base(); ctx.setLineDash([6, 8]); ctx.lineDashOffset = -G.t*80; ctx.strokeStyle = 'rgba(40,40,60,.8)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(f.aim)*300, f.y + Math.sin(f.aim)*300); ctx.stroke(); ctx.setLineDash([]);
-    txt('!', f.x, f.y - f.z - 34, 26, '#ff5a4a', 'center', 5, 900);
+    txt('!', f.x, f.y - f.z - 32, 26, '#ff5a4a', 'center', 5, 900);
   }
   if (f.kind === 'boar' && f.state === 'wind') {   // the line it's about to charge along
     base(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t*60; ctx.strokeStyle = 'rgba(255,80,60,.8)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(f.aim)*500, f.y + Math.sin(f.aim)*500); ctx.stroke(); ctx.setLineDash([]);
-    txt('!', f.x, f.y - 80, 34, '#ff5a4a', 'center', 6, 900);
+    txt('!', f.x, f.y - 68, 34, '#ff5a4a', 'center', 6, 900);
   }
 }
 // CPUs on a grid: walk square to square around the water (breadth-first over the squares)
@@ -4925,7 +4942,7 @@ function drawRiceBody(col, lx, ly, dizzy, happy, hat){
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-20, -27, 40, 2);
   ctx.fillStyle = '#24342a'; rr(ctx, -8, -8, 16, 9, 2); ctx.fill();
   ctx.restore();
-  onigiri(ctx, 34, 34); ctx.strokeStyle = '#3a2b24'; ctx.lineWidth = 2.4; ctx.stroke();
+  onigiri(ctx, 34, 34); ctx.strokeStyle = '#3a2b24'; ctx.lineWidth = LINE; ctx.stroke();
   ctx.fillStyle = 'rgba(255,140,140,.55)';
   ctx.beginPath(); ctx.ellipse(-10+lx*.5, -12, 3.2, 2, 0, 0, 7); ctx.ellipse(10+lx*.5, -12, 3.2, 2, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = ctx.fillStyle = '#2a1f1a'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
@@ -5043,10 +5060,14 @@ function drawPlayer(p){
   // the spin swing turns you all the way around (squash the width to fake a 3D turn)
   if (spinning) { const c = Math.cos((1 - p.slashT/p.slashDur)*Math.PI*2); ctx.scale((c < 0 ? -1 : 1)*Math.max(.2, Math.abs(c)), 1); }
   const side = p.fx >= 0 ? 1 : -1;
+  ctx.scale(Math.abs(paperTurn(p, side)), 1);
   // headscarf tails, behind the body
   ctx.strokeStyle = p.col.d; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   const fl = Math.sin(G.t*12 + p.slot)*3;
   ctx.beginPath(); ctx.moveTo(-side*12, -31); ctx.quadraticCurveTo(-side*20, -33+fl, -side*24, -28+fl); ctx.stroke();
+  ctx.save(); ctx.lineJoin = 'round'; ctx.fillStyle = ctx.strokeStyle = '#e9d3bd'; ctx.lineWidth = LINE;   // the thickness of the paper, on one side
+  for (let k=0; k<3; k++) { ctx.translate(.8, .25); onigiri(ctx, 34, 34); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
   drawRiceBody(p.col, p.fx*3, p.fy*2, p.dizzy > 0, p.catchT > 0 || (p.comboT > 0 && p.combo > 4), p.hat);
   ctx.restore();
   if (p.hasSickle && !F.plant && !p.sack && !p.hold) {
@@ -6301,7 +6322,9 @@ function draw(){
   while (ei < ents.length) drawEnt(ents[ei++]);
   for (const fr of G.fruits) drawFruit(fr);
   if (ADV) { drawItems(); drawKegs(); if (isEndless() && RUN.shop) drawShopRoom(); }
-  if (ADV) for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18)) {   // eyes peeking out over the rice
+  if (ADV) for (const f of G.foes) if (f.spawnT <= 0 && f.z < 10 && tallNear(f.x, f.y, 18)) {   // peeking out over the rice
+    if (f.daze > 0 || f.state === 'stun') { drawFoe(f); continue; }   // dazed: on top of the rice, bubble and all
+    if (!foeHidden(f)) { peekFoe(f); continue; }
     base(); const y = f.y - 48 + Math.sin(G.t*4 + f.x)*2, red = G.hurry || f.angry > 0;
     for (const dx of [-4, 4]) { ctx.fillStyle = red ? '#ffd2c8' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x + dx, y, 3.6, 4.4, 0, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(f.x + dx + f.face*1.2, y + .5, 1.8, 0, 7); ctx.fill(); }
@@ -6552,7 +6575,7 @@ function drawPestSheet(dt){
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#120e0b'; ctx.fillRect(0, 0, cv.width, cv.height);
   OX = OX0; OY = OY0; SC = S*DPR; base();
   txt('PADDY PANIC · pest contact sheet', 30, 34, 28, '#fff3dc', 'left', 0, 900);
-  txt('Top: the 8 in the game now (drawn by code, animated live). Bottom: 12 ideas for new ones.', 30, 62, 15, 'rgba(255,243,220,.65)', 'left', 0, 700);
+  txt('Top: the 8 in the game now. Bottom: 12 ideas for new ones.', 30, 62, 15, 'rgba(255,243,220,.65)', 'left', 0, 700);
   const kinds = Object.keys(FOE), cw = 152;
   const S0 = SC, X0s = OX0, Y0s = OY0;
   kinds.forEach((kind, i) => {
