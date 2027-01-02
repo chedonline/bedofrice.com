@@ -21,6 +21,12 @@
 <button id="fs" title="Full screen (F)">⛶ Full screen</button>
 <script src="../padkit.js"></script>
 <script src="../../playlog.js" data-site="bedofrice.com"></script>
+<script>/* started by a controller on the front page (/pad.js): a browser hides controllers from a new page until a button is pressed, so until then use that page's list */
+var PADPLAY = null;
+try { if (parent !== window && parent.padPlay !== undefined) {
+  PADPLAY = parent.padPlay; const own = navigator.getGamepads.bind(navigator);
+  navigator.getGamepads = () => { const a = own(); return [...a].some(Boolean) ? a : parent.navigator.getGamepads(); };
+} } catch (e) {}</script>
 <script>/* controller pill + check (shared PadKit, see projects/_slate/padkit) */ window.PadKit && PadKit.mount({ shield: true, viewOpens: false, at: "bottom-left" });</script>
 <script>
 'use strict';
@@ -471,6 +477,7 @@ function join(input){
   p.joinT = G.t; if (G.state === 'title' || G.state === 'lobby') setTimeout(() => say('p' + (slot + 1), 4, 0), 150);
   p.hat = startHat(p); p.helper = p.input.type !== 'bot' && !!HELP_PICKS[inputKey(p.input)];
   G.players.push(p); G.players.sort((a,b) => a.slot - b.slot);
+  if (RUN && RUN.stats && !RUN.stats[slot]) RUN.stats[slot] = newRunStats();   // dropping into a Roguelite run
   toast(`P${slot+1} ${p.col.n} joined (${deviceLabel(p)})`);
   sfxJoin(); rumble(p, 120, .4, .4);
   return p;
@@ -4249,7 +4256,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-addEventListener('gamepadconnected', e => { toast(canJoinNow() ? `Controller ${e.gamepad.index+1} found: press A to join` : 'Controller found: press any button to play'); });
+addEventListener('gamepadconnected', e => { toast(canPadJoin() ? `Controller ${e.gamepad.index+1} found: press A to join` : 'Controller found: press any button to play'); });
 addEventListener('gamepaddisconnected', e => { toast(`Controller ${e.gamepad.index+1} disconnected`); });
 
 const padPrev = {}, padAxisPrev = {}, padRest = {}, padLogged = {};
@@ -4272,25 +4279,36 @@ function seatFor(pad, list){
   // someone's controller went to sleep or was plugged in again, and came back under another number
   const lost = hs.filter(p => p.input.type === 'pad' && !list.some(q => q.index === p.input.index));
   let p = lost.find(q => q.input.id === pad.id) || (!open || h ? lost[0] : null);
-  // playing alone: the last thing you touch drives your farmer. That matters most after a click on Play, which seats you at the keyboard
-  if (!p && h) {
-    const idle = G.t - (h.usedT ?? -9) > 3;
-    if (h.byClick || (!open && (h.input.type !== 'pad' || idle))) p = h;
-  }
+  // playing alone at the keyboard or by touch: the controller takes over your farmer. That matters most after a click on Play, which
+  // seats you at the keyboard. Someone already on a controller keeps it: a second controller is a second player
+  if (!p && h && (h.byClick || (!open && h.input.type !== 'pad'))) p = h;
   if (!p) return null;
   logLine(`P${p.slot + 1}: ${p.input.type} -> controller ${pad.index}`);
   p.input = {type:'pad', index:pad.index, id:pad.id}; p.byClick = false; p.connected = true; p.prev = true; p.usedT = G.t; touchDrop();
   toast(`P${p.slot + 1} ${p.col.n}: ${deviceLabel(p)}`);
   return p;
 }
+// a new player on a controller. Races take them while they run too, and a CPU gives up its seat when all four are taken
+const canPadJoin = () => canJoinNow() || (MODE === 'race' && (G.state === 'play' || G.state === 'count'));
+function padJoin(pad){
+  const input = {type:'pad', index:pad.index, id:pad.id};
+  let p = join(input);
+  if (!p && (p = G.players.find(q => q.input.type === 'bot'))) { p.input = input; p.ai = null; p.connected = true; toast(`P${p.slot + 1} ${p.col.n}: ${deviceLabel(p)}`); sfxJoin(); }
+  if (p) { p.prev = true; p.usedT = G.t; G.lastIn = 'pad'; }   // the join press is not also a swing
+  return p;
+}
+const padHit = {}, padTwin = {};   // when each controller last pressed something; the ones that only echo another
+let padPolls = 0, padsHeld = PADPLAY !== null;   // the press that started the game on the front page is still down: it isn't a press here
 function pollPads(){
   let pads = [];
   try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch(e) {}
   G.padsSeen = [];
-  // standard ones first: some drivers show one controller twice, and only the good copy should count
-  const list = [...pads].filter(q => q && q.connected !== false).map(tidyPad).sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard'));
-  for (const i in padPrev) if (!list.some(q => q.index === +i)) { delete padPrev[i]; delete padRest[i]; }
-  let used = false;   // a standard controller was pressed this frame
+  // some drivers show one controller twice (Steam, DS4Windows, a raw copy), and only one copy should count: the one in use, else the standard one
+  const seated = q => G.players.some(p => p.input.type === 'pad' && p.input.index === q.index);
+  const list = [...pads].filter(q => q && q.connected !== false).map(tidyPad).sort((a, b) => seated(b) - seated(a) || (b.mapping === 'standard') - (a.mapping === 'standard'));
+  for (const i in padPrev) if (!list.some(q => q.index === +i)) { delete padPrev[i]; delete padRest[i]; delete padHit[i]; delete padTwin[i]; }
+  if (padsHeld && list.length) { padsHeld = false; for (const q of list) padPrev[q.index] = q.buttons.map(b => b.pressed || b.value > .5); }
+  const nowT = performance.now(); padPolls++;
   for (const pad of list) {
     G.padsSeen.push(pad);
     const now = pad.buttons.map(b => b.pressed || b.value > .5), std = pad.mapping === 'standard';
@@ -4298,9 +4316,13 @@ function pollPads(){
     const edge = i => now[i] && !prev[i];
     const press = now.some((v,i) => v && !prev[i]), push = [0, 1].some(i => Math.abs(pad.axes[i] || 0) > .5 && Math.abs(pad.axes[i] - (rest[i] || 0)) > .5);
     let owner = G.players.find(p => p.input.type === 'pad' && p.input.index === pad.index);
-    if (!owner && used && press) { padPrev[pad.index] = now; continue; }   // the same press, seen twice
+    if (press) {
+      const b = now.findIndex((v, i) => v && !prev[i]);
+      padTwin[pad.index] = !owner && list.some(q => q !== pad && padHit[q.index] && (nowT - padHit[q.index].t < 50 || padPolls - padHit[q.index].n < 2) && (padHit[q.index].b === b || !std || q.mapping !== 'standard'));   // the same press, seen twice
+      if (!padTwin[pad.index]) padHit[pad.index] = {t:nowT, n:padPolls, b};
+    }
+    if (padTwin[pad.index] && !owner) { padPrev[pad.index] = now; continue; }
     if (!owner && (press || push)) owner = seatFor(pad, list);
-    if (std && press) used = true;
     if (press || push) { wake(); G.lastIn = 'pad'; }
     if ((press || push) && !padLogged[pad.index]) { padLogged[pad.index] = 1; logLine(`first use of controller ${pad.index} (${padInfo(pad)}): ${press ? 'button ' + now.findIndex((v, i) => v && !prev[i]) : 'stick'}, ${owner ? 'P' + (owner.slot + 1) : 'nobody yet'}, screen ${G.state}, ${MODE}`); }
     // stick as menu up/down (edge-triggered like a button)
@@ -4315,8 +4337,8 @@ function pollPads(){
       else if (edge(13) || (stickEdge && dir > 0)) menuMode(1);
       else if (edge(14) || edge(4) || (hEdge && hdir < 0)) switchLevel(-1);
       else if (edge(15) || edge(5) || (hEdge && hdir > 0)) switchLevel(1);
-      else if (edge(0)) { if (owner) startPressed(); else { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } }
-      else if (edge(9)) { if (!G.players.length) { const p = join({type:'pad', index:pad.index, id:pad.id}); if (p) p.prev = true; } startPressed(); }
+      else if (edge(0)) { if (owner) startPressed(); else padJoin(pad); }
+      else if (edge(9)) { if (!G.players.length) padJoin(pad); startPressed(); }
       else if (edge(8)) backPressed();
       else if (edge(3) && owner) cycleHat(owner);
       padPrev[pad.index] = now; continue;
@@ -4344,18 +4366,19 @@ function pollPads(){
       padPrev[pad.index] = now;
       continue;
     }
-    if (edge(9) && G.state === 'title' && !G.players.length) { owner = join({type:'pad', index:pad.index, id:pad.id}); if (owner) owner.prev = true; }
-    if (owner && endReady()) { if (edge(3)) sendScore(); else if (edge(2)) { playAgain(); padPrev[pad.index] = now; continue; } }   // Y: copy the score, X: the same game again
+    if (G.state === 'title' && (edge(0) || edge(9))) {   // the title: A or Start joins, and again goes on. A newcomer goes straight into the first field
+      const was = owner; if (!owner) owner = padJoin(pad);
+      if (was || edge(9) || (!FIRST_DONE && G.players.length === 1)) startPressed();
+      padPrev[pad.index] = now; continue;
+    }
+    if (endReady()) { if (edge(3)) sendScore(); else if (edge(2)) { playAgain(); padPrev[pad.index] = now; continue; } }   // Y: copy the score, X: the same game again
     if (edge(9) || (edge(0) && endReady())) startPressed();   // on the end screen A is the big Continue button too
     if (edge(8)) backPressed();
     if (edge(4)) switchLevel(-1);
     if (edge(5)) switchLevel(1);
     if ((edge(6) || edge(7)) && G.state === 'lobby') openMenu();   // LT / RT in the lobby: back to the menu
     if ((edge(10) || edge(11)) && owner && G.state === 'lobby') setHelper(owner, !owner.helper);
-    if (!owner && canJoinNow() && ACTION_BTNS.some(edge)) {
-      const p = join({type:'pad', index:pad.index, id:pad.id});
-      if (p) p.prev = true;   // the join press is not also a swing
-    }
+    if (!owner && canPadJoin() && ACTION_BTNS.some(edge)) padJoin(pad);
     padPrev[pad.index] = now;
   }
   const out = []; for (const q of list) out[q.index] = q;
@@ -5622,7 +5645,7 @@ function drawTitle(){
   if (onKeys()) G.titleBtn = snapBtn(W/2, 606, 'Play');
   else {
     G.titleBtn = null; ctx.globalAlpha = .65 + .35*Math.sin(t*4);
-    txt(go ? 'Press Start to play' : 'Press A to join', W/2, 604, 38, '#fff', 'center', 0, 900); ctx.globalAlpha = 1;
+    txt(go ? 'Press A to play' : 'Press A to join', W/2, 604, 38, '#fff', 'center', 0, 900); ctx.globalAlpha = 1;
   }
   txt(onKeys() ? 'C: add a CPU      E: change hat      M: sound      Controllers: press A to join' : 'More players: press A on each controller.   View: add a CPU.   Y: change hat.   Keys: Space or Enter joins, G plays', W/2, onKeys() ? 668 : 656, 15, '#fff', 'center', 0, 700);
   txt(VERSION, W - 20, H - 16, 13, 'rgba(255,255,255,.8)', 'right', 0, 800);
@@ -6612,7 +6635,9 @@ if (matchMedia('(hover: none) and (pointer: coarse)').matches) G.lastIn = 'touch
 syncRunMode(); applyMode(); resize(); toTitle();
 if (location.hash === '#play') {   // from Play on bedofrice.com, which already is the title: a newcomer starts the first field, everyone else gets the menu
   history.replaceState(null, '', location.pathname);
-  if (onTouch()) touchPlay(); else { titlePress('A'); for (const p of keyPlayers()) p.byClick = true; if (G.state === 'title') startPressed(); }
+  const pad = PADPLAY !== null && [...navigator.getGamepads()].find(q => q && q.index === PADPLAY);
+  if (pad) { padJoin(pad); startPressed(); }
+  else if (onTouch()) touchPlay(); else { titlePress('A'); for (const p of keyPlayers()) p.byClick = true; if (G.state === 'title') startPressed(); }
 }
 requestAnimationFrame(frame);
 
