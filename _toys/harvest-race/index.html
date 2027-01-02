@@ -111,15 +111,35 @@ const SOW = new Float32Array(N); let sowCount = 0;   // sowing day: seconds each
 // Terraces: tiers of paddy stepped down the hill, held up by stone walls. Walk off an
 // edge (stick pushed down) to hop down a tier; the only way up is the stairs.
 const WALL_H = 38, DIKE = 14, STAIR_W = 52, DROP_HOP = 170, GRAV_Z = 1900, STAIR_SLOW = .7;
+const WADE = .6;   // walking through a pond: about as slow as tall rice
 const LEVELS = [
-  {id:'paddy', name:'Rice paddy', walls:[]},
-  {id:'terraces', name:'Rice terraces', walls:[
+  {id:'paddy', name:'Rice paddy', hint:'One big field. Cut paths to run on.', walls:[]},
+  {id:'terraces', name:'Rice terraces', hint:'Hop down the walls, climb back by the stairs.', walls:[
     {y:236, a:14, f:.0105, ph:.4,  b:7, g:.023, q:1.7, stairs:[330, 950]},
     {y:399, a:16, f:.0088, ph:2.1, b:6, g:.019, q:.3,  stairs:[64, 640, 1216]},
     {y:562, a:15, f:.0097, ph:4.0, b:7, g:.021, q:2.6, stairs:[330, 950]},
   ]},
   // a newcomer's first round: a small paddy seen close up, no sunset, and a coach that shows each control when it's needed
   {id:'first', name:'First field', walls:[], box:{x0:320, y0:150, x1:960, y1:410}, rice:{x0:404, y0:196, x1:926, y1:402}, cam:{cx:640, cy:245, z:1.65}},
+  // shaped paddies: `base` covers the field and the shapes go on top in order, so the last one under your feet is the ground you're on.
+  // k: e = ellipse, r = rounded box, h = lower half of an ellipse; x, y = centre; w, h = half sizes. Rice grows on mud (gold = all golden; open = no outline, so paths join up).
+  // Every one mirrors left to right, and its rice starts equally far from all four corners, so no start has an edge.
+  {id:'donut', name:'Donut Paddy', hint:'A ring of rice. Wading the pond is slow.', walls:[], base:'grass', shapes:[
+    {t:'mud', k:'e', x:640, y:416, w:560, h:254}, {t:'water', k:'e', x:640, y:416, w:250, h:112}]},
+  {id:'maze', name:'Golden Maze', hint:'The paths are fast, and the middle is pure gold.', walls:[], base:'mud', shapes:[
+    {t:'path', k:'r', x:640, y:416, w:470, h:196, r:34}, {t:'mud', k:'r', x:640, y:416, w:404, h:130, r:20},
+    {t:'path', k:'r', x:640, y:416, w:230, h:92, r:30}, {t:'mud', k:'r', x:640, y:428, w:112, h:36, r:18, gold:true},
+    {t:'path', k:'r', x:140, y:416, w:110, h:32, r:4, open:true}, {t:'path', k:'r', x:1140, y:416, w:110, h:32, r:4, open:true},
+    {t:'path', k:'r', x:640, y:274, w:34, h:60, r:4, open:true}, {t:'path', k:'r', x:640, y:558, w:34, h:60, r:4, open:true}]},
+  {id:'islands', name:'Two Islands', hint:'Two islands, one bridge. Wading is slow.', walls:[], base:'water', shapes:[
+    {t:'grass', k:'e', x:342, y:416, w:254, h:240}, {t:'grass', k:'e', x:938, y:416, w:254, h:240},
+    {t:'mud', k:'e', x:342, y:416, w:232, h:220}, {t:'mud', k:'e', x:938, y:416, w:232, h:220},
+    {t:'wood', k:'r', x:640, y:416, w:92, h:34, r:4}]},
+  {id:'patches', name:'Patchwork', hint:'Eleven little paddies. Dash from one to the next.', walls:[], base:'meadow', shapes:
+    Array.from({length:21}, (_, i) => i).filter(i => i % 2 === 0).map(i => ({t:'mud', k:'r', x:640 + (i % 7 - 3)*168, y:416 + (Math.floor(i/7) - 1)*180, w:80, h:84, r:20}))},
+  {id:'face', name:'Rice Ball', hint:'Somebody is looking at you.', walls:[], base:'grass', shapes:[
+    {t:'mud', k:'e', x:640, y:416, w:520, h:262}, {t:'water', k:'e', x:452, y:346, w:62, h:88}, {t:'water', k:'e', x:828, y:346, w:62, h:88},
+    {t:'meadow', k:'h', x:640, y:424, w:150, h:172}]},
 ];
 const FIRST = 2, isFirst = () => MODE === 'race' && LV.id === 'first';
 let levelIdx = 1, LV = LEVELS[1], WALLS = LV.walls;   // a fresh browser starts on the terraces
@@ -128,12 +148,38 @@ function setLevel(i, save = true){
   levelIdx = (i + LEVELS.length) % LEVELS.length; LV = LEVELS[levelIdx]; WALLS = LV.walls;
   if (save) try { localStorage.setItem('harvestRaceField', LV.id); } catch(e) {}
 }
+// what's underfoot on a shaped paddy: mud (where rice grows), grass, meadow, path, water (slow) or wood
+function groundAt(x, y){
+  if (LV.shapes) for (let i = LV.shapes.length - 1; i >= 0; i--) {
+    const q = LV.shapes[i], dx = Math.abs(x - q.x), dy = y - q.y;
+    if (q.k === 'r' ? dx <= q.w && Math.abs(dy) <= q.h : (dx/q.w)**2 + (dy/q.h)**2 <= 1 && (q.k === 'e' || dy >= 0)) return q;
+  }
+  return {t:x > PADDY.x0 && x < PADDY.x1 && y > PADDY.y0 && y < PADDY.y1 ? LV.base : 'bund'};
+}
 const bounds = () => LV.box || BUND;   // where players and sickles can go
 // has this browser finished (or, before the first field existed, ever played) a round?
 let FIRST_DONE = false, FIRST_BEST = 0;
 try { const d = localStorage.getItem('harvestFirstDone'); FIRST_DONE = d === '1' || (d === null && +localStorage.getItem('harvestRounds') > 0); FIRST_BEST = +localStorage.getItem('harvestFirstBest') || 0; } catch(e) {}
 setLevel(levelIdx);
 let raceLevel = levelIdx;   // the race field, kept apart from the co-op day's field
+// Race: a new field every round (the default), or one you keep. The mix deals every field once before any comes back.
+const MIX = LEVELS.map((l, i) => i).filter(i => i !== FIRST);
+let racePick = 'mix', dealt = [], lastField = '';
+try { const k = localStorage.getItem('harvestRacePick'); if (LEVELS.some(l => l.id === k)) racePick = k; lastField = localStorage.getItem('harvestRaceLast') || ''; } catch(e) {}
+function dealField(){   // the field after this one
+  if (!dealt.length) {
+    dealt = [...MIX]; for (let i = dealt.length - 1; i > 0; i--) { const j = (Math.random()*(i + 1))|0; [dealt[i], dealt[j]] = [dealt[j], dealt[i]]; }
+  }
+  if (LEVELS[dealt[0]].id === lastField) dealt.push(dealt.shift());
+  return dealt[0];
+}
+// in the mix, a field that has been played makes way for the next one
+function freshField(){
+  if (racePick !== 'mix') { raceLevel = LEVELS.findIndex(l => l.id === racePick); return; }
+  if (LEVELS[raceLevel].id === lastField || raceLevel === FIRST) raceLevel = dealField();
+}
+function fieldPlayed(){ lastField = LV.id; dealt = dealt.filter(i => i !== levelIdx); try { localStorage.setItem('harvestRaceLast', lastField); } catch(e) {} }
+if (racePick === 'mix') raceLevel = dealField(); else freshField();
 // Race (most rice wins), Co-op (one shared basket, the 8 days) or Adventure (levels: bonk the pests, grab the fruit)
 const MODES = ['race', 'coop', 'adv', 'run', 'shelf', 'mini'];   // run = the roguelite: Adventure's pests on random fields, upgrades after each one
 let MODE = 'race';
@@ -148,7 +194,7 @@ function applyMode(){
   if (ADV) { F = {}; setLevel(0, false); }
   else if (MODE === 'shelf') { if (!SEASON) newSeason(); seasonStage(SEASON.stage); }
   else if (COOP) { DAY = DAYS[dayIdx]; F = DAY.f; setLevel(LEVELS.findIndex(l => l.id === DAY.field), false); }
-  else { F = {}; setLevel(raceLevel); }
+  else { F = {}; freshField(); setLevel(raceLevel); }
 }
 const roundLen = () => isFirst() ? 1e6 : MODE === 'shelf' && SEASON ? G.clock + SEASON.left : ROUND;
 function wallTop(k, x){ const w = WALLS[k]; return w.y + w.a*Math.sin(x*w.f + w.ph) + w.b*Math.sin(x*w.g + w.q); }
@@ -183,7 +229,10 @@ const G = {
 // this day's stations (thresher, barn, cart, pulley, pen, seedling tray) and the spots kept free of rice
 let ST = {}, ZONES = [], PLANT = [];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-try { G.best = +localStorage.getItem('harvestRaceBest') || 0; } catch(e) {}
+// fields hold different amounts of rice, so each shaped one keeps its own best
+const raceBestKey = () => LV.shapes ? 'harvestRaceBest_' + LV.id : 'harvestRaceBest';
+function raceBest(){ try { return +localStorage.getItem(raceBestKey()) || 0; } catch(e) { return 0; } }
+G.best = raceBest();
 
 const rand = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
@@ -245,6 +294,7 @@ function paintBG(){
   for (let i=0; i<500; i++) { bg.fillStyle = rnd()<.5 ? 'rgba(40,70,20,.25)' : 'rgba(150,180,90,.25)'; bg.fillRect(rnd()*W, rnd()*H, 2, 4); }
   rr(bg, BUND.x0, BUND.y0, BUND.x1-BUND.x0, BUND.y1-BUND.y0, 18); bg.fillStyle = '#86a24a'; bg.fill();
   if (WALLS.length) return paintTerraces(rnd);
+  if (LV.shapes) return paintShapes(rnd);
   bg.strokeStyle = '#ab935a'; bg.lineWidth = 12;
   rr(bg, BUND.x0+BW/2, BUND.y0+BW/2, BUND.x1-BUND.x0-BW, BUND.y1-BUND.y0-BW, 12); bg.stroke();
   rr(bg, PADDY.x0, PADDY.y0, PADDY.x1-PADDY.x0, PADDY.y1-PADDY.y0, 10); bg.fillStyle = '#8a7443'; bg.fill();
@@ -257,6 +307,39 @@ function paintBG(){
   rr(bg, PADDY.x0+2, PADDY.y0+2, PADDY.x1-PADDY.x0-4, PADDY.y1-PADDY.y0-4, 9); bg.stroke();
   if (F.plant || F.sow) paintFlood(rnd);
   paintSeasonFloor(rnd);
+}
+// a shaped paddy: each kind of ground in its own colours, then a scatter of blades, flowers, ripples and crumbs on top
+const GROUND = {mud:['#8a7443', '#6a5630'], grass:['#93b052', '#7c9943'], meadow:['#a3c05c', '#7f9d45'], path:['#dcc48a', '#b39a60'], water:['#8cc4dc', '#e6f3ee'], wood:['#c08a52', '#6d4727']};
+function paintShapes(rnd){
+  const w = PADDY.x1 - PADDY.x0, h = PADDY.y1 - PADDY.y0, trace = q => {
+    if (q.k === 'r') return rr(bg, q.x - q.w, q.y - q.h, q.w*2, q.h*2, q.r);
+    bg.beginPath(); bg.ellipse(q.x, q.y, q.w, q.h, 0, 0, q.k === 'h' ? Math.PI : 7); bg.closePath();
+  };
+  bg.strokeStyle = '#ab935a'; bg.lineWidth = 12; rr(bg, BUND.x0+BW/2, BUND.y0+BW/2, BUND.x1-BUND.x0-BW, BUND.y1-BUND.y0-BW, 12); bg.stroke();
+  bg.save(); rr(bg, PADDY.x0, PADDY.y0, w, h, 10); bg.fillStyle = GROUND[LV.base][0]; bg.fill(); bg.clip();
+  for (let i=0; i<LV.shapes.length; ) {   // neighbours of the same kind share one outline
+    let j = i; while (j < LV.shapes.length && LV.shapes[j].t === LV.shapes[i].t) j++;
+    const same = LV.shapes.slice(i, j), [fill, edge] = GROUND[same[0].t]; i = j;
+    bg.strokeStyle = edge; bg.lineWidth = 10; for (const q of same) if (!q.open) { trace(q); bg.stroke(); }
+    bg.fillStyle = fill; for (const q of same) { trace(q); bg.fill(); }
+  }
+  for (let i=0; i<2600; i++) {
+    const x = PADDY.x0 + rnd()*w, y = PADDY.y0 + rnd()*h, t = groundAt(x, y).t, k = rnd();
+    if (t === 'mud' || t === 'path') { bg.fillStyle = k<.5 ? 'rgba(60,45,20,.18)' : 'rgba(255,230,170,.16)'; bg.fillRect(x, y, 2 + k*4, 1 + k*2); }
+    else if (t === 'water') { if (k < .2) { bg.strokeStyle = 'rgba(245,252,255,.6)'; bg.lineWidth = 1.6; bg.beginPath(); bg.moveTo(x, y); bg.quadraticCurveTo(x + 7, y - 3, x + 14, y); bg.stroke(); } }
+    else if (t !== 'wood') {
+      bg.fillStyle = k<.5 ? 'rgba(40,70,20,.22)' : 'rgba(215,235,150,.4)'; bg.fillRect(x, y, 2, 4);
+      if (k < (t === 'meadow' ? .3 : .03)) {
+        bg.fillStyle = t === 'meadow' && k < .2 ? '#ff6f61' : '#fff6e0'; for (let a=0; a<5; a++) { bg.beginPath(); bg.arc(x + Math.cos(a*1.257)*3, y + Math.sin(a*1.257)*3, 2.4, 0, 7); bg.fill(); }
+        bg.fillStyle = '#ffd23f'; bg.beginPath(); bg.arc(x, y, 1.8, 0, 7); bg.fill();
+      }
+    }
+  }
+  for (const q of LV.shapes) if (q.t === 'wood') {   // planks
+    bg.strokeStyle = 'rgba(80,48,22,.55)'; bg.lineWidth = 2; for (let x = q.x - q.w + 16; x < q.x + q.w - 4; x += 16) { bg.beginPath(); bg.moveTo(x, q.y - q.h + 2); bg.lineTo(x, q.y + q.h - 2); bg.stroke(); }
+    bg.fillStyle = '#8b5a31'; for (const y of [q.y - q.h - 3, q.y + q.h - 4]) bg.fillRect(q.x - q.w - 6, y, q.w*2 + 12, 7);
+  }
+  bg.restore();
 }
 // the first field: one small paddy in the grass, with a few flowers around it
 function paintSmall(rnd){
@@ -370,7 +453,7 @@ function resetField(){
     TY[i] = Y0 + r*ROWH + rand(-2.5,2.5);
     TT[i] = tierAt(TX[i], TY[i]);
     SHADE[i] = TT[i] > 0 && TY[i] - wallBot(TT[i]-1, TX[i]) < 32 ? 1 : 0;
-    TALL[i] = noRiceAt(TX[i], TY[i]) ? 0 : 1; GOLD[i] = Math.random() < GOLD_CHANCE*(ADV ? (ALV().goldX || 1)*(1 + .5*teamLuck()) : 1) ? 1 : 0;
+    TALL[i] = noRiceAt(TX[i], TY[i]) ? 0 : 1; GOLD[i] = Math.random() < GOLD_CHANCE*(ADV ? (ALV().goldX || 1)*(1 + .5*teamLuck()) : 1) || (LV.shapes && groundAt(TX[i], TY[i]).gold) ? 1 : 0;
     RUST[i] = 0; PH[i] = Math.random()*6.283; VAR[i] = (Math.random()*4)|0;
     tallCount += TALL[i]; if (TALL[i]) value += GOLD[i] ? GOLD_VALUE : 1;
   }
@@ -428,6 +511,7 @@ function buildStations(){
 // no rice on a wall, on the dike along its top, right under it, or on the stair landings
 function noRiceAt(x, y){
   if (ADV) return tileAt(x, y) !== 'R' || tileAt(x - 10, y) !== 'R' || tileAt(x + 10, y) !== 'R' || tileAt(x, y - 8) !== 'R';
+  if (LV.shapes) return groundAt(x, y).t !== 'mud';
   if (LV.rice) return x < LV.rice.x0 || x > LV.rice.x1 || y < LV.rice.y0 || y > LV.rice.y1;
   for (const z of ZONES) if (x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) return true;
   for (let k=0; k<WALLS.length; k++) {
@@ -3713,6 +3797,7 @@ function updatePlayer(p, dt, canAct){
   p.inRice = p.z <= 0 && tallNear(p.x, p.y, 16);
   let sp = (p.inRice ? SPEED_RICE : SPEED_OPEN)*PLAYER_SPEED;
   if (p.onStair) sp *= STAIR_SLOW;
+  if (LV.shapes && !p.inRice && groundAt(p.x, p.y).t === 'water') { sp *= WADE; if (Math.hypot(p.vx, p.vy) > 60 && Math.random() < .25) puff(p.x, p.y, 1, '#e8f6fb'); }
   if (p.ropeDrag > 0) sp *= ROPE_DRAG;   // the rope drags through the rice it's cutting
   if (p.loadN) sp *= 1 - CARRY_SLOW*p.loadN;   // a heavy load slows you down
   if (ST.cart && ST.cart.driver === p) sp = Math.min(sp, CART_SPEED*1.15);   // walking the buffalo
@@ -4488,8 +4573,8 @@ function startPressed(){
     if (!FIRST_DONE && G.players.length === 1) return beginFirst();
     openMenu(); return;
   }
-  if (G.state === 'menu') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); return; }
-  if (G.state === 'lobby') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(); }
+  if (G.state === 'menu') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(true); return; }
+  if (G.state === 'lobby') { if (!G.players.length) { toast('Press A on a controller to join first'); return; } beginRound(true); }
   else if (G.state === 'play' || G.state === 'count') pause(true);
   else if (G.state === 'paused') pause(false);
   else if (endReady()) {
@@ -4497,7 +4582,7 @@ function startPressed(){
     if (isEndless() && G.cleared) { openPick(); return; }
     if (isEndless()) RUN = {seed:(Math.random()*1e9)|0, n:1, stats:{}};
     else if (ADV && G.cleared) { advIdx = advLevel = (advIdx + 1) % ADV_LEVELS.length; try { localStorage.setItem('harvestAdvLevel', advIdx); } catch(e) {} }
-    beginRound();
+    beginRound(true);
   }
 }
 function backPressed(){
@@ -4520,7 +4605,11 @@ function switchLevel(d){
     dayIdx = (dayIdx + d + DAYS.length) % DAYS.length;
     try { localStorage.setItem('harvestCoopDay', dayIdx); } catch(e) {}
     applyMode(); resetWorld(); toast(`Day ${dayIdx + 1}: ${DAY.name}`);
-  } else { setLevel(levelIdx + d); raceLevel = levelIdx; resetWorld(); toast(`Field: ${LV.name}`); }
+  } else {
+    const all = ['mix', ...LEVELS.map(l => l.id)]; racePick = all[(all.indexOf(racePick) + d + all.length) % all.length];
+    try { localStorage.setItem('harvestRacePick', racePick); } catch(e) {}
+    freshField(); setLevel(raceLevel); resetWorld(); toast(menuOption());
+  }
   tone(660, .06, 'triangle', .07); tone(990, .08, 'triangle', .07, null, .05);
 }
 function switchMode(){
@@ -4547,7 +4636,12 @@ function resetWorld(){
   G.ducks = Array.from({length:nd}, (_, i) => newDuck(i, nd));
   placePlayers();
 }
-function beginRound(){
+// fresh: a new round, not the same one again, so a mixed race moves on to its next field
+function beginRound(fresh = false){
+  if (MODE === 'race' && !isFirst()) {
+    if (fresh) { freshField(); setLevel(raceLevel); }
+    fieldPlayed();
+  }
   if (isEndless() && (!RUN.map || !RUN.node) && G.state !== 'map') { RUN.stats = RUN.stats || {}; openMap(); return; }   // a run begins on the map
   if (MODE === 'mini') { if (!G.players.length) return; resetWorld(); openNigiri(MINI_SEL); return; }   // Mini games mode: straight in
   if (MODE === 'shelf') {   // a fresh season every time (or part-way, from the menu's "start at")
@@ -4743,7 +4837,7 @@ function endRound(cleared){
     if (isFirst()) {
       G.newBest = cleared && (!FIRST_BEST || G.clock < FIRST_BEST); if (G.newBest) FIRST_BEST = G.clock;
       if (cleared) { FIRST_DONE = true; confettiRain(120); try { localStorage.setItem('harvestFirstDone', '1'); localStorage.setItem('harvestFirstBest', FIRST_BEST); } catch(e) {} }
-    } else if (humanTop > G.best) { G.best = humanTop; G.newBest = true; try { localStorage.setItem('harvestRaceBest', humanTop); } catch(e) {} } else G.newBest = false;
+    } else if (G.best = raceBest(), humanTop > G.best) { G.best = humanTop; G.newBest = true; try { localStorage.setItem(raceBestKey(), humanTop); } catch(e) {} } else G.newBest = false;
   }
   sfxFanfare();
 }
@@ -5488,7 +5582,7 @@ function drawHUD(){
     else if (COOP) { txt(clock, W/2, 30, 30, col, 'center', 6, 900); drawCoopBar(); }
     else if (isFirst()) drawFirstHud();
     else { txt(clock, W/2, 36, 34, col, 'center', 6, 900); txt('until sunset', W/2, 64, 14, '#fff', 'center', 4, 700); }
-  } else {
+  } else if (!(G.state === 'count' && MODE === 'race')) {
     txt(isEndless() ? `practice: field ${RUN.n}, ${ALV().name.toLowerCase()}` : ADV ? `practice: ${ALV().world}-${ALV().num}, ${ALV().name.toLowerCase()}` : MODE === 'shelf' ? `practice: stage 1, plant` : COOP ? `practice: day ${dayIdx + 1}, ${DAY.name.toLowerCase()}` : `practice: ${LV.name.toLowerCase()}`, W/2, 40, 22, '#fff', 'center', 5, 800);
   }
 }
@@ -5551,11 +5645,11 @@ const MODE_INFO = {
   shelf: {icon:'🌱', name:'Seed to Shelf', desc:['Plant it, grow it, bag it, sell it:', `one ${Math.floor(SEASON_T/60)} minute clock. Then the perfect nigiri.`]},
   mini:  {icon:'🍣', name:'Mini games',    desc:['Timing games. Press A in the green.', 'Everyone takes a turn.']},
 };
-function openMenu(){ if (G.state === 'paused') pause(false); if (MODE === 'race' && levelIdx !== raceLevel) setLevel(raceLevel, false); toLobby(); G.state = 'menu'; G.menuT = 0; G.nigiri = null; G.pick = null; tone(659, .08, 'triangle', .07); }
+function openMenu(){ if (G.state === 'paused') pause(false); if (MODE === 'race') { freshField(); setLevel(raceLevel, false); } toLobby(); G.state = 'menu'; G.menuT = 0; G.nigiri = null; G.pick = null; tone(659, .08, 'triangle', .07); }
 function menuMode(d){ setMode(MODES[(MODES.indexOf(MODE) + d + MODES.length) % MODES.length]); tone(MODE === 'race' ? 660 : 784, .05, 'triangle', .06); }
 function menuToLobby(){ G.state = 'lobby'; tone(784, .1, 'triangle', .09); tone(1175, .14, 'triangle', .08, null, .07); }
 function menuOption(){
-  if (MODE === 'race') return `Field: ${LV.name}`;
+  if (MODE === 'race') return racePick === 'mix' ? 'A new field every round' : `Field: ${LV.name}`;
   if (MODE === 'coop') return `Day ${dayIdx + 1}: ${DAY.name}`;
   if (MODE === 'adv') return `Level ${ALV().world}-${ALV().num}: ${ALV().name}`;
   if (MODE === 'run') return 'Starts on the map';
@@ -5722,7 +5816,7 @@ function drawLobby(){
   }
   // field + mode pickers
   const fy = y + LOBBY.pick;
-  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Roguelite run${RUN.n > 1 ? ' (field ' + RUN.n + ')' : ''}` : `${ALV().world}-${ALV().num}: ${ALV().name}`) : MODE === 'shelf' ? `One season, ${Math.floor(SEASON_T/60)} minutes` : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : `Field: ${LV.name}`);
+  pill(W/2 - 190, fy, '◀ LB', 'RB ▶', ADV ? (isEndless() ? `Roguelite run${RUN.n > 1 ? ' (field ' + RUN.n + ')' : ''}` : `${ALV().world}-${ALV().num}: ${ALV().name}`) : MODE === 'shelf' ? `One season, ${Math.floor(SEASON_T/60)} minutes` : COOP ? `Day ${dayIdx + 1}: ${DAY.name}` : menuOption());
   pill(W/2 + 190, fy, '◀ LT', 'RT ▶', `Mode: ${MODE === 'shelf' ? 'Seed to Shelf' : MODE === 'run' ? 'Roguelite' : ADV ? 'Adventure' : COOP ? 'Co-op' : 'Race'}`);
   const terr = WALLS.length > 0;
   const L = ADV ? [
@@ -5823,7 +5917,7 @@ function copyText(s){
   navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(s).then(ok, old) : old();
 }
 // the very same field or level again. After a cleared Roguelite field the run goes on, so there's nothing to repeat
-const canRepeat = () => isFirst() || (ADV && !isEndless());
+const canRepeat = () => isFirst() || (MODE === 'race' && racePick === 'mix') || (ADV && !isEndless());
 function playAgain(){ if (!endReady()) return; if (canRepeat()) beginRound(); else if (!(isEndless() && G.cleared)) startPressed(); }
 // the smaller buttons under Continue: send the score, same again, all the games
 function drawEndPills(cy){
@@ -5902,11 +5996,18 @@ function drawEnd(){
   if (TOUCH && endReady() && G.endBtn) zoneBtn(G.endBtn, startPressed);
   if (COOP) drawHatCard(y + h + 14);
 }
+// the countdown says which field this is
+function drawFieldName(){
+  const k = Math.min(1, G.countT/.25), s = (TOUCH ? 1.35 : 1)*(.8 + .2*k*(2 - k));
+  ctx.font = `700 46px ${PUFF}`; const w0 = ctx.measureText(LV.name).width; ctx.font = `800 19px ${FONT}`; const w = Math.max(w0, ctx.measureText(LV.hint).width) + 64;
+  ctx.save(); ctx.translate(W/2, TOUCH ? H/2 + 190 : 612); ctx.scale(s, s);
+  snapBox(-w/2, -52, w, 104, 18, SNAP.yellow, 5); puffy(LV.name, 0, -14, 46, SNAP.red); txt(LV.hint, 0, 29, 19, INK, 'center', 0, 800); ctx.restore();
+}
 const endReady = () => G.state === 'end' && G.endT > END0() + 1.2;
 function endLabel(){
   if (isEndless()) return G.cleared ? (RUN.n % RUN_BOSS === 0 ? `Keep going: loop ${RUN.n/RUN_BOSS + 1}` : 'Pick an upgrade') : 'New run';
   if (ADV) return !G.cleared ? 'Try again' : advIdx === ENDLESS - 1 ? 'Back to world 1' : G.worldDone ? `On to world ${ALV().world + 1}` : 'Next level';
-  return isFirst() ? 'Next: Adventure' : 'Play again';
+  return isFirst() ? 'Next: Adventure' : MODE === 'race' && racePick === 'mix' ? `Next: ${LEVELS[dealField()].name}` : 'Play again';
 }
 function drawEndBtn(cx, cy){
   const t = G.endT - (END0() + 1.2); if (t < 0) { G.endBtn = null; return; }
@@ -6296,6 +6397,10 @@ function draw(){
   if (TOUCH && !ADV) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = skyAt(f, 1); ctx.fillRect(0, 0, cv.width, OY + 2); }   // no seam where the sky starts
   if (!ADV) drawSky(f);
   drawPads();
+  if (LV.shapes) for (const e of [...G.players, ...G.ducks]) if (groundAt(e.x, e.y).t === 'water') {   // rings where someone stands in the water
+    base(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    for (const k of [0, .5]) { const u = (t0 => t0 - Math.floor(t0))(G.t*.9 + k + e.x*.01); ctx.globalAlpha = .8*(1 - u); ctx.beginPath(); ctx.ellipse(e.x, e.y, (e.duck ? 10 : 16) + u*16, (e.duck ? 4 : 6) + u*7, 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
+  }
   if (ADV) for (const sl of G.slime) { base(); ctx.globalAlpha = Math.min(1, sl.t/2)*.5; ctx.fillStyle = '#e6f2d0'; ctx.beginPath(); ctx.ellipse(sl.x, sl.y, sl.r, sl.r*.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   for (const s of G.sheaves) drawSheaf(s);
   // cut tufts toppling over
@@ -6369,6 +6474,7 @@ function draw(){
     if (G.countT >= pre) txt(String(Math.max(1, n)), W/2, intro ? H/2 - 110 : H/2 + 20, intro ? 90 : 120, '#ffe7a0', 'center', 12, 900);
     txt('Get ready', W/2, intro ? H/2 - 190 : H/2 - 70, 30, '#fff', 'center', 6, 800);
     drawIntro();
+    if (MODE === 'race' && !isFirst()) drawFieldName();
     if (MODE === 'shelf' && SEASON) drawStageCard();
   } else if (G.state === 'play') {
     if (isFirst()) drawCoach();
